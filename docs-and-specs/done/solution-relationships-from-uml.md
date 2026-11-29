@@ -1,5 +1,11 @@
 # Solution relationships from the documentation — and the end of the drawing canvas
 
+> **Shipped 2026-11-27. Historical document.** It records the intent and the
+> decisions made at the time, not the current behaviour, and is not kept in
+> sync with the code. What the app does today is in
+> `.claude/rules/solution-relationships.md`, `.claude/rules/ecosystem-map.md`
+> and the README ("Relacionamentos").
+
 Status: **all five phases done** · revision 2 · 2026-11-27 · history in §13, implementation notes in §14
 
 The graphical canvas is removed, both of its owners:
