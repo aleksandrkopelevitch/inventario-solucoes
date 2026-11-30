@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Actions\Documentation\SavePageContent;
+use App\Actions\Documentation\StoreDocumentationMedia;
 use App\Contracts\Documentable;
 use App\Http\Requests\SaveDocumentationRequest;
 use App\Http\Requests\UploadDocumentationMediaRequest;
@@ -140,12 +141,13 @@ trait EditsDocumentation
      */
     protected function storeDocumentationMedia(UploadDocumentationMediaRequest $request, Documentable $model): JsonResponse
     {
-        $media = $request->filled('url')
-            ? $model->addMediaFromUrl(
-                $request->input('url'),
-                'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml',
-            )->toMediaCollection(Documentable::DOCS_COLLECTION)
-            : $model->addMediaFromRequest('file')->toMediaCollection(Documentable::DOCS_COLLECTION);
+        // A file the download reveals to be wrong (404, not an image, a
+        // redirect into the network) is a 422 from the action, not a 500.
+        $media = app(StoreDocumentationMedia::class)->handle(
+            $model,
+            $request->file('file'),
+            $request->filled('url') ? (string) $request->validated('url') : null,
+        );
 
         return response()->json([
             'success' => 1,

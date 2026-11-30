@@ -4,6 +4,11 @@ paths:
   - "app/Http/Controllers/NotebookContextDocumentController.php"
   - "app/Http/Controllers/SubmissionSourceController.php"
   - "app/Rules/PublicUrl.php"
+  - "app/Actions/Documentation/StoreDocumentationMedia.php"
+  - "app/Http/Controllers/Concerns/EditsDocumentation.php"
+  - "app/Support/Media/**"
+  - "app/Support/Http/GuardedDownload.php"
+  - "config/media-library.php"
   - "app/Support/Context/**"
   - "app/Contracts/Documentable.php"
   - "app/Models/DocumentationPage.php"
@@ -58,5 +63,11 @@ Body images also carry `loading="lazy"` now (`GitbookRenderer::deferImages()`, a
 QA trap: the dev queue is `database`. A page seeded through tinker gets its renditions inline only with `config(['media-library.queue_connection_name' => 'sync'])`. Running a worker to drain one conversion would also run whatever else is waiting in the dev `jobs` table.
 
 ### SSRF surface — documentation editor's "paste image URL"
-`EditsDocumentation::storeDocumentationMedia()` (used by `NotebookPageController`) has two upload paths: a multipart `file`, or a `url` the SERVER downloads via Spatie's `addMediaFromUrl()` (Editor.js's Image plugin "paste a URL" flow). `starts_with:http://,https://` — Spatie's own internal check — is no guard at all: it accepts a cloud metadata endpoint or an internal admin panel just as happily. `App\Rules\PublicUrl` is what closes that, validating the RESOLVED IP via `FILTER_FLAG_NO_PRIV_RANGE|FILTER_FLAG_NO_RES_RANGE`, and `UploadDocumentationMediaRequest` carries it. Keep it there: the gate reaching this is `update` on a page's caderno, which since the Writer role landed means an **editor**, not only an admin. It resolves DNS at validation time, so it does **not** close a DNS-rebinding race (attacker's DNS answers public at validation, private moments later at fetch time) — an accepted, documented residual, not something this rule claims to solve.
-`EditsDocumentation::storeDocumentationMedia()` (used by `NotebookPageController`) has two upload paths: a multipart `file`, or a `url` the SERVER downloads via Spatie's `addMediaFromUrl()` (Editor.js's Image plugin "paste a URL" flow). `UploadDocumentationMediaRequest` only validates `starts_with:http://,https://` — same as Spatie's own internal check — with **no private/loopback/link-local guard**, so without `App\Rules\PublicUrl` (validates the resolved IP via `FILTER_FLAG_NO_PRIV_RANGE|FILTER_FLAG_NO_RES_RANGE`) an admin could make the server fetch an internal-only URL (cloud metadata endpoint, internal admin panel, etc.) — exploitability is WRITE-scoped (`update` on a page's caderno reaches this), which since the Writer role landed means an **editor** and not only an admin: the same gate widened, and the guard is what did not move with it. Still real, and now reachable by more accounts than the note originally claimed. The guard resolves DNS at validation time, so it does **not** close a DNS-rebinding race (attacker's DNS answers public at validation, private moments later at fetch time) — accepted as a documented residual risk, not something this rule claims to solve.
+`EditsDocumentation::storeDocumentationMedia()` (used by `NotebookPageController`) has two upload paths: a multipart `file`, or a `url` the SERVER downloads via Spatie's `addMediaFromUrl()` (Editor.js's Image plugin "paste a URL" flow), both through `App\Actions\Documentation\StoreDocumentationMedia`. The gate reaching this is `update` on a page's caderno, which since the Writer role landed means an **editor**, not only an admin. Two guards, and each one alone is not enough:
+
+- **`App\Rules\PublicUrl` on the request** validates the RESOLVED IP of the pasted address (`FILTER_FLAG_NO_PRIV_RANGE|FILTER_FLAG_NO_RES_RANGE`). `starts_with:http://,https://` — Spatie's own internal check — is no guard at all. A resolver error fails closed (no addresses → refused), never as an exception.
+- **`App\Support\Media\GuardedMediaDownloader`** (`media-library.media_downloader`) is what the download goes through, and it re-checks EVERY redirect hop (`App\Support\Http\GuardedDownload`, shared with the MCP's picture arguments). Until 2026-11-30 the download was Spatie's default, a bare `fopen()` that follows redirects on its own, so the request's check judged only the first address: a public redirector answering 302 to `127.0.0.1` passed it. Production was probed exactly that way on 2026-11-29. Keep the downloader configured; a request-side check cannot see a redirect.
+
+What only the download reveals — a 404, a body that is not an image, a refused hop, a name ending in `.php` — is the person's input being refused, so `StoreDocumentationMedia` turns those Spatie exceptions into a 422 with a PT-BR message (they were 500s and ERROR log lines). A missing disk stays a 500.
+
+DNS is resolved at validation time and again by the client, so a DNS-rebinding race stays open — an accepted, documented residual, not something either guard claims to solve.
