@@ -58,7 +58,13 @@ final class ServerSession implements SessionSource
 
         $expiredAt = $last?->expires_at?->setTimezone(config('app.display_timezone'))->format('d/m H:i');
 
-        User::query()->where('role', UserRole::Admin->value)->get(['id', 'name', 'email'])
-            ->each(fn (User $admin) => Mail::to($admin)->queue(new DigibeeSessionExpiredMail($expiredAt)));
+        // A fixed list when one is configured (`services.digibee.monitor.
+        // session_alert_to`), every admin otherwise. One message per
+        // recipient either way, so nobody sees the others' addresses.
+        $recipients = config('services.digibee.monitor.session_alert_to') ?: User::query()
+            ->where('role', UserRole::Admin->value)
+            ->get(['id', 'name', 'email']);
+
+        collect($recipients)->each(fn (User|string $to) => Mail::to($to)->queue(new DigibeeSessionExpiredMail($expiredAt)));
     }
 }

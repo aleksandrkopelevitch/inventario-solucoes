@@ -269,9 +269,12 @@ opens on the screen) and `$searchSeconds`.
   who asked (`DigibeeLogLookup`, screen and `/mcp`), and both are rate-limited
   per person (`digibee-logs` limiter, 20/min; the tools' `PER_MINUTE`).
 - **A missing session is the admins' problem, and they are told**:
-  `ServerSession` e-mails every admin (`DigibeeSessionExpiredMail`, queued) at
-  most once a day per lapsed session, and the screen and the model both say an
-  admin renews it — never the workstation instruction.
+  `ServerSession` e-mails (`DigibeeSessionExpiredMail`, queued) at most once a
+  day per lapsed session, and the screen and the model both say an admin renews
+  it — never the workstation instruction. WHO is e-mailed is
+  `services.digibee.monitor.session_alert_to` (`DIGIBEE_SESSION_ALERT_TO`,
+  comma-separated); empty means every admin. Production sets it to the one
+  person who renews the session (since 2026-11-30).
 - A `DigibeeApiException` on a `digibee-logs.*` JSON request renders a PT-BR
   502 itself (no try/catch in the controller); elsewhere it keeps the default.
 - Reports, their files and the lookups are pruned after 10 days (`model:prune`,
