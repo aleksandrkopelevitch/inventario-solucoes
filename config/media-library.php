@@ -1,12 +1,20 @@
 <?php
 
+use App\Support\Media\GuardedMediaDownloader;
+
 /**
- * ONE key, on purpose.
+ * TWO keys, on purpose.
  *
  * Spatie's provider registers its own config with `mergeConfigFrom()`, which
  * merges the package defaults with whatever this file declares — so this stays a
- * single override instead of a published 200-line copy that would silently
+ * pair of overrides instead of a published 200-line copy that would silently
  * freeze every other default at today's values.
+ *
+ * `media_downloader` is what `addMediaFromUrl()` fetches through. Spatie's
+ * default is a bare `fopen()` that follows redirects on its own, so `PublicUrl`
+ * on the request only ever judged the FIRST address; `GuardedMediaDownloader`
+ * re-checks every hop (2026-11-30, after production was probed with public
+ * redirectors pointing at 127.0.0.1 and the cloud metadata address).
  *
  * `max_file_size` is a LIBRARY-level guard: exceed it and `addMedia*()` throws
  * `FileIsTooBig`, wherever the file came from. It is not the guard that protects
@@ -29,4 +37,6 @@
  */
 return [
     'max_file_size' => 1024 * 1024 * 100,
+
+    'media_downloader' => GuardedMediaDownloader::class,
 ];

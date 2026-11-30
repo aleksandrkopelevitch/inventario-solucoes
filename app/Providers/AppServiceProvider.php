@@ -6,25 +6,31 @@ use App\Contracts\GitbookSource;
 use App\Mcp\Actor;
 use App\Mcp\McpScopeRepository;
 use App\Mcp\OAuth;
+use App\Mcp\OAuthClientRepository;
 use App\Support\Digibee\DigibeeAuthResolver;
 use App\Support\Documentation\PageTextSql;
 use App\Support\Fold;
 use App\Support\Gitbook\GitbookClient;
 use App\Support\Gitbook\TransientHttpFailure;
 use Carbon\Carbon;
+use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Passport\Bridge\ScopeRepository as PassportScopeRepository;
+use Laravel\Passport\ClientRepository as PassportClientRepository;
 use Laravel\Passport\Passport;
 use SocialiteProviders\Azure\Provider as AzureProvider;
 use SocialiteProviders\Manager\SocialiteWasCalled;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Throwable;
 
 class AppServiceProvider extends ServiceProvider
@@ -54,6 +60,12 @@ class AppServiceProvider extends ServiceProvider
         // over its own class is the whole hook.
         $this->app->bind(PassportScopeRepository::class, McpScopeRepository::class);
 
+        // A `client_id` that is not a uuid is not a client — rather than a
+        // Postgres error on `oauth_clients.id` (App\Mcp\OAuthClientRepository).
+        // A singleton, like Passport's own registration it replaces: `find()`
+        // memoizes per instance.
+        $this->app->singleton(PassportClientRepository::class, OAuthClientRepository::class);
+
         // A GitBook import reads through `GitbookSource`, and the live API is
         // the default answer. `gitbook:restore` rebinds this to an open
         // `GitbookArchive` before resolving the import, which is the entire
@@ -70,6 +82,7 @@ class AppServiceProvider extends ServiceProvider
         Model::shouldBeStrict(! $this->app->isProduction());
 
         $this->bootSearchFolding();
+        $this->bootMalformedRouteKeys();
         $this->bootEntraSocialite();
         $this->bootMcpRateLimiter();
         $this->bootPassport();
@@ -151,6 +164,42 @@ class AppServiceProvider extends ServiceProvider
         // perfectly correct — see AGENTS.md § HTTP Client. `use` statements are
         // resolved at compile time and are immune.
         Http::macro('digibeeDesign', fn (bool $repeatable = true) => app(DigibeeAuthResolver::class)->pendingRequest($repeatable));
+    }
+
+    /**
+     * SQLSTATEs Postgres answers when a route segment cannot even be COMPARED
+     * with the key column: `22P02` (`/flowspec/settings` against a bigint, a
+     * word against a uuid) and `22003` (a number past bigint's range).
+     */
+    public const MALFORMED_KEY_SQLSTATES = ['22P02', '22003'];
+
+    /**
+     * A route segment that cannot be a key is a 404, not a 500.
+     *
+     * Implicit binding hands the segment to `where id = ?` untouched. SQLite
+     * (the test suite) compares `'settings'` with an integer and finds nothing;
+     * Postgres refuses the comparison itself, so on 2026-11-29 four guessed
+     * paths under `/flowspec/` answered 500 and logged an ERROR each. Catching it
+     * HERE — around implicit binding and nothing else — is narrower than a
+     * render callback for `QueryException`, which would also turn a real bug in
+     * a controller's own query into a quiet 404, and it needs no `whereNumber()`
+     * on each of the thirty-odd parameters, which a new route would forget.
+     */
+    private function bootMalformedRouteKeys(): void
+    {
+        $this->app->make(Router::class)->substituteImplicitBindingsUsing(
+            function ($container, $route, Closure $default) {
+                try {
+                    return $default();
+                } catch (QueryException $e) {
+                    if (in_array((string) $e->getCode(), self::MALFORMED_KEY_SQLSTATES, true)) {
+                        throw new NotFoundHttpException(previous: $e);
+                    }
+
+                    throw $e;
+                }
+            },
+        );
     }
 
     /**

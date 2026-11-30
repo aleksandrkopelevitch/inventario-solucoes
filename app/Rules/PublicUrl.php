@@ -50,10 +50,18 @@ class PublicUrl implements ValidationRule
         }
     }
 
-    /** @return array<int, string> */
+    /**
+     * A resolver that fails answers NOTHING, and nothing is refused above —
+     * the rule fails closed. `dns_get_record()` reports a temporary DNS error
+     * as a PHP warning, which Laravel turns into an ErrorException: on
+     * 2026-11-29 that took three MCP `update_person` calls down whole instead
+     * of telling the model the address could not be resolved.
+     *
+     * @return array<int, string>
+     */
     private function resolve(string $host): array
     {
-        $records = dns_get_record($host, DNS_A + DNS_AAAA) ?: [];
+        $records = rescue(fn () => dns_get_record($host, DNS_A + DNS_AAAA), [], report: false) ?: [];
 
         return collect($records)
             ->map(fn (array $record) => $record['ip'] ?? $record['ipv6'] ?? null)
