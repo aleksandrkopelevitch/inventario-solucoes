@@ -124,6 +124,26 @@ it('tells the reader the session expired and e-mails the admins once', function 
     Http::assertNothingSent();
 });
 
+it('e-mails only the configured recipients when there are any, not the admins', function () {
+    Mail::fake();
+    config(['services.digibee.monitor.session_alert_to' => ['renova@example.org']]);
+    DigibeeMonitorSession::factory()->expired()->create();
+    $admin = User::factory()->create(['role' => UserRole::Admin->value]);
+
+    $this->actingAs(digibeeLogsReader())->postJson(route('digibee-logs.search'), digibeeLogsForm())->assertStatus(409);
+
+    Mail::assertQueued(DigibeeSessionExpiredMail::class, 1);
+    Mail::assertQueued(DigibeeSessionExpiredMail::class, fn ($mail) => $mail->hasTo('renova@example.org') && ! $mail->hasTo($admin->email));
+});
+
+it('reads the recipient list from a comma-separated variable', function () {
+    putenv('DIGIBEE_SESSION_ALERT_TO= a@example.org , ,b@example.org');
+    $services = require config_path('services.php');
+    putenv('DIGIBEE_SESSION_ALERT_TO');
+
+    expect($services['digibee']['monitor']['session_alert_to'])->toBe(['a@example.org', 'b@example.org']);
+});
+
 it('opens one execution\'s log in the side panel, redacted', function () {
     DigibeeMonitorSession::factory()->create();
     digibeeLogsFakePlatform();

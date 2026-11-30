@@ -368,6 +368,17 @@ return [
             'session_path' => storage_path('app/private/digibee-monitor/session.json'),
             'profile_path' => storage_path('app/private/digibee-monitor/browser-profile'),
 
+            // Who is told the SERVER's session lapsed (DigibeeSessionExpiredMail,
+            // App\Support\Digibee\Monitor\ServerSession::alarm()). A
+            // comma-separated list of addresses; empty means every admin. Set
+            // in production since 2026-11-30 to the one person who renews the
+            // session: the alarm went to all six admins, and only one of them
+            // can act on it.
+            'session_alert_to' => array_values(array_filter(array_map(
+                'trim',
+                explode(',', (string) env('DIGIBEE_SESSION_ALERT_TO', '')),
+            ))),
+
             // Local browser plumbing. Playwright is not a project dependency
             // (it lives in the npx cache here) and WSL lacks libasound, so both
             // are paths on THIS machine rather than anything committed.
