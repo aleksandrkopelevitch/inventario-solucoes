@@ -3,6 +3,8 @@
 use App\Models\DigibeeLogLookup;
 use App\Models\DigibeeLogReport;
 use App\Models\McpWrite;
+use App\Models\SplitFiscalExecution;
+use App\Models\SplitFiscalSync;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -79,8 +81,31 @@ Schedule::command('model:prune', ['--model' => [
     // The MCP write log keeps its own retention (McpWrite::RETENTION_DAYS,
     // 180 days) — long enough to notice and revert a wrong edit.
     McpWrite::class,
+    // The Split Fiscal dashboard's local copy and its read log, kept as long
+    // as Digibee keeps the logs they were read from (split_fiscal.retention_days).
+    SplitFiscalExecution::class,
+    SplitFiscalSync::class,
 ]])
     ->dailyAt('04:30')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/*
+|--------------------------------------------------------------------------
+| Split Fiscal dashboard
+|--------------------------------------------------------------------------
+|
+| Copies the five Split Fiscal pipelines' executions from Digibee with the
+| server's session, so the dashboard (`/split-fiscal` and its magic link)
+| reads a local table and never spends that session on a page view. The
+| dashboard's "Atualizar agora" runs the same action, behind the same lock.
+| Without a session the run is recorded as failed and the admins are told
+| (ServerSession), once per lapse.
+|
+*/
+Schedule::command('split-fiscal:sync')
+    ->everyFiveMinutes()
     ->onOneServer()
     ->withoutOverlapping()
     ->runInBackground();

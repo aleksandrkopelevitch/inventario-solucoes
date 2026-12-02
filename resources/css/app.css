@@ -3,6 +3,7 @@
 @import './components/rich-text.css';
 @import './components/docs-editor.css';
 @import './components/flowspec-chat.css';
+@import './components/split-fiscal.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';

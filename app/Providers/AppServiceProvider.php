@@ -261,6 +261,14 @@ class AppServiceProvider extends ServiceProvider
         // App\Mcp\Tools\Digibee\DigibeeLogTool::PER_MINUTE.
         RateLimiter::for('digibee-logs', fn (Request $request) => Limit::perMinute(20)->by('digibee-logs-user:' . $request->user()?->getKey())
             ->response(fn () => response()->json(['type' => 'warning', 'message' => 'Muitas buscas nos logs da Digibee em pouco tempo. Espere um minuto.'], 429)));
+
+        // "Atualizar agora" on the Split Fiscal dashboard. The real guard is the
+        // GLOBAL ten-second cooldown (RefreshSplitFiscalBoard) — this only keeps
+        // one client from hammering a button that is answering "aguarde". By
+        // account inside, by IP on the magic link.
+        RateLimiter::for('split-fiscal-refresh', fn (Request $request) => Limit::perMinute(6)->by(
+            $request->user() ? 'split-fiscal-user:' . $request->user()->getKey() : 'split-fiscal-ip:' . $request->ip(),
+        )->response(fn () => response()->json(['type' => 'warning', 'message' => 'Muitas atualizações em pouco tempo. Espere um minuto — o painel também se atualiza sozinho a cada 5 minutos.'], 429)));
     }
 
     /**
