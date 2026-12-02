@@ -1,6 +1,6 @@
 # Split Fiscal — a visual dashboard of the SAP ⇄ Digibee ⇄ PromobERP flows
 
-Status: **implemented; flows validated against the project's API document** · revision 2 · 2026-12-02 · history in §10
+Status: **implemented; flows validated against the project's API document** · revision 3 · 2026-12-02 · history in §10
 
 iSol already reads Digibee execution logs ("Logs Digibee", `/digibee-logs`),
 but that screen is a search tool for people who know what a pipeline is. The
@@ -267,3 +267,9 @@ production sync shows which one it is.
   NFS-e), `kind` ida/retorno, contract-based outcome and references, the
   `detail` column and the cards' "Principais erros", `xml` never stored, and
   the missing-return notice.
+- **Revision 3** (2026-12-02, after the user's review): the page reads
+  systems → big numbers → filters + feed → process cards + activity (three
+  slots); filtering and paging land on `#ultimas-execucoes`; every row shows
+  its main message (success too), the errors grouped by family in the cards;
+  the dialog's response reads "o que a Promob devolveu à Digibee"
+  (`systems.*.phrase`); the "Compartilhar" popover is no longer clipped.

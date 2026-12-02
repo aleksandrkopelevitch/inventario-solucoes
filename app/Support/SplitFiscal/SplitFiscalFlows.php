@@ -66,12 +66,14 @@ final class SplitFiscalFlows
         return array_column(self::processes()[$process]['steps'] ?? [], 'pipeline');
     }
 
-    /** @return array{name: string, logo: string} */
+    /** @return array{name: string, phrase: string, logo: string} */
     public static function system(string $key): array
     {
         $system = config("split_fiscal.systems.{$key}");
 
-        return is_array($system) ? ['name' => (string) $system['name'], 'logo' => (string) $system['logo']] : ['name' => $key, 'logo' => 'digibee'];
+        return is_array($system)
+            ? ['name' => (string) $system['name'], 'phrase' => (string) ($system['phrase'] ?? $system['name']), 'logo' => (string) $system['logo']]
+            : ['name' => $key, 'phrase' => $key, 'logo' => 'digibee'];
     }
 
     public static function processName(string $key): string

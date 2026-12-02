@@ -55,12 +55,19 @@ assumes and is easy to undo.
   the button with `data-ak-cooldown-until` (epoch ms, from the cache) and
   `cooldown.js` disables it and counts down in `data-ak-cooldown-label`. A press
   swaps the board, so the new button carries the new instant.
-- **Two slots, and the filter form between them.** `Board` (top) and `Feed`
-  (list) are swapped together by the refresh and the poll; the GET filter form
-  sits outside both, so a poll landing mid-typing keeps the text. The poll URL
-  carries `v` = the newest FINISHED sync id; the endpoint answers `[]` (one
-  `max(id)`, no render) until a newer one exists, and the swapped marker
-  carries the new `v`, which is what stops the old loop.
+- **Three slots, top to bottom, and the filter form between the first two.**
+  `Board` (freshness, the three systems with the animated lanes, the four big
+  numbers), then the GET filter form, then `Feed`, then `Processes` (the cards
+  and the activity chart) — the order the user asked for on 2026-12-02: the
+  executions are what people come for, the cards explain them. The refresh and
+  the poll swap all three; the form sits outside every slot, so a poll landing
+  mid-typing keeps the text. The poll URL carries `v` = the newest FINISHED sync
+  id; the endpoint answers `[]` (one `max(id)`, no render) until a newer one
+  exists, and the swapped marker carries the new `v`, which stops the old loop.
+- **Every way out of the filters lands back on them** (`#ultimas-execucoes`):
+  the form's action (a GET form keeps its action's fragment), "Limpar filtros"
+  and the feed's pages (`->fragment()`). Without it a filtered page reloads at
+  the top, above the systems and the numbers.
 - **The payload dialog is the board's own `<dialog id="split-fiscal-modal">`**,
   outside the slots (a swap would close it), opened by `modal.js`'s
   `data-ak-modal-open`. The magic link's shell has no `#main-modal`.
@@ -82,15 +89,23 @@ assumes and is easy to undo.
   ERP's business-rule LIST (`[{"type": "Error", …}]`), a wrapped `body`. A
   `retorno` is also decided by its REQUEST (RF05's `success`), since delivering
   a failed result to SAP is not a success. Anything else is `Unknown`.
-- **`detail` is the ERP's own words** (`details[].message`, the list's
-  `message`, a return's `message`), cleaned of "Severity: Error". The cards group
-  by it ("Principais erros") and the feed's search matches it, so it is a column,
-  not a read of the payload.
+- **`detail` is the main message, success or not** — the answer's `message`
+  ("Payments processed successfully", "Unable to process the received payment
+  at this time."), its `details` after an em dash when they say more, the
+  business-rule list's messages, or a return's RF05 `message`; cleaned of
+  "Severity: Error". The feed shows it under every row, coloured by outcome.
+  The cards group the ERRORS by `ExecutionOutcome::family()` — long numbers
+  folded to "…" — because "Error processing incoming invoice <key>." is one
+  error, not one per note. A column, not a read of the payload, because the
+  feed's search matches it.
 - **`xml` is never stored** (`omit_payload_keys`): the NF-e carries a recipient's
   CPF and address as bare digits the redactor cannot recognise, the NFS-e is
   Base64, and the magic link serves what is stored. The payload is opened, the
   key omitted and the rest redacted BEFORE outcome, detail and reference are
   read, so all three come from exactly what the database holds.
+- **The internal page's hero turns its overflow back on** (`!overflow-visible`)
+  so the "Compartilhar" popover can hang below it; `x-ui.hero-panel`'s seam
+  rounds itself (`rounded-t-[inherit]`) for exactly that case.
 - **The SAP gradient id is per instance** (`x-split-fiscal.logo`): the mark is
   drawn dozens of times on one page, and a shared id defined inside a hidden
   copy leaves the others unpainted in some browsers.

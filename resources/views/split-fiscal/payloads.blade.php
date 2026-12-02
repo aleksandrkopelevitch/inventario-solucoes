@@ -6,9 +6,14 @@
 @php
     $from = $step ? SplitFiscalFlows::system($step['from'])['name'] : 'Origem';
     $to = $step ? SplitFiscalFlows::system($step['to'])['name'] : 'Destino';
+    // The request is what the sender handed Digibee; the response is what the
+    // RECEIVER answered, which Digibee passes back: "o que a Promob devolveu à
+    // Digibee" (the user's wording, 2026-12-02).
+    $sender = $step ? SplitFiscalFlows::system($step['from'])['phrase'] : 'a origem';
+    $receiver = $step ? SplitFiscalFlows::system($step['to'])['phrase'] : 'o destino';
     $parts = [
-        ['title' => 'Envio', 'subtitle' => "o que o {$from} mandou para a Digibee", 'payload' => D::payload($execution->request), 'icon' => 'arrow-up-tray'],
-        ['title' => 'Resposta', 'subtitle' => "o que a Digibee devolveu ao {$from}", 'payload' => D::payload($execution->response), 'icon' => 'arrow-down-tray'],
+        ['title' => 'Envio', 'subtitle' => "o que {$sender} mandou para a Digibee", 'payload' => D::payload($execution->request), 'icon' => 'arrow-up-tray'],
+        ['title' => 'Resposta', 'subtitle' => "o que {$receiver} devolveu à Digibee", 'payload' => D::payload($execution->response), 'icon' => 'arrow-down-tray'],
     ];
     $chips = [
         'ok'   => 'border-cat-emerald-line bg-cat-emerald-soft text-cat-emerald-ink',
@@ -48,10 +53,11 @@
         <div @class([
             'flex items-start gap-2 border-b px-5 py-3 text-sm',
             'border-crit-line bg-crit-soft text-crit' => $execution->outcome->tone() === 'bad',
-            'border-cat-amber-line bg-cat-amber-soft text-cat-amber-ink' => $execution->outcome->tone() !== 'bad',
+            'border-cat-amber-line bg-cat-amber-soft text-cat-amber-ink' => $execution->outcome->tone() === 'warn',
+            'border-cat-emerald-line bg-cat-emerald-soft text-cat-emerald-ink' => $execution->outcome->tone() === 'ok',
         ])>
-            <x-heroicon-o-exclamation-circle class="mt-0.5 size-5 shrink-0" />
-            <p><strong class="font-semibold">{{ $step && $step['kind'] === 'retorno' ? 'Resultado informado pelo ' . $from : 'Resposta do ' . $to }}:</strong> {{ $execution->detail }}</p>
+            <x-dynamic-component :component="$execution->outcome->tone() === 'ok' ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-circle'" class="mt-0.5 size-5 shrink-0" />
+            <p><strong class="font-semibold">Mensagem:</strong> {{ $execution->detail }}</p>
         </div>
     @endif
 

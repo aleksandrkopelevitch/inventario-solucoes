@@ -15,6 +15,7 @@
             <x-split-fiscal.board :board="$board" :urls="$urls" />
             <x-split-fiscal.filters :board="$board" :urls="$urls" />
             <x-split-fiscal.feed :board="$board" :urls="$urls" />
+            <x-split-fiscal.processes :board="$board" />
         </div>
     </div>
 

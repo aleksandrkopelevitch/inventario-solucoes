@@ -5,6 +5,7 @@ namespace App\Services\SplitFiscal;
 use App\Enums\SplitFiscalOutcome;
 use App\Models\SplitFiscalExecution;
 use App\Models\SplitFiscalSync;
+use App\Support\SplitFiscal\ExecutionOutcome;
 use App\Support\SplitFiscal\SplitFiscalFlows;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\Paginator;
@@ -174,7 +175,8 @@ class SplitFiscalBoard
         return $query->orderByDesc('executed_at')->orderByDesc('id')
             ->simplePaginate(self::PER_PAGE)
             ->withPath($path)
-            ->appends($this->filters());
+            ->appends($this->filters())
+            ->fragment('ultimas-execucoes');
     }
 
     public function lastSync(): ?SplitFiscalSync
@@ -254,12 +256,23 @@ class SplitFiscalBoard
             ->whereNotNull('detail')
             ->groupBy('pipeline', 'detail')
             ->selectRaw('pipeline, detail, count(*) as total')
-            ->orderByDesc('total')
             ->get();
 
+        // A message naming its note ("Error processing incoming invoice 3126…",
+        // "Nota: 5600-98") is one error per note in SQL; folded into its family
+        // here, it is the one error it really is.
+        $families = [];
+
         foreach ($errors as $row) {
-            if (count($stats[$row->pipeline]['errors']) < self::TOP_ERRORS) {
-                $stats[$row->pipeline]['errors'][] = ['detail' => (string) $row->detail, 'count' => (int) $row->total];
+            $family = ExecutionOutcome::family((string) $row->detail);
+            $families[$row->pipeline][$family] = ($families[$row->pipeline][$family] ?? 0) + (int) $row->total;
+        }
+
+        foreach ($families as $pipeline => $counts) {
+            arsort($counts);
+
+            foreach (array_slice($counts, 0, self::TOP_ERRORS, true) as $detail => $count) {
+                $stats[$pipeline]['errors'][] = ['detail' => (string) $detail, 'count' => $count];
             }
         }
 

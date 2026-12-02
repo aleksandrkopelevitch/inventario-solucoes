@@ -57,20 +57,33 @@ final class ExecutionOutcome
     }
 
     /**
-     * The one line that explains an execution: the ERP's error for a refused
-     * way out, the processing message for a return. Null for a plain success.
+     * The one line that explains an execution, success or not: the main
+     * `message` the answer carries ("Payments processed successfully", "Unable
+     * to process the received payment at this time."), with its `details`
+     * after it when they add something. A return explains itself in its
+     * REQUEST (RF05's `message`) — unless delivering it to SAP is what failed.
      */
     public static function detail(SplitFiscalOutcome $outcome, mixed $response, mixed $request = null, string $kind = 'ida'): ?string
     {
         if ($kind === 'retorno') {
-            $message = self::message($request);
+            $deliveryFailed = $outcome === SplitFiscalOutcome::Error && self::verdict($request) !== SplitFiscalOutcome::Error;
 
-            if ($message !== null && ($outcome !== SplitFiscalOutcome::Success || self::verdict($request) === SplitFiscalOutcome::Error)) {
-                return $message;
-            }
+            return $deliveryFailed
+                ? self::message($response) ?? self::message($request)
+                : self::message($request) ?? self::message($response);
         }
 
-        return $outcome === SplitFiscalOutcome::Success ? null : self::message($response);
+        return self::message($response);
+    }
+
+    /**
+     * A detail with what makes it unique taken out — an access key, a note's
+     * number-série — so "Error processing incoming invoice 3126…" from forty
+     * notes counts as one error in the cards' "Principais erros".
+     */
+    public static function family(string $detail): string
+    {
+        return trim((string) preg_replace('/\d[\d.\-\/]{3,}\d/u', '…', $detail));
     }
 
     /**
@@ -200,9 +213,10 @@ final class ExecutionOutcome
     }
 
     /**
-     * The most specific message an answer carries: the `details` of an ACK
-     * refusal ("Validation failed: -- Xml: XML not informed"), then the error
-     * list's, then the top-level `message`, then a wrapped body's.
+     * The main message an answer carries, then its `details` when they say
+     * more ("Error processing incoming invoice X. — Validation failed: -- Xml:
+     * XML not informed."); the ERP's business-rule list's messages; or the
+     * same inside a wrapped body.
      */
     private static function message(mixed $data, int $depth = 0): ?string
     {
@@ -228,13 +242,15 @@ final class ExecutionOutcome
         }
 
         $lower = array_change_key_case($data);
+        $main = is_string($lower['message'] ?? null) ? self::clean($lower['message']) : null;
+        $details = is_array($lower['details'] ?? null) ? self::join($messages($lower['details'])) : null;
 
-        if (is_array($lower['details'] ?? null) && ($found = self::join($messages($lower['details']))) !== null) {
-            return $found;
+        if ($main !== null && $details !== null && ! str_contains($main, $details) && ! str_contains($details, $main)) {
+            return mb_substr($main . ' — ' . $details, 0, 255);
         }
 
-        if (is_string($lower['message'] ?? null) && trim($lower['message']) !== '') {
-            return self::clean($lower['message']);
+        if (($main ?? $details) !== null) {
+            return $main ?? $details;
         }
 
         foreach (['body', 'data', 'response', 'error'] as $inner) {

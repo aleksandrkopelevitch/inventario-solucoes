@@ -1,9 +1,14 @@
 {{-- The feed's filters, a plain GET form: a filtered board is a URL that can be
-     pasted. Sits between the two swapped slots (Board, Feed), outside both, so
-     a poll landing while somebody types keeps what they typed. --}}
+     pasted. Sits between the swapped slots (Board above, Feed below), outside
+     both, so a poll landing while somebody types keeps what they typed.
+
+     Every way out of it — the form's action, "Limpar filtros", the feed's
+     pages — ends in `#ultimas-execucoes`, so the reloaded page lands on the
+     filters instead of back at the top. A GET form keeps its action's
+     fragment while replacing its query. --}}
 @props(['board', 'urls'])
 
-<form method="GET" action="{{ $urls->page() }}" {{ $attributes->merge(['class' => 'flex flex-wrap items-end gap-3']) }}>
+<form method="GET" action="{{ $urls->page() }}#ultimas-execucoes" id="ultimas-execucoes" {{ $attributes->merge(['class' => 'flex scroll-mt-6 flex-wrap items-end gap-3']) }}>
     <h2 class="mr-auto self-center font-display text-lg font-semibold text-ink">Últimas execuções</h2>
 
     <x-forms.select name="period" auto aria-label="Período">
@@ -34,6 +39,6 @@
     </x-forms.button>
 
     @if ($board->filters() !== [])
-        <a href="{{ $urls->page() }}" class="self-center text-xs font-medium text-accent hover:underline">Limpar filtros</a>
+        <a href="{{ $urls->page() }}#ultimas-execucoes" class="self-center text-xs font-medium text-accent hover:underline">Limpar filtros</a>
     @endif
 </form>

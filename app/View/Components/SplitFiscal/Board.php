@@ -11,13 +11,14 @@ use Illuminate\View\Component;
 
 /**
  * The top of the Split Fiscal dashboard: freshness and "Atualizar agora", the
- * three systems, a card per process with its steps drawn as lanes, and the
- * activity chart. An updatable slot — the refresh and the poll swap it — and
- * it carries the poll's marker, keyed by the newest read it shows, so a newer
+ * three systems with the animated lanes between them, and the period in four
+ * numbers. An updatable slot — the refresh and the poll swap it — and it
+ * carries the poll's marker, keyed by the newest read it shows, so a newer
  * read starts a new loop and the old one stops.
  *
- * The feed below it is a slot of its own (`Feed`): the filter form sits
- * between the two, outside both, so a swap never drops what is being typed.
+ * Below it, in this order: the filter form (outside every slot, so a swap
+ * never drops what is being typed), the feed (`Feed`), then the process cards
+ * and the activity chart (`Processes`). The three slots swap together.
  */
 class Board extends Component
 {
@@ -46,16 +47,13 @@ class Board extends Component
 
         return view('components.split-fiscal.board', [
             'domId'         => self::DOM_ID,
-            'processes'     => $this->board->processes(),
             'systems'       => $this->board->systems(),
             'totals'        => $this->board->totals(),
-            'activity'      => $this->board->activity(),
             'lastSync'      => $this->board->lastSync(),
             'lastSucceeded' => $this->board->lastSucceeded(),
             'cooldownUntil' => RefreshSplitFiscalBoard::cooldownUntil(),
             'pollUrl'       => $this->urls->board(['v' => $version] + $this->board->filters()),
             'periodLabel'   => SplitFiscalBoard::PERIODS[$this->board->period][0],
-            'periodPhrase'  => SplitFiscalBoard::PERIODS[$this->board->period][3],
         ]);
     }
 }
