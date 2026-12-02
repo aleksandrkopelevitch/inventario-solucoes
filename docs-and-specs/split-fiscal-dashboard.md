@@ -279,3 +279,8 @@ production sync shows which one it is.
   an unexpected wrapper key. One derivation (`ExecutionReading`) for the sync
   and the new `split-fiscal:rederive`, run once by a data migration; the
   message, the verdict and the status code are searched under any wrapper.
+  Then, from the user's paste of the real answer (`{"message": "Erro na
+  atualização do pedido", "error": {"code": 400, "body": [ERP list]}}`): the
+  generic message is joined with `error.body`'s ("… — Geral: Nota fiscal já
+  importada! Nota: 6218-98"), the code read from `error.code`, and a second
+  re-derivation migration applies it.
