@@ -28,6 +28,7 @@ import * as catiChat from './modules/cati-chat.js'
 import * as mobileNav from './modules/mobile-nav.js'
 import * as railScroll from './modules/rail-scroll.js'
 import * as digibeeSessionImport from './modules/digibee-session-import.js'
+import * as cooldown from './modules/cooldown.js'
 import { lazy } from './modules/lazy.js'
 
 // Loaded on demand, by the root hook each one mounts on (see lazy.js), so a
@@ -88,6 +89,7 @@ window.globalModules = {
     "solutionsSheet"    : solutionsSheet,
     "railScroll"        : railScroll,
     "digibeeSessionImport": digibeeSessionImport,
+    "cooldown"          : cooldown,
 }
 
 /*------------------------------------------------

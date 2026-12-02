@@ -1,0 +1,69 @@
+/* ── Split Fiscal dashboard (`x-split-fiscal.*`) ─────────────────────────
+   The one thing Tailwind utilities cannot say on their own: dots travelling
+   along a lane between two systems, in the direction the data goes. A lane is
+   `.sf-lane` (the track) holding a few `.sf-dot`s staggered with an inline
+   `animation-delay`; `.sf-lane--back` runs them right to left, for a step
+   whose sender sits on the right. The colour comes from `currentColor`, so
+   the lane's text colour is its tone (last execution ok / failed /
+   unconfirmed). */
+.sf-lane {
+    position: relative;
+    height: 3px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, currentColor 22%, transparent);
+    overflow: hidden;
+}
+
+.sf-dot {
+    position: absolute;
+    top: 50%;
+    left: -18px;
+    width: 18px;
+    height: 3px;
+    margin-top: -1.5px;
+    border-radius: 9999px;
+    background: currentColor;
+    box-shadow: 0 0 8px 0 currentColor;
+    animation: sf-travel 2.6s linear infinite;
+    opacity: 0;
+}
+
+.sf-lane--back .sf-dot {
+    animation-name: sf-travel-back;
+}
+
+.sf-lane--idle .sf-dot {
+    display: none;
+}
+
+@keyframes sf-travel {
+    0%   { left: -18px; opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { left: 100%; opacity: 0; }
+}
+
+@keyframes sf-travel-back {
+    0%   { left: 100%; opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { left: -18px; opacity: 0; }
+}
+
+/* A "live" pulse beside the freshness line. */
+.sf-live {
+    animation: sf-live 2s ease-in-out infinite;
+}
+
+@keyframes sf-live {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); }
+    50%      { box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 0%, transparent); }
+}
+
+/* Reduced motion: the global guard in app.css collapses every animation to
+   one frame, which would leave the dots parked at one end. The lane alone
+   still says which way the data goes (the arrowheads), so the dots go. */
+@media (prefers-reduced-motion: reduce) {
+    .sf-dot { display: none; }
+    .sf-live { animation: none; }
+}

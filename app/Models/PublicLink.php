@@ -8,7 +8,8 @@ use Illuminate\Support\Str;
 
 /**
  * The magic link of a screen that has no record of its own to carry a token —
- * today only the solutions spreadsheet (`self::SOLUTIONS_SPREADSHEET`).
+ * the solutions spreadsheet (`self::SOLUTIONS_SPREADSHEET`) and the Split
+ * Fiscal dashboard (`self::SPLIT_FISCAL`).
  *
  * Same contract as `Notebook::public_token`: an opaque token in the URL is the
  * WHOLE authorization (no auth middleware, no throttle), so its length is a
@@ -18,6 +19,8 @@ use Illuminate\Support\Str;
 class PublicLink extends Model
 {
     public const SOLUTIONS_SPREADSHEET = 'solutions-spreadsheet';
+
+    public const SPLIT_FISCAL = 'split-fiscal';
 
     /** Characters in a freshly generated token — same floor as a caderno's. */
     public const TOKEN_LENGTH = 12;

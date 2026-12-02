@@ -1501,6 +1501,30 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   mesmas quatro ferramentas por stdio ao Claude Desktop. Os três se recusam a
   rodar em produção. Ver "Comandos".
 
+- **Split Fiscal** (`/split-fiscal`, no menu Governança): um painel visual das
+  cinco pipelines do Split Fiscal (`promoberp-nota-entrada`, `-retorno`,
+  `promoberp-nota-servico-status`, `-retorno` e `promoberp-baixa-titulo`),
+  feito para quem não sabe o que é uma pipeline: os logos do SAP, da Digibee e
+  do PromobERP, um card por processo com cada etapa desenhada como uma trilha
+  entre os logos (pontos andando no sentido em que o dado vai, verde/vermelho/
+  âmbar pela última execução), os totais do período, um gráfico de atividade e
+  a lista das últimas execuções, cada uma com **"Ver envio e resposta"** — os
+  payloads guardados, mascarados, sem chamar a Digibee.
+
+  **Quem vê:** qualquer conta da Leo (entra pelo SSO do Entra, como `/docs`) e,
+  por **link mágico** (`/public-split-fiscal/{token}`, gerado/revogado por um
+  admin em "Compartilhar"), quem é de fora — o time do PromobERP, por exemplo.
+
+  **De onde vêm os dados:** de uma cópia local (`split_fiscal_executions`), que
+  o `split-fiscal:sync` preenche **a cada 5 minutos** com a sessão Digibee do
+  servidor (a mesma dos Logs Digibee). Uma visita ao painel nunca gasta essa
+  sessão. **"Atualizar agora"** roda a mesma leitura na hora, no máximo **uma
+  vez a cada 10 segundos para todo mundo** (o botão volta desabilitado com
+  contagem regressiva). A tela aberta se atualiza sozinha quando uma leitura
+  nova termina. Quais pipelines formam cada processo, e quem envia e quem
+  recebe em cada uma, ficam em `config/split_fiscal.php`. Spec:
+  `docs-and-specs/split-fiscal-dashboard.md`.
+
 ## Notas técnicas não óbvias
 
 - **Erros de validação não seguem o shape padrão do Laravel.** `bootstrap/app.php`

@@ -19,7 +19,10 @@ rendered as a deck and deliberated), an **Especialista em Integrações**
 (`/flowspec` — generates a Digibee flowSpec, and writes it into a pipeline,
 deploys, tests and corrects it in rounds), **Logs Digibee** (`/digibee-logs` —
 production execution logs read live with a session an admin sends from their
-own browser, "Sessão Digibee"; Integrations module), and an **MCP server**
+own browser, "Sessão Digibee"; Integrations module), a **Split Fiscal**
+dashboard (`/split-fiscal` — the SAP ⇄ Digibee ⇄ PromobERP pipelines drawn for
+non-technical readers, from a local copy synced every five minutes; any Leo
+account, and a magic link for people outside Leo), and an **MCP server**
 (`POST /mcp`) that lets a chat client read all of it, those logs included — and
 lets a person who is an Editor create and edit the catalog and the cadernos
 through it, logged and revertible ("Alterações via MCP"), including a whole
@@ -94,6 +97,7 @@ if a rule you expect is not here, it is in one of these:
 | `solutions-spreadsheet.md` | the read-only catalog spreadsheet, its export and its magic link |
 | `ecosystem-map.md` | the `/map` canvas: solution level only, one arrow per pair, the hosting view |
 | `solution-relationships.md` | who talks to whom: `"solution"` bindings in `{% uml %}`, `uml_solution_links`, platform ("via") inference, manual interconnections and their override, the "Relacionamentos" card, the MCP's `set/remove_solution_relationship` |
+| `split-fiscal-dashboard.md` | the Split Fiscal dashboard (`/split-fiscal` + magic link): a local copy synced every 5 min, redacted at rest, the global 10 s refresh cooldown, the process map in `config/split_fiscal.php` |
 
 When a rule changes, edit it where it lives. When adding one, give it a
 `paths:` list of globs that actually resolve — a glob pointing at a renamed file

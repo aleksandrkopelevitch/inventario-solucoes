@@ -1,0 +1,258 @@
+<?php
+
+namespace App\Services\SplitFiscal;
+
+use App\Enums\SplitFiscalOutcome;
+use App\Models\SplitFiscalExecution;
+use App\Models\SplitFiscalSync;
+use App\Support\SplitFiscal\SplitFiscalFlows;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * Everything the Split Fiscal dashboard shows, read from the local copy
+ * (`split_fiscal_executions`) — never from Digibee. One instance answers one
+ * render: the period, process, status and reference filters are fixed at
+ * construction, so the numbers and the feed agree.
+ */
+class SplitFiscalBoard
+{
+    /** period key => [label, hours, bucket hours] */
+    public const PERIODS = [
+        '24h' => ['Últimas 24 horas', 24, 1],
+        '3d'  => ['Últimos 3 dias', 72, 3],
+        '7d'  => ['Últimos 7 dias', 168, 6],
+    ];
+
+    public const STATUSES = [
+        'all'     => 'Todos os status',
+        'error'   => 'Só erros',
+        'unknown' => 'Sem confirmação',
+        'success' => 'Só sucessos',
+    ];
+
+    public const PER_PAGE = 25;
+
+    public readonly CarbonImmutable $to;
+
+    public readonly CarbonImmutable $from;
+
+    public function __construct(
+        public readonly string $period = '24h',
+        public readonly ?string $process = null,
+        public readonly string $status = 'all',
+        public readonly ?string $reference = null,
+    ) {
+        $this->to = CarbonImmutable::now();
+        $this->from = $this->to->subHours(self::PERIODS[$period][1] ?? 24);
+    }
+
+    /** @return array<string, string> the filters as they go back into a URL, defaults left out */
+    public function filters(): array
+    {
+        return array_filter([
+            'period'    => $this->period !== '24h' ? $this->period : null,
+            'process'   => $this->process,
+            'status'    => $this->status !== 'all' ? $this->status : null,
+            'reference' => $this->reference,
+        ]);
+    }
+
+    /**
+     * Each process with its steps' numbers over the period.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function processes(): array
+    {
+        $stats = $this->stepStats();
+
+        return array_values(array_map(fn (array $process) => $process + [
+            'stats' => array_map(fn (array $step) => $stats[$step['pipeline']], $process['steps']),
+        ], SplitFiscalFlows::processes()));
+    }
+
+    /**
+     * How many executions each system sent and received, and how many passed
+     * through Digibee, over the period.
+     *
+     * @return array<string, array{sent: int, received: int, total: int, errors: int}>
+     */
+    public function systems(): array
+    {
+        $systems = array_fill_keys(array_keys((array) config('split_fiscal.systems')), ['sent' => 0, 'received' => 0, 'total' => 0, 'errors' => 0]);
+        $stats = $this->stepStats();
+
+        foreach (SplitFiscalFlows::processes() as $process) {
+            foreach ($process['steps'] as $step) {
+                $numbers = $stats[$step['pipeline']];
+                $systems[$step['from']]['sent'] += $numbers['total'];
+                $systems[$step['to']]['received'] += $numbers['total'];
+                $systems['digibee']['total'] += $numbers['total'];
+                $systems['digibee']['errors'] += $numbers['error'];
+            }
+        }
+
+        return $systems;
+    }
+
+    /** @return array{total: int, success: int, error: int, unknown: int, rate: ?int} */
+    public function totals(): array
+    {
+        $totals = ['total' => 0, 'success' => 0, 'error' => 0, 'unknown' => 0];
+
+        foreach ($this->stepStats() as $numbers) {
+            foreach (array_keys($totals) as $key) {
+                $totals[$key] += $numbers[$key];
+            }
+        }
+
+        $settled = $totals['success'] + $totals['error'];
+
+        return $totals + ['rate' => $settled > 0 ? (int) floor($totals['success'] * 100 / $settled) : null];
+    }
+
+    /**
+     * Executions per bucket across the period, by outcome — the "Atividade"
+     * chart. Bucketed here rather than in SQL: date truncation is spelled
+     * differently by every database, and two columns over a week is small.
+     *
+     * @return array{buckets: list<array{at: CarbonImmutable, success: int, error: int, unknown: int, total: int}>, max: int, hours: int}
+     */
+    public function activity(): array
+    {
+        $hours = self::PERIODS[$this->period][2] ?? 1;
+        $tz = (string) config('app.display_timezone');
+        $start = $this->from->setTimezone($tz)->startOfHour();
+        $start = $start->setTime($start->hour - ($start->hour % $hours), 0);
+
+        $buckets = [];
+
+        for ($at = $start; $at < $this->to; $at = $at->addHours($hours)) {
+            $buckets[$at->getTimestamp()] = ['at' => $at, 'success' => 0, 'error' => 0, 'unknown' => 0, 'total' => 0];
+        }
+
+        $rows = $this->scoped(SplitFiscalExecution::query())
+            ->toBase()
+            ->select(['executed_at', 'outcome'])
+            ->cursor();
+
+        foreach ($rows as $row) {
+            $at = CarbonImmutable::parse($row->executed_at, 'UTC')->setTimezone($tz);
+            $offset = (int) floor(($at->getTimestamp() - $start->getTimestamp()) / ($hours * 3600));
+            $key = $start->addHours($offset * $hours)->getTimestamp();
+
+            if (! isset($buckets[$key])) {
+                continue;
+            }
+
+            $buckets[$key][$row->outcome] = ($buckets[$key][$row->outcome] ?? 0) + 1;
+            $buckets[$key]['total']++;
+        }
+
+        $buckets = array_values($buckets);
+
+        return ['buckets' => $buckets, 'max' => max(1, ...array_column($buckets, 'total')), 'hours' => $hours];
+    }
+
+    /** The feed, newest first, filters applied, without the payloads. */
+    public function feed(string $path): Paginator
+    {
+        $query = $this->scoped(SplitFiscalExecution::query()->withoutPayloads());
+
+        if ($this->status !== 'all') {
+            $query->where('outcome', $this->status);
+        }
+
+        $query->whereFolded('reference', $this->reference);
+
+        return $query->orderByDesc('executed_at')->orderByDesc('id')
+            ->simplePaginate(self::PER_PAGE)
+            ->withPath($path)
+            ->appends($this->filters());
+    }
+
+    public function lastSync(): ?SplitFiscalSync
+    {
+        return SplitFiscalSync::lastFinished();
+    }
+
+    public function lastSucceeded(): ?SplitFiscalSync
+    {
+        return SplitFiscalSync::lastSucceeded();
+    }
+
+    /**
+     * What the poll compares: the newest finished read. The board is rendered
+     * again only once a newer one exists.
+     */
+    public static function version(): int
+    {
+        return (int) SplitFiscalSync::query()->whereNotNull('finished_at')->max('id');
+    }
+
+    /** The period, and the process when one is chosen. */
+    private function scoped(Builder $query): Builder
+    {
+        $query->where('executed_at', '>=', $this->from)->where('executed_at', '<=', $this->to);
+
+        return $this->process !== null
+            ? $query->whereIn('pipeline', SplitFiscalFlows::pipelinesOf($this->process))
+            : $query->whereIn('pipeline', SplitFiscalFlows::pipelines());
+    }
+
+    /** @var array<string, array<string, mixed>>|null */
+    private ?array $stepStats = null;
+
+    /**
+     * Per pipeline: totals by outcome, average time, and the last execution —
+     * over the period, whatever process is filtered (the cards always show
+     * every process; the filter narrows the chart and the feed).
+     *
+     * @return array<string, array{total: int, success: int, error: int, unknown: int, avg_ms: ?int, last_at: ?CarbonImmutable, last_outcome: ?SplitFiscalOutcome}>
+     */
+    private function stepStats(): array
+    {
+        if ($this->stepStats !== null) {
+            return $this->stepStats;
+        }
+
+        $pipelines = SplitFiscalFlows::pipelines();
+        $stats = array_fill_keys($pipelines, ['total' => 0, 'success' => 0, 'error' => 0, 'unknown' => 0, 'avg_ms' => null, 'last_at' => null, 'last_outcome' => null]);
+        $elapsed = array_fill_keys($pipelines, [0, 0]);
+
+        $rows = SplitFiscalExecution::query()->toBase()
+            ->whereIn('pipeline', $pipelines)
+            ->where('executed_at', '>=', $this->from)
+            ->where('executed_at', '<=', $this->to)
+            ->groupBy('pipeline', 'outcome')
+            ->selectRaw('pipeline, outcome, count(*) as total, sum(elapsed_ms) as elapsed_sum, count(elapsed_ms) as elapsed_count')
+            ->get();
+
+        foreach ($rows as $row) {
+            $stats[$row->pipeline][$row->outcome] = (int) $row->total;
+            $stats[$row->pipeline]['total'] += (int) $row->total;
+            $elapsed[$row->pipeline][0] += (int) $row->elapsed_sum;
+            $elapsed[$row->pipeline][1] += (int) $row->elapsed_count;
+        }
+
+        foreach ($pipelines as $pipeline) {
+            [$sum, $count] = $elapsed[$pipeline];
+            $stats[$pipeline]['avg_ms'] = $count > 0 ? (int) round($sum / $count) : null;
+
+            $last = SplitFiscalExecution::query()
+                ->where('pipeline', $pipeline)
+                ->where('executed_at', '>=', $this->from)
+                ->latest('executed_at')
+                ->first(['outcome', 'executed_at']);
+
+            if ($last !== null) {
+                $stats[$pipeline]['last_at'] = CarbonImmutable::instance($last->executed_at);
+                $stats[$pipeline]['last_outcome'] = $last->outcome;
+            }
+        }
+
+        return $this->stepStats = $stats;
+    }
+}

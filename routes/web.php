@@ -36,7 +36,9 @@ use App\Http\Controllers\PipelineRunController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicDocumentationController;
 use App\Http\Controllers\PublicSolutionSpreadsheetController;
+use App\Http\Controllers\PublicSplitFiscalController;
 use App\Http\Controllers\SolutionMapController;
+use App\Http\Controllers\SplitFiscalController;
 use App\Http\Controllers\SubmissionChatController;
 use App\Http\Controllers\SubmissionController;
 use App\Http\Controllers\SubmissionDecisionController;
@@ -110,6 +112,18 @@ Route::middleware(['entra.silent', 'auth'])->group(function () {
     // Entra like `/docs` (App\Mcp\Actor).
     Route::get('mcp/connect', [ConnectController::class, 'index'])->name('mcp.connect');
     Route::delete('mcp/connections/{token}', [ConnectController::class, 'destroy'])->name('mcp.connections.destroy');
+
+    // The Split Fiscal dashboard — any Leo account, like `/docs`; it belongs to
+    // no module. It reads a local copy of the five pipelines' executions
+    // (`split-fiscal:sync`); "Atualizar agora" runs that sync behind a global
+    // ten-second cooldown (RefreshSplitFiscalBoard), with a per-client limiter
+    // in front. Sharing it outside Leo is an admin's call.
+    Route::get('split-fiscal', [SplitFiscalController::class, 'index'])->name('split-fiscal.index');
+    Route::get('split-fiscal/board', [SplitFiscalController::class, 'board'])->name('split-fiscal.board');
+    Route::post('split-fiscal/refresh', [SplitFiscalController::class, 'refresh'])->middleware('throttle:split-fiscal-refresh')->name('split-fiscal.refresh');
+    Route::get('split-fiscal/executions/{execution}', [SplitFiscalController::class, 'execution'])->name('split-fiscal.executions.show');
+    Route::post('split-fiscal/share', [SplitFiscalController::class, 'share'])->name('split-fiscal.share');
+    Route::delete('split-fiscal/share', [SplitFiscalController::class, 'unshare'])->name('split-fiscal.unshare');
 
     Route::get('docs', [KnowledgeBaseController::class, 'index'])->name('docs.index');
     // The palette, over every published caderno or one of them (`?notebook=`).
@@ -675,6 +689,14 @@ Route::get('public-docs/{token}/search', [PublicDocumentationController::class, 
 // revoked or wrong token is a 404.
 Route::get('public-solutions/{token}', [PublicSolutionSpreadsheetController::class, 'show'])->name('public.solutions.spreadsheet');
 Route::get('public-solutions/{token}/export', [PublicSolutionSpreadsheetController::class, 'export'])->name('public.solutions.spreadsheet.export');
+
+// The Split Fiscal dashboard's magic link — same contract: no auth, the token
+// is the whole authorization (PublicLink::SPLIT_FISCAL). The refresh shares
+// the internal screen's global cooldown, and is limited per IP besides.
+Route::get('public-split-fiscal/{token}', [PublicSplitFiscalController::class, 'show'])->name('public.split-fiscal');
+Route::get('public-split-fiscal/{token}/board', [PublicSplitFiscalController::class, 'board'])->name('public.split-fiscal.board');
+Route::post('public-split-fiscal/{token}/refresh', [PublicSplitFiscalController::class, 'refresh'])->middleware('throttle:split-fiscal-refresh')->name('public.split-fiscal.refresh');
+Route::get('public-split-fiscal/{token}/executions/{execution}', [PublicSplitFiscalController::class, 'execution'])->name('public.split-fiscal.executions.show');
 
 // The front door.
 Route::get('/', fn () => auth()->check()
