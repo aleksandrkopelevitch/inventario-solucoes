@@ -166,10 +166,32 @@ final class ExecutionOutcome
         return $payload;
     }
 
-    /** What an opened payload says about itself: `success`, a `status`, an error list. */
-    private static function verdict(mixed $data): SplitFiscalOutcome
+    /**
+     * The HTTP status an opened response carries at its top, when the
+     * Executions route's `code` is not where `ExecutionCollector::statusCode()`
+     * looks for it.
+     */
+    public static function code(mixed $response): ?int
     {
-        if (! is_array($data)) {
+        if (! is_array($response) || array_is_list($response)) {
+            return null;
+        }
+
+        foreach (['code', 'statusCode', 'status_code', 'httpStatus', 'status'] as $key) {
+            $value = array_change_key_case($response)[strtolower($key)] ?? null;
+
+            if ((is_int($value) || (is_string($value) && ctype_digit($value))) && (int) $value >= 100 && (int) $value <= 599) {
+                return (int) $value;
+            }
+        }
+
+        return null;
+    }
+
+    /** What an opened payload says about itself: `success`, a `status`, an error list. */
+    private static function verdict(mixed $data, int $depth = 0): SplitFiscalOutcome
+    {
+        if (! is_array($data) || $depth > 4) {
             return SplitFiscalOutcome::Unknown;
         }
 
@@ -198,14 +220,14 @@ final class ExecutionOutcome
             return SplitFiscalOutcome::Success;
         }
 
-        // A wrapper ({code, body}) whose body is the ERP's answer.
-        foreach (['body', 'data', 'response'] as $inner) {
-            if (is_array($lower[$inner] ?? null)) {
-                $verdict = self::verdict($lower[$inner]);
+        // A wrapper whose content is the ERP's answer — under `body`, or under
+        // whatever key the Executions route uses: every nested structure is
+        // asked, the usual names first.
+        foreach (self::nested($lower) as $inner) {
+            $verdict = self::verdict($inner, $depth + 1);
 
-                if ($verdict !== SplitFiscalOutcome::Unknown) {
-                    return $verdict;
-                }
+            if ($verdict !== SplitFiscalOutcome::Unknown) {
+                return $verdict;
             }
         }
 
@@ -220,7 +242,7 @@ final class ExecutionOutcome
      */
     private static function message(mixed $data, int $depth = 0): ?string
     {
-        if ($depth > 3) {
+        if ($depth > 4) {
             return null;
         }
 
@@ -253,13 +275,37 @@ final class ExecutionOutcome
             return $main ?? $details;
         }
 
-        foreach (['body', 'data', 'response', 'error'] as $inner) {
-            if (isset($lower[$inner]) && ($found = self::message($lower[$inner], $depth + 1)) !== null) {
+        // Wrapped: the ERP's answer under `body` — or under a key nobody wrote
+        // down. The first version looked under four names only and showed no
+        // message at all for "Geral: Nota fiscal já importada!" in production.
+        foreach (self::nested($lower) as $inner) {
+            if (($found = self::message($inner, $depth + 1)) !== null) {
+                return $found;
+            }
+        }
+
+        // A plain string under an error-ish key: {"error": "timeout"}.
+        foreach (['error', 'erro', 'errormessage', 'mensagem'] as $key) {
+            if (is_string($lower[$key] ?? null) && ($found = self::clean($lower[$key])) !== null) {
                 return $found;
             }
         }
 
         return null;
+    }
+
+    /**
+     * The structures nested in a map, the usual wrapper names first — what
+     * `verdict()` and `message()` look inside when the top says nothing.
+     *
+     * @param  array<string, mixed>  $lower  keys already lowercased
+     * @return list<array<mixed>>
+     */
+    private static function nested(array $lower): array
+    {
+        $first = array_intersect_key($lower, array_flip(['body', 'data', 'response', 'error', 'erro', 'errors']));
+
+        return array_values(array_filter($first + $lower, 'is_array'));
     }
 
     /** @param  list<string|null>  $messages */

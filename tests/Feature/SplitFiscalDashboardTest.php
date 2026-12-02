@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\SplitFiscal\RederiveSplitFiscalExecutions;
 use App\Actions\SplitFiscal\RefreshSplitFiscalBoard;
 use App\Actions\SplitFiscal\SyncSplitFiscalExecutions;
 use App\Enums\AccessLevel;
@@ -179,6 +180,40 @@ it('reads an outcome without a code from the answer itself', function () {
         // A message naming its note belongs to one family across notes.
         ->and(ExecutionOutcome::family('Error processing incoming invoice 31260361069373009755550010000279211902075473.'))->toBe('Error processing incoming invoice ….')
         ->and(ExecutionOutcome::family('Geral: Nota fiscal já importada! Nota: 5600-98'))->toBe('Geral: Nota fiscal já importada! Nota: …');
+});
+
+it('re-derives what an older version stored: the main message, the reference, the xml', function () {
+    // As the first version left it in production (2026-12-02): a bare
+    // reference, no message, the NF-e XML kept, and the ERP's error list
+    // inside a wrapper under a key the first rules did not look in.
+    $row = SplitFiscalExecution::create([
+        'execution_key' => 'k-old', 'pipeline' => 'promoberp-nota-servico-status', 'executed_at' => now()->subDay(),
+        'outcome'       => 'error', 'reference' => '6218', 'detail' => null,
+        'request'       => json_encode(['cnpj' => '[redacted]', 'order' => '5512', 'invoiceNumber' => '6218', 'invoiceSerie' => '98', 'xml' => 'MTIzNDU2Nzg5MDkgUnVhIFg=']),
+        'response'      => json_encode(['resultado' => [['type' => 'Error', 'area' => 'ERP', 'message' => 'Geral: Nota fiscal já importada! Nota: 6218-98']]]),
+    ]);
+
+    $this->artisan('split-fiscal:rederive')->assertSuccessful();
+
+    $row->refresh();
+    expect($row->outcome)->toBe(SplitFiscalOutcome::Error)
+        ->and($row->detail)->toBe('Geral: Nota fiscal já importada! Nota: 6218-98')
+        ->and($row->reference)->toBe('NF 6218-98 · pedido 5512')
+        ->and($row->request)->not->toContain('MTIzNDU2Nzg5MDkgUnVhIFg=')->toContain('[omitido: 24 caracteres]');
+
+    // Running it again changes nothing.
+    expect(app(RederiveSplitFiscalExecutions::class)->handle())->toBe(0);
+});
+
+it('finds the main message and the code under any wrapper', function () {
+    $open = fn (string $json) => ExecutionOutcome::open($json);
+
+    $wrapped = $open('{"statusCode":400,"payload":{"success":false,"message":"Unable to process the received payment at this time."}}');
+
+    expect(ExecutionOutcome::code($wrapped))->toBe(400)
+        ->and(ExecutionOutcome::outcome(null, $wrapped))->toBe(SplitFiscalOutcome::Error)
+        ->and(ExecutionOutcome::detail(SplitFiscalOutcome::Error, $wrapped))->toBe('Unable to process the received payment at this time.')
+        ->and(ExecutionOutcome::detail(SplitFiscalOutcome::Error, $open('{"error":"Read timed out"}')))->toBe('Read timed out');
 });
 
 // ── the refresh button ──────────────────────────────────────────────────
