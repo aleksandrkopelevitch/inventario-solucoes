@@ -8,10 +8,9 @@ use App\Models\SplitFiscalSync;
 use App\Models\User;
 use App\Support\Digibee\Monitor\DigibeeMonitorClient;
 use App\Support\Digibee\Monitor\ExecutionCollector;
-use App\Support\Digibee\Monitor\LogRedactor;
 use App\Support\Digibee\Monitor\MonitorTime;
 use App\Support\Digibee\Monitor\ServerSession;
-use App\Support\SplitFiscal\ExecutionOutcome;
+use App\Support\SplitFiscal\ExecutionReading;
 use App\Support\SplitFiscal\SplitFiscalFlows;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
@@ -38,7 +37,7 @@ class SyncSplitFiscalExecutions
     /** Seconds the lock outlives a run that died without releasing it. */
     private const LOCK_SECONDS = 300;
 
-    public function __construct(private readonly LogRedactor $redactor) {}
+    public function __construct(private readonly ExecutionReading $reading) {}
 
     /**
      * @return SplitFiscalSync|null the run's record, or null when another run held the lock
@@ -126,28 +125,22 @@ class SyncSplitFiscalExecutions
                 continue;
             }
 
-            $step = SplitFiscalFlows::step($pipeline);
-            $kind = $step['kind'] ?? 'ida';
-            $request = $this->open($attributes['payload.request'] ?? null);
-            $response = $this->open($attributes['payload.response'] ?? null);
-            $code = ExecutionCollector::statusCode($attributes);
             $elapsed = $attributes['execution.elapsed_time_ms'] ?? null;
-            $outcome = ExecutionOutcome::outcome($code, $response, $request, $kind);
 
             $rows[$key] = [
                 'execution_key'    => mb_substr($key, 0, 64),
                 'pipeline'         => is_string($attributes['pipeline.name'] ?? null) ? $attributes['pipeline.name'] : $pipeline,
                 'pipeline_version' => is_scalar($attributes['pipeline.version'] ?? null) ? mb_substr((string) $attributes['pipeline.version'], 0, 32) : null,
                 'executed_at'      => CarbonImmutable::parse((string) $record['timestamp'])->utc(),
-                'status_code'      => $code !== null && $code >= 0 && $code < 65536 ? $code : null,
-                'outcome'          => $outcome->value,
                 'elapsed_ms'       => is_numeric($elapsed) && $elapsed >= 0 ? (int) $elapsed : null,
-                'reference'        => ExecutionOutcome::reference($request, $response, $step['reference'] ?? []),
-                'detail'           => ExecutionOutcome::detail($outcome, $response, $request, $kind),
-                'request'          => $this->storedText($request),
-                'response'         => $this->storedText($response),
-                'created_at'       => $now,
-                'updated_at'       => $now,
+            ] + $this->reading->derive(
+                $pipeline,
+                $attributes['payload.request'] ?? null,
+                $attributes['payload.response'] ?? null,
+                ExecutionCollector::statusCode($attributes),
+            ) + [
+                'created_at' => $now,
+                'updated_at' => $now,
             ];
         }
 
@@ -160,42 +153,6 @@ class SyncSplitFiscalExecutions
         }
 
         return count($rows);
-    }
-
-    /**
-     * A payload, opened (JSON in a string decoded, at every level), stripped of
-     * what is never stored (`split_fiscal.omit_payload_keys`) and REDACTED —
-     * before anything reads it, so the outcome, the detail and the reference
-     * are derived from exactly what the database will hold. `LogRedactor::
-     * json()` redacts each string at its own level, then the whole.
-     */
-    private function open(mixed $payload): mixed
-    {
-        if ($payload === null || $payload === '') {
-            return null;
-        }
-
-        $data = ExecutionOutcome::omit(ExecutionOutcome::open($payload), (array) config('split_fiscal.omit_payload_keys'));
-
-        if (! is_array($data)) {
-            return $this->redactor->redact(is_string($data) ? $data : (string) json_encode($data));
-        }
-
-        $json = $this->redactor->json($data, 0);
-        $redacted = json_decode($json, true);
-
-        // A mask that broke the JSON keeps the redacted text rather than nothing.
-        return is_array($redacted) ? $redacted : $json;
-    }
-
-    /** What the database holds: the opened, redacted payload as JSON (or text). */
-    private function storedText(mixed $payload): ?string
-    {
-        return match (true) {
-            $payload === null   => null,
-            is_string($payload) => $payload,
-            default             => (string) json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-        };
     }
 
     private function finish(SplitFiscalSync $sync, int $fetched = 0, bool $truncated = false, ?string $error = null): SplitFiscalSync

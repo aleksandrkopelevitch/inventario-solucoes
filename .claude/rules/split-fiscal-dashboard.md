@@ -5,6 +5,8 @@ paths:
   - "app/Actions/SplitFiscal/**"
   - "app/Services/SplitFiscal/**"
   - "app/Console/Commands/SplitFiscalSyncCommand.php"
+  - "app/Console/Commands/SplitFiscalRederiveCommand.php"
+  - "database/migrations/*split_fiscal*.php"
   - "app/Http/Controllers/SplitFiscalController.php"
   - "app/Http/Controllers/PublicSplitFiscalController.php"
   - "app/Http/Requests/SplitFiscalBoardRequest.php"
@@ -103,6 +105,21 @@ assumes and is easy to undo.
   Base64, and the magic link serves what is stored. The payload is opened, the
   key omitted and the rest redacted BEFORE outcome, detail and reference are
   read, so all three come from exactly what the database holds.
+- **A rule that changes has to reach the rows already stored.** The sync
+  re-reads only the last few minutes, so rows keep whatever the rules were when
+  they were written — after the first fix reached production, the rows the
+  first version stored still showed a bare "6218", no message, and the NF-e
+  XML. `ExecutionReading` is the ONE derivation (payloads opened, `xml`
+  omitted, redacted; code, outcome, message, reference), used by the sync and
+  by `split-fiscal:rederive`, which applies it to what is stored (no Digibee
+  session needed, idempotent). When you change a rule in `ExecutionOutcome`,
+  `ExecutionReading` or the config's templates, add a migration that calls
+  `split-fiscal:rederive`, like `2026_12_02_121320_rederive_split_fiscal_executions`.
+- **Never assume the wrapper's key names.** The first message rules looked
+  under `body`/`data`/`response`/`error` only, and the production answer had
+  the ERP's list under a different key. `verdict()` and `message()` walk every
+  nested structure (usual names first), and `code()` reads `code`,
+  `statusCode`, `status`… at the top of the response.
 - **The internal page's hero turns its overflow back on** (`!overflow-visible`)
   so the "Compartilhar" popover can hang below it; `x-ui.hero-panel`'s seam
   rounds itself (`rounded-t-[inherit]`) for exactly that case.
