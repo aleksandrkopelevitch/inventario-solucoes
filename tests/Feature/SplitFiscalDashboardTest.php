@@ -79,8 +79,12 @@ it('copies every pipeline\'s executions as the API contract shapes them: redacte
             splitFiscalRecord('k-ok', 'promoberp-nota-entrada', $nfe + ['Authorization' => 'Basic c2VjcmV0'], ['code' => 200, 'body' => '{"success":true,"message":"Incoming invoices processed successfully"}']),
             splitFiscalRecord('k-400', 'promoberp-nota-entrada', ['status' => 'Canceled', 'xml' => ''] + $nfe, $refused),
         ],
-        // RF04 refused by a business rule: the ERP's LIST shape, no code.
+        // RF04 refused by a business rule: the ERP's LIST shape, no code. And
+        // the ACK refusal whose details only repeat the message.
         'promoberp-baixa-titulo' => [
+            splitFiscalRecord('k-unable', 'promoberp-baixa-titulo', ['cnpj' => '', 'order' => '78', 'installment' => '002'],
+                ['code' => 400, 'body' => json_encode(['success' => false, 'message' => 'Unable to process the received payment at this time.',
+                    'details'                                    => [['message' => 'Unable to process the received payment at this time.']]])]),
             splitFiscalRecord('k-pago', 'promoberp-baixa-titulo', ['cnpj' => '12345678000190', 'order' => '77', 'installment' => '001', 'email' => 'fulano@leo.com.br'],
                 [['type' => 'Error', 'area' => 'ERP', 'message' => 'Geral: Título já está pago.']]),
         ],
@@ -94,21 +98,24 @@ it('copies every pipeline\'s executions as the API contract shapes them: redacte
 
     $sync = app(SyncSplitFiscalExecutions::class)->handle(SplitFiscalSync::TRIGGER_SCHEDULE);
 
-    expect($sync->error)->toBeNull()->and($sync->fetched)->toBe(4);
+    expect($sync->error)->toBeNull()->and($sync->fetched)->toBe(5);
+    expect(SplitFiscalExecution::where('execution_key', 'k-unable')->value('detail'))->toBe('Unable to process the received payment at this time.');
     Http::assertSentCount(5); // one read per pipeline
 
     $ok = SplitFiscalExecution::where('execution_key', 'k-ok')->sole();
     expect($ok->outcome)->toBe(SplitFiscalOutcome::Success)
         ->and($ok->status_code)->toBe(200)
         ->and($ok->reference)->toBe('NF 5600-98 · pedido 10')
-        ->and($ok->detail)->toBeNull()
+        // The main message, success or not.
+        ->and($ok->detail)->toBe('Incoming invoices processed successfully')
         ->and($ok->elapsed_ms)->toBe(850)
         ->and($ok->request)->not->toContain('12345678909')->not->toContain('<nfeProc>')->toContain('[omitido: ')
         ->not->toContain('c2VjcmV0')->not->toContain('12345678000190');
 
     $refusedRow = SplitFiscalExecution::where('execution_key', 'k-400')->sole();
     expect($refusedRow->outcome)->toBe(SplitFiscalOutcome::Error)
-        ->and($refusedRow->detail)->toBe('Validation failed: -- Xml: XML not informed.');
+        // The main message first, its details after it when they say more.
+        ->and($refusedRow->detail)->toBe('Error processing incoming invoice X. — Validation failed: -- Xml: XML not informed.');
 
     $pago = SplitFiscalExecution::where('execution_key', 'k-pago')->sole();
     expect($pago->outcome)->toBe(SplitFiscalOutcome::Error)
@@ -168,7 +175,10 @@ it('reads an outcome without a code from the answer itself', function () {
         ->and(ExecutionOutcome::outcome(null, null, $open('{"success":true}'), 'retorno'))->toBe(SplitFiscalOutcome::Success)
         // References: the first complete template; a masked value does not count.
         ->and(ExecutionOutcome::reference($open('{"body":"{\"invoiceNumber\":\"12\",\"invoiceSerie\":\"1\"}"}'), null, ['NF {invoiceNumber}-{invoiceSerie} · pedido {order}', 'NF {invoiceNumber}-{invoiceSerie}']))->toBe('NF 12-1')
-        ->and(ExecutionOutcome::reference($open('{"order":"[redacted]"}'), null, ['Pedido {order}']))->toBeNull();
+        ->and(ExecutionOutcome::reference($open('{"order":"[redacted]"}'), null, ['Pedido {order}']))->toBeNull()
+        // A message naming its note belongs to one family across notes.
+        ->and(ExecutionOutcome::family('Error processing incoming invoice 31260361069373009755550010000279211902075473.'))->toBe('Error processing incoming invoice ….')
+        ->and(ExecutionOutcome::family('Geral: Nota fiscal já importada! Nota: 5600-98'))->toBe('Geral: Nota fiscal já importada! Nota: …');
 });
 
 // ── the refresh button ──────────────────────────────────────────────────
@@ -182,7 +192,8 @@ it('refreshes at most once in ten seconds, whoever pressed first', function () {
     $this->actingAs(splitFiscalMember())->postJson(route('split-fiscal.refresh'))
         ->assertOk()->assertJson(['type' => 'success'])
         ->assertJsonPath('updatableSlots.0.id', 'split-fiscal-board')
-        ->assertJsonPath('updatableSlots.1.id', 'split-fiscal-feed');
+        ->assertJsonPath('updatableSlots.1.id', 'split-fiscal-feed')
+        ->assertJsonPath('updatableSlots.2.id', 'split-fiscal-processes');
 
     // Someone else, on the magic link, two seconds later: refused, no read.
     auth()->logout();
@@ -235,6 +246,11 @@ it('shows the board to any account, with the systems, the processes and the feed
         ->assertSee('NF-4242')
         ->assertSee('Ver envio e resposta')
         ->assertSee('Atualizar agora')
+        // Filtering lands back on the filters, not at the top of the page.
+        ->assertSee('#ultimas-execucoes', false)
+        // The order the user asked for: the systems and the numbers, then the
+        // filters and the feed, then the process cards.
+        ->assertSeeInOrder(['execuções intermediadas', 'Taxa de sucesso', 'Últimas execuções', 'Ver envio e resposta', 'Processos', 'Principais erros', 'Atividade'])
         ->assertSee(route('split-fiscal.executions.show', $execution), false)
         ->assertDontSee('Compartilhar painel');
 
@@ -275,7 +291,7 @@ it('answers the poll only once a newer read has finished', function () {
     SplitFiscalSync::create(['trigger' => 'schedule', 'window_from' => now()->subHour(), 'window_to' => now(), 'started_at' => now(), 'finished_at' => now()]);
 
     $this->actingAs($user)->getJson(route('split-fiscal.board', ['v' => $sync->id]))->assertOk()
-        ->assertJsonCount(2, 'updatableSlots');
+        ->assertJsonCount(3, 'updatableSlots');
 });
 
 it('warns when the last read failed', function () {

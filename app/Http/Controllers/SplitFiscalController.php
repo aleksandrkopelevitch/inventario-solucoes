@@ -11,6 +11,7 @@ use App\Support\SplitFiscal\SplitFiscalFlows;
 use App\Support\SplitFiscal\SplitFiscalUrls;
 use App\View\Components\SplitFiscal\Board;
 use App\View\Components\SplitFiscal\Feed;
+use App\View\Components\SplitFiscal\Processes;
 use App\View\Components\SplitFiscal\SharePanel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -90,15 +91,19 @@ class SplitFiscalController extends Controller
 
         $board = $request->board();
 
-        return response()->json(['updatableSlots' => [Board::slot($board, $urls), Feed::slot($board, $urls)]]);
+        return response()->json(['updatableSlots' => self::slots($board, $urls)]);
     }
 
     /** @param  array{type: string, message: string}  $result */
     public static function refreshed(array $result, SplitFiscalBoard $board, SplitFiscalUrls $urls): JsonResponse
     {
-        return response()->json($result + [
-            'updatableSlots' => [Board::slot($board, $urls), Feed::slot($board, $urls)],
-        ]);
+        return response()->json($result + ['updatableSlots' => self::slots($board, $urls)]);
+    }
+
+    /** @return list<array{id: string, content: string}> the three swapped parts, top to bottom */
+    private static function slots(SplitFiscalBoard $board, SplitFiscalUrls $urls): array
+    {
+        return [Board::slot($board, $urls), Feed::slot($board, $urls), Processes::slot($board)];
     }
 
     public static function payloads(SplitFiscalExecution $execution, SplitFiscalUrls $urls): JsonResponse

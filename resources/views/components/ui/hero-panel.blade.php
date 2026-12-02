@@ -26,7 +26,10 @@
         'p-11' => ! $compact,
     ]) }}
     style="background: linear-gradient(135deg, color-mix(in srgb, var(--color-glow-a) 32%, white) 0%, color-mix(in srgb, var(--color-lime-soft) 75%, white) 100%)">
-    <div class="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+    {{-- `rounded-t-[inherit]`: a caller that needs a popover to escape the
+         panel turns its overflow back on (split-fiscal/index), and the seam
+         then has to round itself rather than rely on the clip. --}}
+    <div class="pointer-events-none absolute inset-x-0 top-0 h-[3px] rounded-t-[inherit]"
          style="background: var(--gradient-hero-seam)"></div>
     <div class="relative">
         {{ $slot }}

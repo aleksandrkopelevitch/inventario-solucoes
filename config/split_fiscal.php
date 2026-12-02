@@ -24,11 +24,12 @@ return [
     'environment' => 'prod',
 
     // The systems a step can connect, left to right on the board. `logo` names
-    // a case of x-split-fiscal.logo.
+    // a case of x-split-fiscal.logo; `phrase` is how a sentence names it, with
+    // its article ("o que a Promob devolveu à Digibee").
     'systems' => [
-        'sap'     => ['name' => 'SAP', 'logo' => 'sap'],
-        'digibee' => ['name' => 'Digibee', 'logo' => 'digibee'],
-        'promob'  => ['name' => 'Promob ERP', 'logo' => 'promob'],
+        'sap'     => ['name' => 'SAP', 'phrase' => 'o SAP', 'logo' => 'sap'],
+        'digibee' => ['name' => 'Digibee', 'phrase' => 'a Digibee', 'logo' => 'digibee'],
+        'promob'  => ['name' => 'Promob ERP', 'phrase' => 'a Promob', 'logo' => 'promob'],
     ],
 
     // Process → its steps, in the order they happen. Each step is ONE pipeline.

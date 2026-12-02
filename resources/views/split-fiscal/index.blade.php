@@ -2,7 +2,8 @@
      magic link (public/split-fiscal) renders the same three pieces in its own
      shell. --}}
 <x-layouts.layout title="Split Fiscal">
-    <x-ui.hero-panel compact class="mb-6">
+    {{-- `!overflow-visible`: the "Compartilhar" popover hangs below the panel. --}}
+    <x-ui.hero-panel compact class="mb-6 !overflow-visible">
         <x-ui.page-header eyebrow="Integrações" title="Split Fiscal"
             description="Acompanhe, quase em tempo real, as notas e títulos trocados entre o SAP e o Promob ERP pela Digibee: o que foi enviado, o que voltou e o que deu erro.">
             @can('share', \App\Models\SplitFiscalExecution::class)
@@ -25,6 +26,7 @@
         <x-split-fiscal.board :board="$board" :urls="$urls" />
         <x-split-fiscal.filters :board="$board" :urls="$urls" />
         <x-split-fiscal.feed :board="$board" :urls="$urls" />
+        <x-split-fiscal.processes :board="$board" />
     </div>
 
     <x-split-fiscal.payload-dialog />

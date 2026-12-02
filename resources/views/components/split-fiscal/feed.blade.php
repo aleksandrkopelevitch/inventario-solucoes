@@ -48,7 +48,7 @@
                         </p>
                         <p class="truncate font-mono text-[11px] text-muted">{{ $execution->pipeline }}@if ($execution->pipeline_version) v{{ $execution->pipeline_version }}@endif</p>
                         @if ($execution->detail)
-                            <p @class(['mt-0.5 line-clamp-2 text-xs', 'text-crit' => $tone === 'bad', 'text-cat-amber-ink' => $tone !== 'bad']) title="{{ $execution->detail }}">{{ $execution->detail }}</p>
+                            <p @class(['mt-0.5 line-clamp-2 text-xs', 'text-crit' => $tone === 'bad', 'text-cat-amber-ink' => $tone === 'warn', 'text-cat-emerald-ink' => $tone === 'ok']) title="{{ $execution->detail }}">{{ $execution->detail }}</p>
                         @endif
                     </div>
 
