@@ -10,5 +10,5 @@
         form-id="split-fiscal-public-link"
         field-label="Link público do painel"
         shared="Qualquer pessoa com este link vê o painel do Split Fiscal sem login — inclusive os payloads (com dados pessoais e credenciais mascarados) e o botão “Atualizar agora”."
-        unshared="Gere um link público para quem é de fora da Leo (ex.: o time do PromobERP) acompanhar o Split Fiscal sem login." />
+        unshared="Gere um link público para quem é de fora da Leo (ex.: o time da Cyncly, do Promob ERP) acompanhar o Split Fiscal sem login." />
 </div>

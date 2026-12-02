@@ -55,6 +55,7 @@ class Board extends Component
             'cooldownUntil' => RefreshSplitFiscalBoard::cooldownUntil(),
             'pollUrl'       => $this->urls->board(['v' => $version] + $this->board->filters()),
             'periodLabel'   => SplitFiscalBoard::PERIODS[$this->board->period][0],
+            'periodPhrase'  => SplitFiscalBoard::PERIODS[$this->board->period][3],
         ]);
     }
 }

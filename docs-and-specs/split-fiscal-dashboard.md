@@ -1,6 +1,6 @@
 # Split Fiscal — a visual dashboard of the SAP ⇄ Digibee ⇄ PromobERP flows
 
-Status: **implemented, flow directions to be confirmed against production** · revision 1 · 2026-12-02
+Status: **implemented; flows validated against the project's API document** · revision 2 · 2026-12-02 · history in §10
 
 iSol already reads Digibee execution logs ("Logs Digibee", `/digibee-logs`),
 but that screen is a search tool for people who know what a pipeline is. The
@@ -33,13 +33,24 @@ every ten seconds.
 
 The five pipelines of Split Fiscal:
 
-| pipeline | process | step |
-|---|---|---|
-| `promoberp-nota-entrada` | Nota fiscal de entrada | envio |
-| `promoberp-nota-entrada-retorno` | Nota fiscal de entrada | retorno |
-| `promoberp-nota-servico-status` | Status da nota de serviço | envio |
-| `promoberp-nota-servico-status-retorno` | Status da nota de serviço | retorno |
-| `promoberp-baixa-titulo` | Baixa de título | envio |
+| pipeline | RF | process | kind | from → to |
+|---|---|---|---|---|
+| `promoberp-nota-entrada` | RF01 | Nota fiscal de entrada (remessa) | ida | SAP (CPI) → Promob ERP `IncomingInvoices` |
+| `promoberp-nota-entrada-retorno` | RF05 for RF01 | same | retorno | Promob ERP → SAP CPI `/sps/ProcessInvoiceStatus` |
+| `promoberp-nota-servico-status` | RF02/RF03 | Nota fiscal de serviço (NFS-e) | ida | SAP (CPI) → Promob ERP `InvoiceService` |
+| `promoberp-nota-servico-status-retorno` | RF05 for RF02/RF03 | same | retorno | Promob ERP → SAP CPI |
+| `promoberp-baixa-titulo` | RF04 | Baixa de título | ida | SAP (CPI) → Promob ERP `ReceivedPayments`; no return exists |
+
+Source: "Projeto Split • APIs de Integração Fiscal (Promob ERP /
+LeoSobMedida)", the caderno `integracoes-cyncly` (§10). Two facts from it shape
+the screen:
+
+- **An `ida` success is an ACK, not a posting.** The ERP validates, queues and
+  answers `{"success": true}`; whether the note was actually posted, imported
+  or deleted comes later, through the `-retorno` pipeline (RF05).
+- **The returns do not run in production.** Between 22/11 and 02/12/2026 neither
+  `-retorno` pipeline had a single execution, and nothing reached
+  `/sps/ProcessInvoiceStatus`. The board has to SAY that, not draw a quiet zero.
 
 ## 2. Decisions
 
@@ -81,11 +92,19 @@ The five pipelines of Split Fiscal:
      from a "Compartilhar" dropdown on the internal screen, built on
      `x-ui.public-link`.
 7. **The process map is configuration, not code** (`config/split_fiscal.php`):
-   which pipeline belongs to which process, which step it is, and which system
-   SENDS and which RECEIVES. The direction of each pipeline could not be read
-   from production while this was written (§9), so the defaults are the
-   natural reading of the names — the main pipeline goes SAP → PromobERP, its
-   `-retorno` comes back — and correcting one is a one-line change.
+   which pipeline belongs to which process, which step it is (`ida` /
+   `retorno`), which system SENDS and which RECEIVES, the reference templates,
+   and which payload keys are never stored.
+7a. **An `ida` success is labelled "Aceitas"**, with a line under the lane
+   saying it means "received and queued"; a `retorno` success is "Sucesso".
+   A `retorno` with no execution in the period shows an amber notice that the
+   ERP sent no result back and SAP therefore does not know whether the note
+   was posted.
+7b. **The NF-e / NFS-e `xml` is never stored**, only its size ("[omitido:
+   48.211 caracteres]"). The NF-e carries the recipient's CPF, address and phone
+   as bare digits the redactor cannot recognise, and the NFS-e is Base64; both
+   would otherwise be served on the magic link. The whole payload stays
+   readable in "Logs Digibee".
 8. **Payload detail is local.** "Ver envio e resposta" opens a dialog with the
    stored request and response, pretty-printed (a JSON string holding JSON is
    decoded one level for reading). It never calls Digibee. The full execution
@@ -106,13 +125,25 @@ The five pipelines of Split Fiscal:
 | `status_code` | `payload.response.code`, when the pipeline answered one |
 | `outcome` | `success` / `error` / `unknown` (`SplitFiscalOutcome`) |
 | `elapsed_ms` | |
-| `reference` | a business reference (note number, title…) read from the payload by `config('split_fiscal.reference_keys')`, for the feed and its search |
-| `request`, `response` | redacted text |
+| `reference` | the first complete template of the step's `reference` list: "NF 5600-98 · pedido 10" (number-série, as the ERP itself names a note in its errors), "Pedido 10 · parcela 001", "Chave 3126…" |
+| `detail` | (separate migration, added after the first push) the ERP's own words — the `details[].message` of an ACK refusal, the `message` of a business-rule list, or a return's processing `message` |
+| `request`, `response` | opened (JSON in strings decoded), `xml` omitted, redacted |
 
-**Outcome**: a `code` ≥ 400 is an error, 2xx/3xx a success. Without a code, a
-response whose JSON says `"success": false`, `"status": "error"` or carries an
-`error`/`errors` key is an error; anything else is `unknown` ("Sem
-confirmação"), shown in amber rather than guessed green.
+**Outcome**, from the contract's shapes (sections 4.4 and 5–8):
+
+- a `code` ≥ 400 is an error, 2xx/3xx a success;
+- without a code: `"success": false` / `true` (the ACK), a LIST with a
+  `{"type": "Error"}` item (the ERP's business-rule refusal: "Geral: Título já
+  está pago."), `messageType: error`, an `error`/`errors` key, or the same
+  inside a wrapped `body`;
+- a `retorno` is decided by its REQUEST too: RF05 carries the ERP's processing
+  `success`/`message` there, and a failed processing is an error even when
+  delivering it to SAP worked;
+- anything else is `unknown` ("Sem confirmação"), amber, never a guessed green.
+
+The cards group errors by `detail` ("Principais erros", top three per step),
+which is the error catalogue of the API document's §9.3, live. The feed's
+search box matches the reference AND the detail.
 
 ### `split_fiscal_syncs`
 
@@ -192,10 +223,10 @@ the server from one client hammering a button that is answering "aguarde".
 
 ## 7. What it does not do
 
-- It does not correlate an `envio` with its `retorno` execution by business
-  key. That needs a field both payloads carry, which has to be read off real
-  payloads first (§9). Until then the reference is shown per execution and is
-  searchable, which already answers "o que aconteceu com a nota X".
+- It does not correlate an `ida` with its `retorno` execution. The key both
+  carry is `invoiceAccessKey` for RF01 only — the NFS-e `ida` has none — and
+  no return runs in production yet (§2). Until then each execution shows its
+  own reference, which is searchable.
 - It does not open execution logs. That is "Logs Digibee", for the people who
   read the Integrations module.
 - It does not alert. A failure is visible on the board; e-mailing someone on
@@ -211,15 +242,28 @@ magic link serves the board, the poll, the refresh and the payload, and stops
 on revoke; share/unshare are admin-only; the poll answers nothing until a newer
 sync exists; the routes are in the crawl's open list.
 
-## 9. To confirm against production
+## 9. Validated against the API document
 
-Written without access to production logs (the iSol MCP connection was not
-authorised in the session that built it), so three things are assumptions:
+Revision 1 was written without production payloads and named three
+assumptions. The project's API document (§10) settled them:
 
-1. **Direction of each pipeline** (`from`/`to` in `config/split_fiscal.php`).
-   Default: main pipelines SAP → PromobERP, `-retorno` PromobERP → SAP.
-2. **The reference keys** — which payload field names the note number or the
-   title. The defaults are common Portuguese and SAP names; the first real sync
-   shows whether the "Referência" column fills.
-3. **The outcome rule** — whether these pipelines answer a `code`. If they
-   answer something else, the rule in `ExecutionOutcome` is where it changes.
+1. **Directions** — confirmed: every `ida` is SAP (CPI) → Promob ERP, every
+   `-retorno` Promob ERP → SAP CPI, and RF04 has no return.
+2. **References** — the contract's fields (`invoiceNumber`, `invoiceSerie`,
+   `order`, `installment`, `invoiceAccessKey`) replaced the guessed key list.
+3. **Outcome** — the ACK (`success`/`details`), the business-rule list and RF05
+   are read as described in §3.
+
+Still open: the real wrapper the Executions route puts around
+`payload.response` (with or without `code`). Both are handled; the first
+production sync shows which one it is.
+
+## 10. History
+
+- **Revision 1** (2026-12-02): first version, directions and payload shapes
+  assumed.
+- **Revision 2** (2026-12-02): validated against "Projeto Split • APIs de
+  Integração Fiscal (Promob ERP / LeoSobMedida)". Processes renamed (remessa,
+  NFS-e), `kind` ida/retorno, contract-based outcome and references, the
+  `detail` column and the cards' "Principais erros", `xml` never stored, and
+  the missing-return notice.

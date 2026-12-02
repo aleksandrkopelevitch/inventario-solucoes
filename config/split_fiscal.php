@@ -9,10 +9,12 @@
 | business processes a non-technical reader recognises, and which system SENDS
 | and which RECEIVES in each. See docs-and-specs/split-fiscal-dashboard.md.
 |
-| The directions were not read from production when this was written: they are
-| the natural reading of the names (the main pipeline goes SAP → PromobERP, its
-| `-retorno` comes back). If one is wrong, swap its `from`/`to` here — nothing
-| else in the code assumes a direction.
+| Confirmed against the project's own API document ("Projeto Split • APIs de
+| Integração Fiscal", 2026-12-02): the way out is SAP (CPI) → Digibee →
+| Promob ERP and answers only with an ACK — the ERP has QUEUED the document,
+| not posted it. The real result comes back later, asynchronously, through the
+| `-retorno` pipelines (Promob ERP → Digibee → SAP CPI `/sps/ProcessInvoiceStatus`,
+| contract RF05). The baixa de título (RF04) has no return pipeline.
 |
 */
 
@@ -21,51 +23,77 @@ return [
     // Digibee environment the dashboard reads.
     'environment' => 'prod',
 
-    // The systems a step can connect. `logo` names a partial under
-    // resources/views/components/split-fiscal/logos/.
+    // The systems a step can connect, left to right on the board. `logo` names
+    // a case of x-split-fiscal.logo.
     'systems' => [
         'sap'     => ['name' => 'SAP', 'logo' => 'sap'],
         'digibee' => ['name' => 'Digibee', 'logo' => 'digibee'],
-        'promob'  => ['name' => 'PromobERP', 'logo' => 'promob'],
+        'promob'  => ['name' => 'Promob ERP', 'logo' => 'promob'],
     ],
 
     // Process → its steps, in the order they happen. Each step is ONE pipeline.
+    //
+    // `kind`: `ida` answers with the ERP's queueing ACK; `retorno` carries the
+    // ERP's processing result IN ITS REQUEST (RF05: `success` + `message`), so
+    // that request — not only the SAP CPI's answer — decides its outcome.
+    //
+    // `reference`: templates tried in order for the feed's "Referência"; the
+    // first whose every `{field}` is found in the payload wins. Field names are
+    // the contract's (sections 5–8 of the API document). "5600-98" is how the
+    // ERP itself names a note in its errors ("Nota fiscal já importada! Nota:
+    // 5600-98"), so a note reads number-série.
     'processes' => [
         'nota-entrada' => [
-            'name'        => 'Nota fiscal de entrada',
-            'description' => 'A nota de entrada sai do SAP para o PromobERP, que devolve o retorno do lançamento.',
+            'name'        => 'Nota fiscal de entrada (remessa)',
+            'description' => 'O SAP envia a NF-e de remessa autorizada ou cancelada; o Promob ERP a coloca na fila para lançar ou excluir e devolve o resultado depois, pelo retorno.',
             'steps'       => [
-                ['pipeline' => 'promoberp-nota-entrada', 'label' => 'Envio da nota', 'from' => 'sap', 'to' => 'promob'],
-                ['pipeline' => 'promoberp-nota-entrada-retorno', 'label' => 'Retorno do lançamento', 'from' => 'promob', 'to' => 'sap'],
+                [
+                    'pipeline'  => 'promoberp-nota-entrada', 'kind' => 'ida',
+                    'label'     => 'Envio da nota', 'from' => 'sap', 'to' => 'promob',
+                    'reference' => ['NF {invoiceNumber}-{invoiceSerie} · pedido {order}', 'NF {invoiceNumber}-{invoiceSerie}', 'Chave {invoiceAccessKey}'],
+                ],
+                [
+                    'pipeline'  => 'promoberp-nota-entrada-retorno', 'kind' => 'retorno',
+                    'label'     => 'Resultado do lançamento', 'from' => 'promob', 'to' => 'sap',
+                    'reference' => ['Chave {invoiceAccessKey}'],
+                ],
             ],
         ],
-        'nota-servico-status' => [
-            'name'        => 'Status da nota de serviço',
-            'description' => 'O status da nota de serviço é informado ao PromobERP, que devolve o retorno.',
+        'nota-servico' => [
+            'name'        => 'Nota fiscal de serviço (NFS-e)',
+            'description' => 'O SAP envia a NFS-e e suas parcelas; o Promob ERP a coloca na fila para importar ou cancelar (com as contas a receber) e devolve o resultado depois, pelo retorno.',
             'steps'       => [
-                ['pipeline' => 'promoberp-nota-servico-status', 'label' => 'Envio do status', 'from' => 'sap', 'to' => 'promob'],
-                ['pipeline' => 'promoberp-nota-servico-status-retorno', 'label' => 'Retorno do status', 'from' => 'promob', 'to' => 'sap'],
+                [
+                    'pipeline'  => 'promoberp-nota-servico-status', 'kind' => 'ida',
+                    'label'     => 'Envio da nota e do status', 'from' => 'sap', 'to' => 'promob',
+                    'reference' => ['NF {invoiceNumber}-{invoiceSerie} · pedido {order}', 'NF {invoiceNumber}-{invoiceSerie}'],
+                ],
+                [
+                    'pipeline'  => 'promoberp-nota-servico-status-retorno', 'kind' => 'retorno',
+                    'label'     => 'Resultado da importação', 'from' => 'promob', 'to' => 'sap',
+                    'reference' => ['Chave {invoiceAccessKey}'],
+                ],
             ],
         ],
         'baixa-titulo' => [
             'name'        => 'Baixa de título',
-            'description' => 'A baixa (liquidação) de um título financeiro é comunicada ao PromobERP.',
+            'description' => 'O SAP informa o pagamento de uma parcela; o Promob ERP dá baixa no título. Não há retorno: a resposta imediata é a única confirmação.',
             'steps'       => [
-                ['pipeline' => 'promoberp-baixa-titulo', 'label' => 'Baixa do título', 'from' => 'sap', 'to' => 'promob'],
+                [
+                    'pipeline'  => 'promoberp-baixa-titulo', 'kind' => 'ida',
+                    'label'     => 'Baixa do título', 'from' => 'sap', 'to' => 'promob',
+                    'reference' => ['Pedido {order} · parcela {installment}', 'Pedido {order}'],
+                ],
             ],
         ],
     ],
 
-    // Payload keys tried, in order and case-insensitively, for the business
-    // reference shown in the feed (note number, title…). The first scalar
-    // value found anywhere in the request (then the response) wins.
-    'reference_keys' => [
-        'numeroNota', 'numeroNotaFiscal', 'numeroNF', 'numNF', 'nNF', 'notaFiscal', 'nota',
-        'chaveAcesso', 'chaveNfe', 'chNFe',
-        'numeroTitulo', 'titulo', 'nossoNumero',
-        'docNum', 'docEntry', 'belnr', 'xblnr', 'invoiceNumber', 'invoice',
-        'numeroDocumento', 'numero', 'id',
-    ],
+    // A payload key whose value is never stored, only described ("[omitido:
+    // 48.211 caracteres]"). `xml` is the whole NF-e (`nfeProc`: recipient's
+    // CPF/CNPJ, address, phone, as bare digits the redactor cannot recognise)
+    // or the NFS-e as Base64 — opaque to the redactor and served on a magic
+    // link. The full payload stays in "Logs Digibee" for whoever reads it.
+    'omit_payload_keys' => ['xml'],
 
     // The first run looks this far back; later runs start where the last
     // successful one ended, minus the overlap.

@@ -1505,11 +1505,14 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   cinco pipelines do Split Fiscal (`promoberp-nota-entrada`, `-retorno`,
   `promoberp-nota-servico-status`, `-retorno` e `promoberp-baixa-titulo`),
   feito para quem não sabe o que é uma pipeline: os logos do SAP, da Digibee e
-  do PromobERP, um card por processo com cada etapa desenhada como uma trilha
+  do Promob ERP, um card por processo com cada etapa desenhada como uma trilha
   entre os logos (pontos andando no sentido em que o dado vai, verde/vermelho/
-  âmbar pela última execução), os totais do período, um gráfico de atividade e
-  a lista das últimas execuções, cada uma com **"Ver envio e resposta"** — os
-  payloads guardados, mascarados, sem chamar a Digibee.
+  âmbar pela última execução) e os principais erros nas palavras do próprio ERP,
+  os totais do período, um gráfico de atividade e a lista das últimas
+  execuções, cada uma com **"Ver envio e resposta"** — os payloads guardados,
+  mascarados e sem o XML da nota, sem chamar a Digibee. Na ida, "aceita"
+  significa que o Promob ERP colocou na fila; o lançamento é confirmado pelo
+  retorno, e um retorno que não chegou aparece como aviso.
 
   **Quem vê:** qualquer conta da Leo (entra pelo SSO do Entra, como `/docs`) e,
   por **link mágico** (`/public-split-fiscal/{token}`, gerado/revogado por um

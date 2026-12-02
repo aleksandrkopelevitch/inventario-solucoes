@@ -47,12 +47,15 @@
                             @if ($step)<span class="font-normal text-muted">· {{ $step['label'] }}</span>@endif
                         </p>
                         <p class="truncate font-mono text-[11px] text-muted">{{ $execution->pipeline }}@if ($execution->pipeline_version) v{{ $execution->pipeline_version }}@endif</p>
+                        @if ($execution->detail)
+                            <p @class(['mt-0.5 line-clamp-2 text-xs', 'text-crit' => $tone === 'bad', 'text-cat-amber-ink' => $tone !== 'bad']) title="{{ $execution->detail }}">{{ $execution->detail }}</p>
+                        @endif
                     </div>
 
-                    <div class="w-40 shrink-0 max-sm:w-auto">
+                    <div class="w-52 shrink-0 max-sm:w-auto">
                         @if ($execution->reference)
-                            <p class="truncate text-[11px] text-muted">Referência</p>
-                            <p class="truncate font-mono text-xs font-semibold text-ink" title="{{ $execution->reference }}">{{ $execution->reference }}</p>
+                            <p class="text-[11px] text-muted">Referência</p>
+                            <p class="line-clamp-2 text-xs font-semibold tabular-nums text-ink" title="{{ $execution->reference }}">{{ $execution->reference }}</p>
                         @endif
                     </div>
 
