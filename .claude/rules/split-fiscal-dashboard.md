@@ -91,11 +91,15 @@ assumes and is easy to undo.
   ERP's business-rule LIST (`[{"type": "Error", …}]`), a wrapped `body`. A
   `retorno` is also decided by its REQUEST (RF05's `success`), since delivering
   a failed result to SAP is not a success. Anything else is `Unknown`.
-- **`detail` is the main message, success or not** — the answer's `message`
-  ("Payments processed successfully", "Unable to process the received payment
-  at this time."), its `details` after an em dash when they say more, the
+- **`detail` is the main message, success or not, joined with its CAUSE** —
+  the answer's `message` ("Payments processed successfully", "Erro na
+  atualização do pedido"), then after an em dash what says WHY: the ACK's
+  `details`, or the pipeline's `error` block, whose `body` is the ERP's list
+  (production's shape: `{"message": …, "error": {"code": 400, "body":
+  [{"type": "Error", "message": "Geral: Nota fiscal já importada! …"}]}}`).
+  The generic message alone was the first production complaint. Also the
   business-rule list's messages, or a return's RF05 `message`; cleaned of
-  "Severity: Error". The feed shows it under every row, coloured by outcome.
+  "Severity: Error". `code()` reads `error.code` too. The feed shows it under every row, coloured by outcome.
   The cards group the ERRORS by `ExecutionOutcome::family()` — long numbers
   folded to "…" — because "Error processing incoming invoice <key>." is one
   error, not one per note. A column, not a read of the payload, because the

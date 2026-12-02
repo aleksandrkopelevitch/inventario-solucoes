@@ -167,21 +167,30 @@ final class ExecutionOutcome
     }
 
     /**
-     * The HTTP status an opened response carries at its top, when the
-     * Executions route's `code` is not where `ExecutionCollector::statusCode()`
-     * looks for it.
+     * The HTTP status an opened response carries — at its top, or in its
+     * `error` block (`{"message": …, "error": {"code": 400, "body": …}}`, how
+     * production answers) — when the Executions route's `code` is not where
+     * `ExecutionCollector::statusCode()` looks for it.
      */
-    public static function code(mixed $response): ?int
+    public static function code(mixed $response, int $depth = 0): ?int
     {
-        if (! is_array($response) || array_is_list($response)) {
+        if (! is_array($response) || array_is_list($response) || $depth > 1) {
             return null;
         }
 
-        foreach (['code', 'statusCode', 'status_code', 'httpStatus', 'status'] as $key) {
-            $value = array_change_key_case($response)[strtolower($key)] ?? null;
+        $lower = array_change_key_case($response);
+
+        foreach (['code', 'statuscode', 'status_code', 'httpstatus', 'status'] as $key) {
+            $value = $lower[$key] ?? null;
 
             if ((is_int($value) || (is_string($value) && ctype_digit($value))) && (int) $value >= 100 && (int) $value <= 599) {
                 return (int) $value;
+            }
+        }
+
+        foreach (['error', 'errors', 'erro'] as $key) {
+            if (($found = self::code($lower[$key] ?? null, $depth + 1)) !== null) {
+                return $found;
             }
         }
 
@@ -235,10 +244,13 @@ final class ExecutionOutcome
     }
 
     /**
-     * The main message an answer carries, then its `details` when they say
-     * more ("Error processing incoming invoice X. — Validation failed: -- Xml:
-     * XML not informed."); the ERP's business-rule list's messages; or the
-     * same inside a wrapped body.
+     * The main message an answer carries, then its CAUSE when the cause says
+     * more: the ACK's `details` ("Error processing incoming invoice X. —
+     * Validation failed: -- Xml: XML not informed.") or the pipeline's own
+     * `error` block, whose `body` is the ERP's answer ("Erro na atualização do
+     * pedido — Geral: Nota fiscal já importada! Nota: 6218-98", the shape
+     * production answers with, 2026-12-02). Without a main message, the cause
+     * alone; without either, whatever a wrapper holds.
      */
     private static function message(mixed $data, int $depth = 0): ?string
     {
@@ -265,14 +277,22 @@ final class ExecutionOutcome
 
         $lower = array_change_key_case($data);
         $main = is_string($lower['message'] ?? null) ? self::clean($lower['message']) : null;
-        $details = is_array($lower['details'] ?? null) ? self::join($messages($lower['details'])) : null;
+        $cause = is_array($lower['details'] ?? null) ? self::join($messages($lower['details'])) : null;
 
-        if ($main !== null && $details !== null && ! str_contains($main, $details) && ! str_contains($details, $main)) {
-            return mb_substr($main . ' — ' . $details, 0, 255);
+        // The generic message ("Erro na atualização do pedido") says THAT it
+        // failed; the error block says WHY.
+        foreach (['error', 'errors', 'erro'] as $key) {
+            if ($cause === null && is_array($lower[$key] ?? null)) {
+                $cause = self::message($lower[$key], $depth + 1);
+            }
         }
 
-        if (($main ?? $details) !== null) {
-            return $main ?? $details;
+        if ($main !== null && $cause !== null && ! str_contains($main, $cause) && ! str_contains($cause, $main)) {
+            return mb_substr($main . ' — ' . $cause, 0, 255);
+        }
+
+        if (($main ?? $cause) !== null) {
+            return $main ?? $cause;
         }
 
         // Wrapped: the ERP's answer under `body` — or under a key nobody wrote

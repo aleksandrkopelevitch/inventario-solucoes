@@ -190,19 +190,33 @@ it('re-derives what an older version stored: the main message, the reference, th
         'execution_key' => 'k-old', 'pipeline' => 'promoberp-nota-servico-status', 'executed_at' => now()->subDay(),
         'outcome'       => 'error', 'reference' => '6218', 'detail' => null,
         'request'       => json_encode(['cnpj' => '[redacted]', 'order' => '5512', 'invoiceNumber' => '6218', 'invoiceSerie' => '98', 'xml' => 'MTIzNDU2Nzg5MDkgUnVhIFg=']),
-        'response'      => json_encode(['resultado' => [['type' => 'Error', 'area' => 'ERP', 'message' => 'Geral: Nota fiscal já importada! Nota: 6218-98']]]),
+        'response'      => json_encode(['message' => 'Erro na atualização do pedido', 'error' => ['code' => 400, 'body' => [['type' => 'Error', 'area' => 'ERP', 'message' => 'Geral: Nota fiscal já importada! Nota: 6218-98']]]]),
     ]);
 
     $this->artisan('split-fiscal:rederive')->assertSuccessful();
 
     $row->refresh();
     expect($row->outcome)->toBe(SplitFiscalOutcome::Error)
-        ->and($row->detail)->toBe('Geral: Nota fiscal já importada! Nota: 6218-98')
+        ->and($row->detail)->toBe('Erro na atualização do pedido — Geral: Nota fiscal já importada! Nota: 6218-98')
+        ->and($row->status_code)->toBe(400)
         ->and($row->reference)->toBe('NF 6218-98 · pedido 5512')
         ->and($row->request)->not->toContain('MTIzNDU2Nzg5MDkgUnVhIFg=')->toContain('[omitido: 24 caracteres]');
 
     // Running it again changes nothing.
     expect(app(RederiveSplitFiscalExecutions::class)->handle())->toBe(0);
+});
+
+it('joins the generic message with the ERP\'s cause, as production answers', function () {
+    // The real shape, pasted by the user on 2026-12-02.
+    $answer = ExecutionOutcome::open(json_encode([
+        'message' => 'Erro na atualização do pedido',
+        'error'   => ['code' => 400, 'body' => [['type' => 'Error', 'area' => 'ERP', 'message' => 'Geral: Nota fiscal já importada! Nota: 6218-98']]],
+    ]));
+
+    expect(ExecutionOutcome::code($answer))->toBe(400)
+        ->and(ExecutionOutcome::outcome(null, $answer))->toBe(SplitFiscalOutcome::Error)
+        ->and(ExecutionOutcome::detail(SplitFiscalOutcome::Error, $answer))->toBe('Erro na atualização do pedido — Geral: Nota fiscal já importada! Nota: 6218-98')
+        ->and(ExecutionOutcome::family('Erro na atualização do pedido — Geral: Nota fiscal já importada! Nota: 6218-98'))->toBe('Erro na atualização do pedido — Geral: Nota fiscal já importada! Nota: …');
 });
 
 it('finds the main message and the code under any wrapper', function () {
