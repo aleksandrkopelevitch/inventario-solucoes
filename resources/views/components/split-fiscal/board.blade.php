@@ -195,6 +195,9 @@
                                 <x-split-fiscal.logo :system="$right" class="h-6 w-auto shrink-0" />
                             </div>
                             <p class="mt-1.5 text-center text-[11px] text-muted"><strong class="font-semibold text-body">{{ $from }}</strong> envia → <strong class="font-semibold text-body">{{ $to }}</strong> recebe</p>
+                            @if ($step['kind'] === 'ida' && count($process['steps']) > 1)
+                                <p class="mt-1 text-center text-[10.5px] text-faint">“Aceita” = o {{ $to }} recebeu e colocou na fila; o lançamento é confirmado no retorno.</p>
+                            @endif
 
                             <dl class="mt-3 grid grid-cols-4 gap-2 border-t border-line pt-3 text-center">
                                 <div>
@@ -202,7 +205,7 @@
                                     <dd class="text-sm font-semibold text-ink">{{ D::number($stats['total']) }}</dd>
                                 </div>
                                 <div>
-                                    <dt class="text-[10.5px] text-muted">Sucesso</dt>
+                                    <dt class="text-[10.5px] text-muted" title="{{ $step['kind'] === 'ida' ? 'Recebidas pelo ' . $to . ' (na fila para processar)' : 'Processadas com sucesso' }}">{{ $step['kind'] === 'ida' ? 'Aceitas' : 'Sucesso' }}</dt>
                                     <dd class="text-sm font-semibold text-cat-emerald-ink">{{ D::number($stats['success']) }}</dd>
                                 </div>
                                 <div>
@@ -214,14 +217,35 @@
                                     <dd class="text-sm font-semibold text-ink">{{ D::duration($stats['avg_ms']) }}</dd>
                                 </div>
                             </dl>
-                            <p class="mt-2 text-[11px] text-muted">
-                                @if ($stats['last_at'])
+                            @if ($stats['last_at'])
+                                <p class="mt-2 text-[11px] text-muted">
                                     Última execução {{ D::ago($stats['last_at']) }} ({{ D::local($stats['last_at'], 'd/m H:i') }})
                                     @if ($stats['unknown'] > 0) · {{ D::number($stats['unknown']) }} sem confirmação @endif
-                                @else
-                                    Nenhuma execução {{ mb_strtolower($periodLabel) }}.
-                                @endif
-                            </p>
+                                </p>
+                            @elseif ($step['kind'] === 'retorno')
+                                {{-- The returns are where the ERP says whether it really posted the
+                                     document; none at all is the finding, not a quiet zero. --}}
+                                <p class="mt-2 flex items-start gap-1.5 rounded-field border border-cat-amber-line bg-cat-amber-soft px-2.5 py-2 text-[11px] text-cat-amber-ink">
+                                    <x-heroicon-o-exclamation-triangle class="size-4 shrink-0" />
+                                    <span>O {{ $from }} não devolveu nenhum resultado {{ $periodPhrase }}. Sem o retorno, o {{ $to }} não fica sabendo se a nota foi de fato lançada.</span>
+                                </p>
+                            @else
+                                <p class="mt-2 text-[11px] text-muted">Nenhuma execução {{ $periodPhrase }}.</p>
+                            @endif
+
+                            @if ($stats['errors'] !== [])
+                                <div class="mt-2.5 border-t border-line pt-2.5">
+                                    <p class="text-[10.5px] font-semibold uppercase tracking-wide text-muted">Principais erros</p>
+                                    <ul class="mt-1 space-y-1">
+                                        @foreach ($stats['errors'] as $error)
+                                            <li class="flex items-start gap-2 text-[11.5px] leading-snug">
+                                                <span class="mt-px shrink-0 rounded-full bg-crit-soft px-1.5 font-semibold tabular-nums text-crit">{{ D::number($error['count']) }}×</span>
+                                                <span class="line-clamp-2 text-body" title="{{ $error['detail'] }}">{{ $error['detail'] }}</span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
                         </div>
                     @endforeach
                 </div>

@@ -18,11 +18,11 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class SplitFiscalBoard
 {
-    /** period key => [label, hours, bucket hours] */
+    /** period key => [label, hours, bucket hours, as it reads inside a sentence] */
     public const PERIODS = [
-        '24h' => ['Últimas 24 horas', 24, 1],
-        '3d'  => ['Últimos 3 dias', 72, 3],
-        '7d'  => ['Últimos 7 dias', 168, 6],
+        '24h' => ['Últimas 24 horas', 24, 1, 'nas últimas 24 horas'],
+        '3d'  => ['Últimos 3 dias', 72, 3, 'nos últimos 3 dias'],
+        '7d'  => ['Últimos 7 dias', 168, 6, 'nos últimos 7 dias'],
     ];
 
     public const STATUSES = [
@@ -165,7 +165,11 @@ class SplitFiscalBoard
             $query->where('outcome', $this->status);
         }
 
-        $query->whereFolded('reference', $this->reference);
+        // One box for "NF 5600", "pedido 10" and "já está pago": the reference
+        // and the ERP's message.
+        if ($this->reference !== null) {
+            $query->where(fn (Builder $q) => $q->whereFolded('reference', $this->reference)->orWhereFolded('detail', $this->reference));
+        }
 
         return $query->orderByDesc('executed_at')->orderByDesc('id')
             ->simplePaginate(self::PER_PAGE)
@@ -202,6 +206,9 @@ class SplitFiscalBoard
             : $query->whereIn('pipeline', SplitFiscalFlows::pipelines());
     }
 
+    /** Most frequent error messages shown under each step. */
+    public const TOP_ERRORS = 3;
+
     /** @var array<string, array<string, mixed>>|null */
     private ?array $stepStats = null;
 
@@ -210,7 +217,7 @@ class SplitFiscalBoard
      * over the period, whatever process is filtered (the cards always show
      * every process; the filter narrows the chart and the feed).
      *
-     * @return array<string, array{total: int, success: int, error: int, unknown: int, avg_ms: ?int, last_at: ?CarbonImmutable, last_outcome: ?SplitFiscalOutcome}>
+     * @return array<string, array{total: int, success: int, error: int, unknown: int, avg_ms: ?int, last_at: ?CarbonImmutable, last_outcome: ?SplitFiscalOutcome, errors: list<array{detail: string, count: int}>}>
      */
     private function stepStats(): array
     {
@@ -219,7 +226,7 @@ class SplitFiscalBoard
         }
 
         $pipelines = SplitFiscalFlows::pipelines();
-        $stats = array_fill_keys($pipelines, ['total' => 0, 'success' => 0, 'error' => 0, 'unknown' => 0, 'avg_ms' => null, 'last_at' => null, 'last_outcome' => null]);
+        $stats = array_fill_keys($pipelines, ['total' => 0, 'success' => 0, 'error' => 0, 'unknown' => 0, 'avg_ms' => null, 'last_at' => null, 'last_outcome' => null, 'errors' => []]);
         $elapsed = array_fill_keys($pipelines, [0, 0]);
 
         $rows = SplitFiscalExecution::query()->toBase()
@@ -235,6 +242,25 @@ class SplitFiscalBoard
             $stats[$row->pipeline]['total'] += (int) $row->total;
             $elapsed[$row->pipeline][0] += (int) $row->elapsed_sum;
             $elapsed[$row->pipeline][1] += (int) $row->elapsed_count;
+        }
+
+        // What failed, grouped by the ERP's own message — the cards' "principais
+        // erros", which is the catalogue the integration team reads first.
+        $errors = SplitFiscalExecution::query()->toBase()
+            ->whereIn('pipeline', $pipelines)
+            ->where('executed_at', '>=', $this->from)
+            ->where('executed_at', '<=', $this->to)
+            ->where('outcome', SplitFiscalOutcome::Error->value)
+            ->whereNotNull('detail')
+            ->groupBy('pipeline', 'detail')
+            ->selectRaw('pipeline, detail, count(*) as total')
+            ->orderByDesc('total')
+            ->get();
+
+        foreach ($errors as $row) {
+            if (count($stats[$row->pipeline]['errors']) < self::TOP_ERRORS) {
+                $stats[$row->pipeline]['errors'][] = ['detail' => (string) $row->detail, 'count' => (int) $row->total];
+            }
         }
 
         foreach ($pipelines as $pipeline) {

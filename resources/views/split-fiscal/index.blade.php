@@ -4,7 +4,7 @@
 <x-layouts.layout title="Split Fiscal">
     <x-ui.hero-panel compact class="mb-6">
         <x-ui.page-header eyebrow="Integrações" title="Split Fiscal"
-            description="Acompanhe, quase em tempo real, as notas e títulos trocados entre o SAP e o PromobERP pela Digibee: o que foi enviado, o que voltou e o que deu erro.">
+            description="Acompanhe, quase em tempo real, as notas e títulos trocados entre o SAP e o Promob ERP pela Digibee: o que foi enviado, o que voltou e o que deu erro.">
             @can('share', \App\Models\SplitFiscalExecution::class)
                 <x-slot:actions>
                     <div class="relative">

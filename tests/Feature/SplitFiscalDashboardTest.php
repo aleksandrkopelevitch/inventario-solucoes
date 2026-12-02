@@ -63,37 +63,63 @@ function splitFiscalMember(): User
 
 // ── the sync ────────────────────────────────────────────────────────────
 
-it('copies every pipeline\'s executions, redacted, with outcome and reference', function () {
+it('copies every pipeline\'s executions as the API contract shapes them: redacted, xml omitted, outcome, reason and reference', function () {
     $this->travelTo('2026-12-02 12:30:00');
     DigibeeMonitorSession::factory()->create();
+
+    // RF01 accepted: the ERP's queueing ACK. The NF-e XML carries a bare CPF.
+    $nfe = ['cnpj'         => '12345678000190', 'order' => '10', 'invoiceNumber' => '5600', 'invoiceSerie' => '98', 'status' => 'Authorized',
+        'invoiceAccessKey' => '31260361069373009755550010000279211902075473', 'xml' => '<nfeProc><dest><CPF>12345678909</CPF></dest></nfeProc>'];
+    // RF01 refused (section 5, real PRD body, wrapped as the pipeline answers it).
+    $refused = ['code' => 400, 'body' => json_encode(['success' => false, 'message' => 'Error processing incoming invoice X.',
+        'details'                                               => [['message' => "Validation failed: \r\n -- Xml: XML not informed. Severity: Error"]]])];
+
     splitFiscalFakePlatform([
         'promoberp-nota-entrada' => [
-            splitFiscalRecord('k-ok', 'promoberp-nota-entrada', ['numeroNota' => '123456', 'cnpj' => '12.345.678/0001-90', 'Authorization' => 'Basic c2VjcmV0'], ['code' => 200, 'body' => '{"ok":true}']),
+            splitFiscalRecord('k-ok', 'promoberp-nota-entrada', $nfe + ['Authorization' => 'Basic c2VjcmV0'], ['code' => 200, 'body' => '{"success":true,"message":"Incoming invoices processed successfully"}']),
+            splitFiscalRecord('k-400', 'promoberp-nota-entrada', ['status' => 'Canceled', 'xml' => ''] + $nfe, $refused),
         ],
+        // RF04 refused by a business rule: the ERP's LIST shape, no code.
         'promoberp-baixa-titulo' => [
-            splitFiscalRecord('k-bad', 'promoberp-baixa-titulo', ['titulo' => 'T-99', 'email' => 'fulano@leo.com.br'], ['code' => 500, 'body' => 'SAP fora']),
-            splitFiscalRecord('k-nocode', 'promoberp-baixa-titulo', ['titulo' => 'T-100'], ['mensagem' => 'recebido']),
+            splitFiscalRecord('k-pago', 'promoberp-baixa-titulo', ['cnpj' => '12345678000190', 'order' => '77', 'installment' => '001', 'email' => 'fulano@leo.com.br'],
+                [['type' => 'Error', 'area' => 'ERP', 'message' => 'Geral: Título já está pago.']]),
+        ],
+        // RF05: the ERP reports a FAILED processing; delivering it to SAP went fine.
+        'promoberp-nota-entrada-retorno' => [
+            splitFiscalRecord('k-ret', 'promoberp-nota-entrada-retorno',
+                ['invoiceAccessKey' => '31260361069373009755550010000279211902075473', 'type' => 'Remessa', 'success' => false, 'message' => 'Pedido não encontrado'],
+                ['code'             => 200, 'body' => '{"success":true}']),
         ],
     ]);
 
     $sync = app(SyncSplitFiscalExecutions::class)->handle(SplitFiscalSync::TRIGGER_SCHEDULE);
 
-    expect($sync->error)->toBeNull()->and($sync->fetched)->toBe(3);
+    expect($sync->error)->toBeNull()->and($sync->fetched)->toBe(4);
     Http::assertSentCount(5); // one read per pipeline
 
     $ok = SplitFiscalExecution::where('execution_key', 'k-ok')->sole();
     expect($ok->outcome)->toBe(SplitFiscalOutcome::Success)
         ->and($ok->status_code)->toBe(200)
-        ->and($ok->reference)->toBe('123456')
+        ->and($ok->reference)->toBe('NF 5600-98 · pedido 10')
+        ->and($ok->detail)->toBeNull()
         ->and($ok->elapsed_ms)->toBe(850)
-        ->and($ok->request)->not->toContain('12.345.678/0001-90')->not->toContain('c2VjcmV0');
+        ->and($ok->request)->not->toContain('12345678909')->not->toContain('<nfeProc>')->toContain('[omitido: ')
+        ->not->toContain('c2VjcmV0')->not->toContain('12345678000190');
 
-    $bad = SplitFiscalExecution::where('execution_key', 'k-bad')->sole();
-    expect($bad->outcome)->toBe(SplitFiscalOutcome::Error)
-        ->and($bad->reference)->toBe('T-99')
-        ->and($bad->request)->not->toContain('fulano@leo.com.br');
+    $refusedRow = SplitFiscalExecution::where('execution_key', 'k-400')->sole();
+    expect($refusedRow->outcome)->toBe(SplitFiscalOutcome::Error)
+        ->and($refusedRow->detail)->toBe('Validation failed: -- Xml: XML not informed.');
 
-    expect(SplitFiscalExecution::where('execution_key', 'k-nocode')->sole()->outcome)->toBe(SplitFiscalOutcome::Unknown);
+    $pago = SplitFiscalExecution::where('execution_key', 'k-pago')->sole();
+    expect($pago->outcome)->toBe(SplitFiscalOutcome::Error)
+        ->and($pago->detail)->toBe('Geral: Título já está pago.')
+        ->and($pago->reference)->toBe('Pedido 77 · parcela 001')
+        ->and($pago->request)->not->toContain('fulano@leo.com.br');
+
+    $ret = SplitFiscalExecution::where('execution_key', 'k-ret')->sole();
+    expect($ret->outcome)->toBe(SplitFiscalOutcome::Error)
+        ->and($ret->detail)->toBe('Pedido não encontrado')
+        ->and($ret->reference)->toBe('Chave 31260361069373009755550010000279211902075473');
 });
 
 it('upserts on the execution key and starts the next window where the last one ended', function () {
@@ -130,14 +156,19 @@ it('runs from the schedule command', function () {
 });
 
 it('reads an outcome without a code from the answer itself', function () {
-    expect(ExecutionOutcome::outcome(null, '{"success":false}'))->toBe(SplitFiscalOutcome::Error)
-        ->and(ExecutionOutcome::outcome(null, '{"status":"OK"}'))->toBe(SplitFiscalOutcome::Success)
-        ->and(ExecutionOutcome::outcome(null, '{"errors":["x"]}'))->toBe(SplitFiscalOutcome::Error)
+    $open = fn (string $json) => ExecutionOutcome::open($json);
+
+    expect(ExecutionOutcome::outcome(null, $open('{"success":false}')))->toBe(SplitFiscalOutcome::Error)
+        ->and(ExecutionOutcome::outcome(null, $open('{"success":true,"message":"Payments processed successfully"}')))->toBe(SplitFiscalOutcome::Success)
+        ->and(ExecutionOutcome::outcome(null, $open('{"body":"{\"success\":false}"}')))->toBe(SplitFiscalOutcome::Error)
+        ->and(ExecutionOutcome::outcome(null, $open('[{"type":"Error","message":"x"}]')))->toBe(SplitFiscalOutcome::Error)
         ->and(ExecutionOutcome::outcome(null, 'texto'))->toBe(SplitFiscalOutcome::Unknown)
         ->and(ExecutionOutcome::outcome(404, null))->toBe(SplitFiscalOutcome::Error)
-        // A reference inside a body that is JSON in a string; a masked value is skipped.
-        ->and(ExecutionOutcome::reference('{"body":"{\"nota\":{\"numeroNota\":\"777\"}}"}', null))->toBe('777')
-        ->and(ExecutionOutcome::reference('{"numeroNota":"[redacted]","titulo":"T-1"}', null))->toBe('T-1');
+        // A return whose processing succeeded, delivered with no verdict of SAP's own.
+        ->and(ExecutionOutcome::outcome(null, null, $open('{"success":true}'), 'retorno'))->toBe(SplitFiscalOutcome::Success)
+        // References: the first complete template; a masked value does not count.
+        ->and(ExecutionOutcome::reference($open('{"body":"{\"invoiceNumber\":\"12\",\"invoiceSerie\":\"1\"}"}'), null, ['NF {invoiceNumber}-{invoiceSerie} · pedido {order}', 'NF {invoiceNumber}-{invoiceSerie}']))->toBe('NF 12-1')
+        ->and(ExecutionOutcome::reference($open('{"order":"[redacted]"}'), null, ['Pedido {order}']))->toBeNull();
 });
 
 // ── the refresh button ──────────────────────────────────────────────────
@@ -187,14 +218,19 @@ it('shows the board to any account, with the systems, the processes and the feed
     $execution = SplitFiscalExecution::create([
         'execution_key' => 'k-1', 'pipeline' => 'promoberp-nota-entrada-retorno', 'executed_at' => now()->subMinutes(3),
         'status_code'   => 500, 'outcome' => 'error', 'elapsed_ms' => 1200, 'reference' => 'NF-4242',
-        'request'       => '{"numeroNota":"NF-4242"}', 'response' => '{"code":500}',
+        'request'       => '{"invoiceNumber":"4242"}', 'response' => '{"code":500}', 'detail' => 'Geral: Nota fiscal já importada! Nota: 4242-1',
     ]);
 
     $this->actingAs(splitFiscalMember())->get(route('split-fiscal.index'))->assertOk()
         ->assertSee('Split Fiscal')
-        ->assertSee('Nota fiscal de entrada')
-        ->assertSee('Status da nota de serviço')
+        ->assertSee('Nota fiscal de entrada (remessa)')
+        ->assertSee('Nota fiscal de serviço (NFS-e)')
         ->assertSee('Baixa de título')
+        // The ERP's own words, in the card and on the row.
+        ->assertSee('Principais erros')
+        ->assertSee('Geral: Nota fiscal já importada! Nota: 4242-1')
+        // A return that never ran is said out loud, not drawn as a quiet zero.
+        ->assertSee('não devolveu nenhum resultado')
         ->assertSee('promoberp-nota-servico-status-retorno')
         ->assertSee('NF-4242')
         ->assertSee('Ver envio e resposta')

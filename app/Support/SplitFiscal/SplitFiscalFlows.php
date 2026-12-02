@@ -11,7 +11,7 @@ namespace App\Support\SplitFiscal;
 final class SplitFiscalFlows
 {
     /**
-     * @return array<string, array{key: string, name: string, description: string, steps: list<array{pipeline: string, label: string, from: string, to: string, process: string}>}>
+     * @return array<string, array{key: string, name: string, description: string, steps: list<array{pipeline: string, kind: string, label: string, from: string, to: string, reference: list<string>, process: string}>}>
      */
     public static function processes(): array
     {
@@ -23,11 +23,13 @@ final class SplitFiscalFlows
                 'name'        => (string) $process['name'],
                 'description' => (string) ($process['description'] ?? ''),
                 'steps'       => array_map(fn (array $step) => [
-                    'pipeline' => (string) $step['pipeline'],
-                    'label'    => (string) $step['label'],
-                    'from'     => (string) $step['from'],
-                    'to'       => (string) $step['to'],
-                    'process'  => $key,
+                    'pipeline'  => (string) $step['pipeline'],
+                    'kind'      => ($step['kind'] ?? 'ida') === 'retorno' ? 'retorno' : 'ida',
+                    'label'     => (string) $step['label'],
+                    'from'      => (string) $step['from'],
+                    'to'        => (string) $step['to'],
+                    'reference' => array_values(array_map('strval', (array) ($step['reference'] ?? []))),
+                    'process'   => $key,
                 ], array_values((array) $process['steps'])),
             ];
         }
@@ -44,7 +46,7 @@ final class SplitFiscalFlows
         )));
     }
 
-    /** @return array{pipeline: string, label: string, from: string, to: string, process: string}|null */
+    /** @return array{pipeline: string, kind: string, label: string, from: string, to: string, reference: list<string>, process: string}|null */
     public static function step(string $pipeline): ?array
     {
         foreach (self::processes() as $process) {

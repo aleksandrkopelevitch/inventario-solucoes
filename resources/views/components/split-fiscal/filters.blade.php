@@ -25,8 +25,8 @@
         @endforeach
     </x-forms.select>
 
-    <div class="w-48">
-        <x-forms.input name="reference" :value="$board->reference" placeholder="Nº da nota, título…" aria-label="Referência" />
+    <div class="w-56">
+        <x-forms.input name="reference" :value="$board->reference" placeholder="Nota, pedido ou erro…" aria-label="Buscar por nota, pedido ou mensagem de erro" />
     </div>
 
     <x-forms.button class="!h-[38px] !text-sm">

@@ -44,6 +44,17 @@
         </div>
     @endif
 
+    @if ($execution->detail)
+        <div @class([
+            'flex items-start gap-2 border-b px-5 py-3 text-sm',
+            'border-crit-line bg-crit-soft text-crit' => $execution->outcome->tone() === 'bad',
+            'border-cat-amber-line bg-cat-amber-soft text-cat-amber-ink' => $execution->outcome->tone() !== 'bad',
+        ])>
+            <x-heroicon-o-exclamation-circle class="mt-0.5 size-5 shrink-0" />
+            <p><strong class="font-semibold">{{ $step && $step['kind'] === 'retorno' ? 'Resultado informado pelo ' . $from : 'Resposta do ' . $to }}:</strong> {{ $execution->detail }}</p>
+        </div>
+    @endif
+
     <div class="grid min-h-0 flex-1 gap-4 overflow-y-auto p-5 lg:grid-cols-2">
         @foreach ($parts as $part)
             <section class="flex min-w-0 flex-col">
@@ -65,7 +76,7 @@
     </div>
 
     <div class="border-t border-line px-5 py-3 text-[11px] text-muted">
-        Credenciais, CPF/CNPJ, e-mails e telefones aparecem mascarados.
+        Credenciais, CPF/CNPJ, e-mails e telefones aparecem mascarados, e o XML da nota não é guardado (só o tamanho).
         @if (! $shared && auth()->user()?->can('viewAny', \App\Models\DigibeeLogReport::class))
             O log completo desta execução está em
             <a href="{{ route('digibee-logs.index') }}" class="font-medium text-accent hover:underline">Logs Digibee</a>

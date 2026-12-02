@@ -8,7 +8,7 @@
                 <p class="text-xs font-semibold uppercase tracking-wide text-muted">Leo Madeiras · Integrações</p>
                 <h1 class="mt-1 font-display text-2xl font-bold tracking-tight text-ink">Split Fiscal</h1>
                 <p class="mt-1 max-w-3xl text-sm text-muted">
-                    Notas e títulos trocados entre o SAP e o PromobERP pela Digibee: o que foi enviado, o que voltou e o que deu erro.
+                    Notas e títulos trocados entre o SAP e o Promob ERP pela Digibee: o que foi enviado, o que voltou e o que deu erro.
                 </p>
             </div>
 
