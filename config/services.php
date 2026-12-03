@@ -84,94 +84,14 @@ return [
     ],
 
     /*
-    | Digibee flowSpec generator (F8, /flowspec chat). Mirrors the Laravel\Ai
-    | AnonymousAgent pattern: resolve provider/model from config so the agent
-    | stays env-driven.
-    */
-    'flowspec' => [
-        'provider' => env('DIGIBEE_FLOWSPEC_AI_PROVIDER', 'gemini'),
-        'model'    => env('DIGIBEE_FLOWSPEC_AI_MODEL', 'gemini-3.6-flash'),
-
-        // Corpus selection and correction loop (FlowspecGenerationService).
-        // 2-3 examples: more dilutes the signal.
-        'max_examples'     => env('DIGIBEE_FLOWSPEC_MAX_EXAMPLES', 3),
-        'max_attempts'     => env('DIGIBEE_FLOWSPEC_MAX_ATTEMPTS', 3),
-        'fallback_example' => env('DIGIBEE_FLOWSPEC_FALLBACK_EXAMPLE', 'update-bigquery-rest'),
-        'timeout'          => env('DIGIBEE_FLOWSPEC_AI_TIMEOUT', 180),
-
-        /*
-        |----------------------------------------------------------------------
-        | Context window (FlowspecContextBudget)
-        |----------------------------------------------------------------------
-        |
-        | The conversation's attached context is chat-scoped, so it is re-sent
-        | on EVERY turn — which is exactly how a long thread with a few big
-        | documents turns into runaway spend. These three numbers are the guard,
-        | and they are the only thing standing between a full inventory dump and
-        | the provider's bill. See App\Support\Context\TokenEstimator for how
-        | a token count is estimated from characters and bytes.
-        |
-        */
-
-        // Total estimated tokens one request may carry: fixed prompt + corpus
-        // examples + attached context + conversation history.
-        'context_limit_tokens' => env('DIGIBEE_FLOWSPEC_CONTEXT_LIMIT_TOKENS', 500000),
-
-        // Slice of that limit attachments may NEVER take, so the conversation
-        // itself always has room. Attaching is blocked at
-        // `context_limit_tokens - history_reserve_tokens`; the history then uses
-        // whatever is actually left and trims its oldest turns to fit (see
-        // FlowspecPromptBuilder::historySection). Without this reserve, filling
-        // the window with documents would lock someone out of their own chat.
-        'history_reserve_tokens' => env('DIGIBEE_FLOWSPEC_HISTORY_RESERVE_TOKENS', 40000),
-
-        // Count ceiling on one chat's attachments, independent of their size:
-        // bounds the per-turn query/render work even when every attachment is
-        // tiny. Far above any realistic hand-picked selection.
-        'max_attachments' => env('DIGIBEE_FLOWSPEC_MAX_ATTACHMENTS', 40),
-
-        // Aggregate byte ceiling for native attachments (PDF/image) in one
-        // request, mirroring documentation_ai — below the provider's inline
-        // request limit. Past it, further files are omitted and flagged.
-        'max_attachment_bytes' => env('DIGIBEE_FLOWSPEC_MAX_ATTACHMENT_BYTES', 18000000),
-
-        // Pasting more than this many characters into the composer turns the
-        // paste into a text attachment instead of stuffing the textarea — the
-        // behavior the Claude client has. Mirrored client-side in
-        // flowspec-chat.js, so keep the two in step.
-        'paste_threshold_chars' => env('DIGIBEE_FLOWSPEC_PASTE_THRESHOLD_CHARS', 2000),
-
-        // Char ceiling for ONE pasted text attachment. Sized for a full pasted
-        // pipeline JSON (recognized as a flowSpec reference and minified by
-        // NormalizeReferenceFlowspec before it reaches the prompt), which
-        // easily exceeds the prose `message` cap of 8000.
-        'max_reference_chars' => env('DIGIBEE_FLOWSPEC_MAX_REFERENCE_CHARS', 200000),
-
-        // "Add documentation" buttons offered next to the composer and
-        // alongside a conversational reply
-        // (FlowspecContextResolver::suggestFor) — more than this turns
-        // into noise. These are SUGGESTIONS only: nothing enters the context
-        // until someone clicks, which is why name-matching no longer injects
-        // documentation on its own.
-        'max_suggested_documents' => env('DIGIBEE_FLOWSPEC_MAX_SUGGESTED_DOCUMENTS', 6),
-
-        // Validation ceiling for a single FlowspecGuideline document (always
-        // folded into systemPrompt() in full — no runtime budget/omission
-        // like doc_budget_chars, since this content is curated, not an open
-        // corpus). 20k chars is several pages — enough for any legitimate
-        // note, small enough to catch someone pasting a whole document in.
-        'max_guideline_chars' => env('DIGIBEE_FLOWSPEC_MAX_GUIDELINE_CHARS', 20000),
-    ],
-
-    /*
     |--------------------------------------------------------------------------
     | Digibee knowledge base — two corpora, deliberately separate
     |--------------------------------------------------------------------------
     |
-    | The flowSpec generator answers with a document that has to paste into the
-    | Digibee canvas, and until now the only thing it knew about a connector was
-    | its NAME (database/data/digibee_component_catalog.json, 34 of them). Two
-    | sources fill that in, and they are not interchangeable:
+    | An agent writing a flowSpec through the MCP (get_digibee_connector_reference)
+    | needs more about a connector than its NAME, which is all the component
+    | catalog (database/data/digibee_component_catalog.json) holds. Two sources
+    | fill that in, and they are not interchangeable:
     |
     | - The PLATFORM DOCS say what a connector can do — parameters, types,
     |   defaults, which ones appear only under a condition. Public HTTP, no
@@ -201,6 +121,11 @@ return [
         // has to land in the caderno the last one made.
         'docs_notebook' => env('DIGIBEE_DOCS_NOTEBOOK', 'Digibee — Documentação da plataforma'),
 
+        // The caderno that holds the house context for writing a flowSpec —
+        // "Diretivas" and "Exemplos" (App\Support\Digibee\FlowspecContextNotebook).
+        // Found by name, like the docs caderno above.
+        'flowspec_context_notebook' => env('DIGIBEE_FLOWSPEC_CONTEXT_NOTEBOOK', 'Digibee — Contexto para flowSpec'),
+
         // digibeectl (Windows binary on a developer's machine, authenticated
         // against the real tenant) and where its export lands. The export is
         // under storage/app/private, which is gitignored in full: real
@@ -222,110 +147,9 @@ return [
         // artifact becomes a copy of the export.
         'usage_samples' => env('DIGIBEE_USAGE_SAMPLES', 3),
 
-        // Connector reference cards folded into one flowSpec prompt. A card is
-        // ~1-3 KB, so this is small against the 500k context limit — the cap is
-        // about ATTENTION, the same reason max_examples is 3.
+        // Default cap of ConnectorReference::cardsFor(). A card is ~1-3 KB; the
+        // cap is about attention, not size.
         'max_connector_cards' => env('DIGIBEE_MAX_CONNECTOR_CARDS', 6),
-
-        /*
-        |----------------------------------------------------------------------
-        | Platform API (APLA — the autonomous lifecycle)
-        |----------------------------------------------------------------------
-        |
-        | The lifecycle agent needs five operations `digibeectl` already covers
-        | (deploy, redeploy, deployment status, metrics, deployment history) and
-        | one it does not: writing a flowSpec into a pipeline. `create pipeline`
-        | takes only --name/--description/--project and makes an empty shell —
-        | confirmed in the CLI's own help and in Digibee's published operations
-        | table — so the upsert has no supported interface and goes through the
-        | platform's own (undocumented) design routes.
-        |
-        | **This reverses the boundary stated in DigibeectlClient, deliberately
-        | and only for a NARROWER credential.** That rule — "the artifact
-        | travels, the credential does not" — was written about the interactive
-        | login, which can delete production deployments. Digibee documents
-        | per-operation permissions, and a digibeectl TOKEN carries its own
-        | list of them inside its JWT — environment scoping included. The
-        | credential this reads is that token, not a realm user and not a
-        | login: in use since 2026-09-11 with PIPELINE:READ, PIPELINE:CREATE,
-        | CONFIGURATION:READ, DEPLOYMENT:READ and DEPLOYMENT:CREATE{ENV=TEST},
-        | so it can neither delete anything nor reach production.
-        | `digibee:pipelines:pull` stays off the server regardless: it still
-        | needs the broad interactive one.
-        |
-        | Two consequences worth knowing here. A token goes in `Authorization`
-        | as `Bearer <jwt>` while an interactive session goes RAW, and
-        | DigibeeCredentials decides by reading the token's own `useTokenACL`
-        | claim. And a token is valid for up to ten years, so these four values
-        | must be ENCRYPTED environment variables: nothing expires to bound a
-        | leak.
-        |
-        */
-        'design' => [
-            // Resolved by App\Support\Digibee\DigibeeAuthResolver, environment
-            // first. These four MUST be encrypted environment variables on the
-            // server (AGENTS.md § Security) — `jwt` in particular is a bearer
-            // credential for the whole realm the key pair is scoped to.
-            'endpoint' => env('DIGIBEE_ENDPOINT'),
-            'realm'    => env('DIGIBEE_REALM'),
-            'jwt'      => env('DIGIBEE_JWT'),
-            'apikey'   => env('DIGIBEE_APIKEY'),
-
-            // Fallback for a workstation, where the session already exists.
-            // Empty means "$HOME/.digibeectl/config.json" — which under WSL is
-            // NOT where the real file lives (digibeectl is a Windows binary, so
-            // its config sits under /mnt/c/Users/...), so on a dev machine this
-            // is set rather than defaulted.
-            'config_path' => env('DIGIBEECTL_CONFIG', ''),
-
-            'timeout'     => env('DIGIBEE_API_TIMEOUT', 30),
-            'retries'     => env('DIGIBEE_API_RETRIES', 2),
-            'retry_sleep' => env('DIGIBEE_API_RETRY_SLEEP', 500),
-
-            // Where a deployed pipeline is CALLED — a different host from the
-            // design API, and one host PER ENVIRONMENT. That last part is not
-            // a detail: the APLA spec writes this as one host with the
-            // environment as a path segment
-            // (`api.godigibee.io/pipeline/{realm}/{environment}/v1/{name}`),
-            // and Digibee's own REST trigger reference says otherwise —
-            // `https://{test|api}.godigibee.io/pipeline/{realm}/v{n}/{name}`,
-            // where the environment IS the host and `v{n}` is the pipeline's
-            // major version. Corroborated on three separate doc pages (the
-            // REST trigger reference, the mTLS how-to and the naming
-            // best-practices page).
-            //
-            // Getting it wrong the spec's way is dangerous rather than merely
-            // broken: drop the segment that 404s and every "test" call lands
-            // on PRODUCTION while the report says test. Hence a map with no
-            // default — an environment absent from it is refused, never
-            // silently resolved to the surviving host.
-            'runtime_hosts' => [
-                'test' => env('DIGIBEE_RUNTIME_TEST_URL', 'https://test.godigibee.io'),
-                'prod' => env('DIGIBEE_RUNTIME_PROD_URL', 'https://api.godigibee.io'),
-            ],
-
-            // The guardrail that actually matters, and it is not the delete
-            // routes §5 of the spec worries about: `create deployment -e prod`
-            // is the destructive verb here, because promotion is what reaches
-            // real traffic. Nothing may deploy to an environment absent from
-            // this list, so opening production is an explicit act of
-            // configuration rather than an argument the agent can choose.
-            'deployable_environments' => array_values(array_filter(array_map(
-                'trim',
-                explode(',', (string) env('DIGIBEE_DEPLOYABLE_ENVIRONMENTS', 'test')),
-            ))),
-
-            // How many write -> deploy -> test -> correct cycles the healing
-            // loop may run (App\Services\Digibee\PipelineHealingService).
-            //
-            // Low on purpose, and for a reason `max_attempts` does not have:
-            // an attempt of the static loop costs a model call, while a round
-            // here costs a REAL DEPLOYMENT in a shared realm — and nothing on
-            // this platform deletes a pipeline, while the scoped token cannot
-            // delete a deployment either. Every extra round is litter somebody
-            // has to clear by hand from the canvas.
-            'max_healing_rounds' => env('DIGIBEE_MAX_HEALING_ROUNDS', 3),
-        ],
 
         /*
         |----------------------------------------------------------------------
@@ -342,12 +166,10 @@ return [
         | one the browser holds after an IdP login.
         |
         | That session carries the person's WHOLE role (production deletes
-        | included), which is why this block is separate from `design` and why
-        | nothing here is read from the environment: the session is captured
+        | included), which is why nothing here is read from the environment: the session is captured
         | by `digibee:monitor:login` from a browser window a human signed into,
         | lives in a 0600 file for the ~24h the platform grants it, and the
-        | commands refuse to run in production. The design clients never see
-        | it.
+        | commands refuse to run in production.
         |
         */
         'monitor' => [
@@ -417,7 +239,7 @@ return [
     /*
     | Documentation "AI assist" — populates the current page via LLM based on
     | a prompt + Solution context documents (App\Services\Documentation).
-    | Same env-driven pattern as flowspec; the API key is read by config/ai.php
+    | Env-driven like `cati`; the API key is read by config/ai.php
     | from the laravel/ai package (provider gemini => GEMINI_API_KEY).
     */
     /*
@@ -425,7 +247,7 @@ return [
     | CATI submissions — the adaptive interview
     |--------------------------------------------------------------------------
     |
-    | Same env-driven pattern as `flowspec` and `documentation_ai`; the API key
+    | Same env-driven pattern as `documentation_ai`; the API key
     | is read by config/ai.php from the laravel/ai package (provider gemini =>
     | GEMINI_API_KEY).
     |

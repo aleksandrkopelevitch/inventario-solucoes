@@ -110,35 +110,6 @@
     fi
 
     {{--
-        ONLY the flowSpec example corpus, and deliberately not `db:seed`.
-
-        That corpus is derived data: database/data/digibee_flowspec_examples/
-        plus its manifest are the truth, FlowspecExampleSeeder upserts them by
-        slug, and no in-app editor touches a manifest-seeded example — so the
-        git tree and the table can only agree if this runs every deploy. It is
-        also where drift bites hardest: a connector in the catalog whose
-        example is missing tells the model the name is legal while leaving it
-        free to invent params, which then pass validation.
-
-        `--force` is required, not stylistic — SeedCommand calls
-        confirmToProceed(), which aborts in production, and there is no TTY
-        here to answer it.
-
-        Do NOT widen this to `php artisan db:seed --force`, and do NOT add the
-        other three seeders:
-          - DatabaseSeeder creates admin@leomadeiras.com.br with the literal
-            password `password` (the model's `hashed` cast makes it a working
-            login).
-          - SolutionSeeder/AttributeOptionSeeder were the INITIAL
-            import from inventory_seed.json. The app owns those records now —
-            upsertSolution() overwrites 11 columns by slug, including every
-            field behind the solution header's inline-edit badges — so
-            re-running them reverts real edits on every deploy.
-    --}}
-    echo "==> Re-seeding the flowSpec example corpus"
-    php artisan db:seed --force --class=FlowspecExampleSeeder
-
-    {{--
         --force recreates the symlink instead of printing a misleading
         "ERROR ... already exists" on every deploy. It only removes the path
         when it is already a symlink, so a real public/storage directory is

@@ -19,7 +19,12 @@ enum AccessModule: string
     /** Cadernos and their pages, UML diagrams included. */
     case Documentation = 'documentation';
 
-    /** The Especialista em Integrações (`/flowspec`) and its corpus. */
+    /**
+     * Digibee through the MCP: the flowSpec context tools and the production
+     * log tools. It was the Especialista em Integrações (`/flowspec`) until
+     * that screen was removed on 2026-12-03; the value stays, so every level
+     * already granted keeps meaning the same people.
+     */
     case Integrations = 'integrations';
 
     /** The Comitê de Arquitetura (`/submissions`). */
@@ -30,7 +35,7 @@ enum AccessModule: string
         return match ($this) {
             self::Catalog       => 'Soluções, Pessoas e Empresas',
             self::Documentation => 'Documentação',
-            self::Integrations  => 'Especialista em Integrações',
+            self::Integrations  => 'Integrações Digibee',
             self::Committee     => 'Comitê de Arquitetura',
         };
     }
@@ -40,7 +45,7 @@ enum AccessModule: string
      * person's page or provisioned by Entra SSO — and what a module nobody set
      * on an account answers.
      *
-     * The catalog and the documentation are read by default; the Especialista
+     * The catalog and the documentation are read by default; Integrations
      * and the Comitê are opened by an admin, one account at a time (the user's
      * call, 2026-10-06). Changing one of these changes what every account that
      * was never set there may do — so existing accounts are written down
@@ -61,7 +66,7 @@ enum AccessModule: string
         return match ($this) {
             self::Catalog       => 'Catálogo',
             self::Documentation => 'Documentação',
-            self::Integrations  => 'Especialista',
+            self::Integrations  => 'Integrações',
             self::Committee     => 'Comitê',
         };
     }

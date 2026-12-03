@@ -137,7 +137,7 @@ it('404s a page that belongs to another caderno', function () {
 // Every account reads every module now (App\Enums\AccessModule) — the tier
 // that reached `/docs` and nothing else is gone: a brand-new account reads the
 // catalog and the documentation by default (AccessModule::defaultLevel()), and
-// the Especialista and the Comitê wait for an admin.
+// the Comitê waits for an admin.
 it('lets a brand-new account read the catalog and the documentation as well as /docs', function () {
     $reader = reader();
 
@@ -145,9 +145,7 @@ it('lets a brand-new account read the catalog and the documentation as well as /
         $this->actingAs($reader)->get(route($route))->assertOk();
     }
 
-    foreach (['flowspec.index', 'submissions.index'] as $route) {
-        $this->actingAs($reader)->get(route($route))->assertForbidden();
-    }
+    $this->actingAs($reader)->get(route('submissions.index'))->assertForbidden();
 });
 
 it('lands a password login on the app home', function () {

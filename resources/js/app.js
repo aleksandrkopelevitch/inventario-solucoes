@@ -22,7 +22,6 @@ import * as docsSearch from './modules/docs-search.js'
 import * as docsSwitcher from './modules/docs-switcher.js'
 import * as docsSecret from './modules/docs-secret.js'
 import * as copyField from './modules/copy-field.js'
-import * as flowspecChat from './modules/flowspec-chat.js'
 import * as markerPoll from './modules/marker-poll.js'
 import * as catiChat from './modules/cati-chat.js'
 import * as mobileNav from './modules/mobile-nav.js'
@@ -80,7 +79,6 @@ window.globalModules = {
     "docsSecret"        : docsSecret,
     "docsUml"           : docsUml,
     "copyField"         : copyField,
-    "flowspecChat"      : flowspecChat,
     "markerPoll"        : markerPoll,
     "catiChat"          : catiChat,
     "mobileNav"         : mobileNav,

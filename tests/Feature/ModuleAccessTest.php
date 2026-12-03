@@ -5,7 +5,6 @@ use App\Enums\AccessModule;
 use App\Enums\UserRole;
 use App\Models\Company;
 use App\Models\DocumentationPage;
-use App\Models\FlowspecChat;
 use App\Models\Notebook;
 use App\Models\Person;
 use App\Models\Solution;
@@ -249,7 +248,6 @@ it('gives a new account Reader in the catalog and the documentation, None elsewh
 
     $this->actingAs($user)->get(route('solutions.index'))->assertOk();
     $this->actingAs($user)->get(route('notebooks.index'))->assertOk();
-    $this->actingAs($user)->get(route('flowspec.index'))->assertForbidden();
     $this->actingAs($user)->get(route('submissions.index'))->assertForbidden();
 });
 
@@ -294,29 +292,6 @@ it('keeps deleting a submission with the admin, even for its author', function (
 
     $this->actingAs($author)->deleteJson(route('submissions.destroy', $submission))->assertForbidden();
     $this->assertModelExists($submission);
-});
-
-/*
-|--------------------------------------------------------------------------
-| Especialista em Integrações
-|--------------------------------------------------------------------------
-*/
-
-it('lets every account read every conversation, but write only in their own as an Editor', function () {
-    $owner = editorOf(AccessModule::Integrations);
-    $chat = FlowspecChat::factory()->for($owner)->create(['title' => 'Integração SAP']);
-    $reader = User::factory()->reader()->create();
-
-    $this->actingAs($reader)->get(route('flowspec.index'))->assertOk()->assertSee('Integração SAP');
-    $this->actingAs($reader)->get(route('flowspec.show', $chat))->assertOk()->assertSee('somente leitura');
-
-    expect($reader->can('create', FlowspecChat::class))->toBeFalse()
-        ->and($reader->can('update', $chat))->toBeFalse()
-        ->and($reader->can('run', $chat))->toBeFalse()
-        ->and($owner->can('update', $chat))->toBeTrue()
-        ->and($owner->can('run', $chat))->toBeTrue()
-        // Another Editor reads it and does not continue it.
-        ->and(editorOf(AccessModule::Integrations)->can('update', $chat))->toBeFalse();
 });
 
 /*
@@ -435,7 +410,7 @@ it('removes a closed module from the sidebar and leaves the others', function ()
         ->and($html)->not->toContain(route('people.index'))
         ->and($html)->not->toContain(route('submissions.index'))
         ->and($html)->toContain(route('notebooks.index'))
-        ->and($html)->toContain(route('flowspec.index'))
+        ->and($html)->toContain(route('mcp.connect'))
         // The map belongs to no module.
         ->and($html)->toContain(route('solutions.map'));
 });
@@ -466,22 +441,6 @@ it('drops the documentation card and columns for a catalog reader with no docume
         ->get(route('solutions.spreadsheet.export', ['format' => 'csv', 'columns' => ['name', 'notebooks']]))
         ->streamedContent();
     expect($csv)->not->toContain('Cadernos');
-});
-
-it('refuses attaching documentation in the Especialista without the documentation module', function () {
-    $user = User::factory()->editor(AccessModule::Integrations)->create();
-    $user->setAccessLevel(AccessModule::Documentation, AccessLevel::None);
-    $user->save();
-    $page = DocumentationPage::factory()->create(['documentation' => '# x']);
-
-    $this->actingAs($user)
-        ->postJson(route('flowspec.store'), ['message' => 'Gere algo', 'documents' => ['page:' . $page->id]])
-        ->assertStatus(422);
-    $this->actingAs($user)->getJson(route('flowspec.attachments.picker'))->assertForbidden();
-    $this->actingAs($user)
-        ->getJson(route('flowspec.documents.search', ['q' => 'x']))
-        ->assertOk()
-        ->assertJson(['results' => []]);
 });
 
 it('shows a None badge on the roster', function () {

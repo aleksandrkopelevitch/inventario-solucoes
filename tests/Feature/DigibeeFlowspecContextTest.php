@@ -1,0 +1,164 @@
+<?php
+
+use App\Actions\Digibee\MoveFlowspecContextToNotebook;
+use App\Enums\AccessModule;
+use App\Mcp\Actor;
+use App\Mcp\ToolRegistry;
+use App\Models\McpToken;
+use App\Models\Notebook;
+use App\Models\User;
+use App\Services\DocumentationPageService;
+use App\Support\Digibee\FlowspecContextNotebook;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+uses(LazilyRefreshDatabase::class);
+
+/**
+ * The house context for writing a flowSpec, after the Especialista em
+ * Integrações was removed: a caderno the move fills once, and four MCP tools
+ * that serve it with the platform rules, the connector reference and the
+ * validator.
+ */
+function digibeeContextMcp(string $tool, array $arguments = []): array
+{
+    $result = test()->postJson(route('mcp.handle'), [
+        'jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $tool, 'arguments' => $arguments],
+    ], ['Authorization' => 'Bearer ' . McpToken::mint('agente')['plain']])->assertOk()->json('result');
+
+    return ['isError' => $result['isError'], 'text' => collect($result['content'])->pluck('text')->implode("\n")];
+}
+
+/** The two tables the Especialista kept, as the move finds them in production. */
+function legacyFlowspecTables(): void
+{
+    Schema::create('flowspec_guidelines', function (Blueprint $table) {
+        $table->id();
+        $table->string('title');
+        $table->text('content');
+        $table->boolean('is_active')->default(true);
+    });
+    Schema::create('flowspec_examples', function (Blueprint $table) {
+        $table->id();
+        $table->string('name');
+        $table->text('description')->nullable();
+        $table->json('tags')->nullable();
+        $table->json('flow_spec');
+        $table->json('connectors')->nullable();
+        $table->boolean('is_active')->default(true);
+    });
+}
+
+function contextNotebookWith(array $guidelines = [], array $examples = []): Notebook
+{
+    $notebook = Notebook::create(['name' => config('services.digibee.flowspec_context_notebook'), 'slug' => 'digibee-contexto']);
+    $pages = app(DocumentationPageService::class);
+
+    foreach ([FlowspecContextNotebook::GUIDELINES => $guidelines, FlowspecContextNotebook::EXAMPLES => $examples] as $section => $children) {
+        $parent = $pages->create($notebook, $section);
+
+        foreach ($children as $title => $text) {
+            $page = $pages->create($notebook, $title, $parent);
+            $page->update(['documentation' => $text]);
+        }
+    }
+
+    return $notebook;
+}
+
+it('moves every guideline and example into the caderno, keeping the inactive ones apart', function () {
+    legacyFlowspecTables();
+    DB::table('flowspec_guidelines')->insert([
+        ['title' => 'Nomeie pipelines em kebab-case', 'content' => 'Sempre `dominio-acao`.', 'is_active' => true],
+        ['title' => 'Regra antiga', 'content' => 'Não vale mais.', 'is_active' => false],
+    ]);
+    DB::table('flowspec_examples')->insert([
+        'name'        => 'SFTP download',
+        'description' => 'Baixa um arquivo do SFTP.',
+        'tags'        => json_encode(['sftp']),
+        'flow_spec'   => json_encode(['meta' => [], 'flowSpec' => ['disconnected-root:1' => []]]),
+        'connectors'  => json_encode(['sftp-connector']),
+        'is_active'   => true,
+    ]);
+
+    $counts = app(MoveFlowspecContextToNotebook::class)->handle();
+    $again = app(MoveFlowspecContextToNotebook::class)->handle();
+
+    $context = app(FlowspecContextNotebook::class);
+    $example = $context->examples()->sole();
+
+    expect($counts)->toBe(['guidelines' => 1, 'examples' => 1, 'inactive' => 1])
+        ->and($again)->toBe($counts)
+        ->and($context->notebook()->pages()->count())->toBe(6)
+        ->and($context->guidelines()->pluck('title')->all())->toBe(['Nomeie pipelines em kebab-case'])
+        ->and($example->documentation)->toContain('Baixa um arquivo do SFTP.', '`sftp-connector`', '"disconnected-root:1"', '```json');
+});
+
+it('makes no caderno when there was nothing to move', function () {
+    expect(app(MoveFlowspecContextToNotebook::class)->handle())->toBe(['guidelines' => 0, 'examples' => 0, 'inactive' => 0])
+        ->and(Notebook::query()->count())->toBe(0);
+});
+
+it('offers the context tools to whoever reads Integrations, and only to them', function () {
+    $names = fn (User $user) => array_map(fn ($tool) => $tool->name(), app(ToolRegistry::class)->all(Actor::fromUser($user)));
+
+    expect($names(User::factory()->reader(AccessModule::Integrations)->create()))
+        ->toContain('get_digibee_flowspec_guide', 'get_digibee_flowspec_example', 'get_digibee_connector_reference', 'validate_digibee_flowspec')
+        ->and($names(User::factory()->create()))->not->toContain('get_digibee_flowspec_guide');
+});
+
+it('hands over the rules, the house guidelines, the catalog and the example index', function () {
+    contextNotebookWith(
+        ['Nomeie pipelines em kebab-case' => 'Sempre `dominio-acao`.'],
+        ['SFTP download' => "Baixa um arquivo do SFTP.\n\n```json\n{}\n```"],
+    );
+
+    $answer = digibeeContextMcp('get_digibee_flowspec_guide');
+
+    expect($answer['isError'])->toBeFalse()
+        ->and($answer['text'])->toContain(
+            'disconnected-root:<uuid v4>',
+            '### Nomeie pipelines em kebab-case',
+            'Sempre `dominio-acao`.',
+            '"connector_names"',
+            'SFTP download: Baixa um arquivo do SFTP.',
+        );
+});
+
+it('serves one example by slug or by title, and names the others when it misses', function () {
+    contextNotebookWith([], ['SFTP download' => "Baixa um arquivo.\n\n```json\n{\"flowSpec\":{}}\n```"]);
+    $slug = app(FlowspecContextNotebook::class)->examples()->sole()->slug;
+
+    expect(digibeeContextMcp('get_digibee_flowspec_example', ['example' => 'sftp download'])['text'])->toContain('"flowSpec"')
+        ->and(digibeeContextMcp('get_digibee_flowspec_example', ['example' => $slug])['isError'])->toBeFalse();
+
+    $miss = digibeeContextMcp('get_digibee_flowspec_example', ['example' => 'kafka']);
+    expect($miss['isError'])->toBeTrue()->and($miss['text'])->toContain($slug);
+});
+
+it('says plainly when a connector has no reference instead of inventing one', function () {
+    $answer = digibeeContextMcp('get_digibee_connector_reference', ['connectors' => ['conector-que-nao-existe']]);
+
+    expect($answer['isError'])->toBeFalse()
+        ->and($answer['text'])->toContain('Sem referência', 'Não invente');
+});
+
+it('validates a flowSpec, fixing what is mechanical and reporting the rest', function () {
+    $root = 'disconnected-root:' . fake()->uuid();
+    $document = ['meta' => [], 'flowSpec' => [$root => [
+        ['type' => 'connector', 'name' => 'log-connector', 'id' => 'nao-e-uuid', 'params' => ['message' => 'oi']],
+        ['type' => 'choice', 'name' => 'choice', 'id' => fake()->uuid(), 'when' => [['target' => 'branch-que-nao-existe', 'jsonPath' => '$.a']], 'otherwise' => $root],
+    ]]];
+
+    $data = json_decode(digibeeContextMcp('validate_digibee_flowspec', ['document' => $document])['text'], true);
+
+    expect($data['valid'])->toBeFalse()
+        ->and(implode(' ', $data['errors']))->toContain('branch-que-nao-existe')
+        ->and($data['fixes'])->not->toBeEmpty()
+        ->and($data['document'])->not->toBeNull();
+
+    $text = digibeeContextMcp('validate_digibee_flowspec', ['document' => '{isto não é json']);
+    expect($text['isError'])->toBeTrue()->and($text['text'])->toContain('não é um JSON válido');
+});

@@ -170,13 +170,16 @@ it('gives an account exactly what its role reaches in the app', function () {
 
     expect($all)->toContain('search_solutions', 'search_people', 'list_notebooks');
 
-    // A brand-new account — what Entra SSO provisions — reads every module,
-    // so its connection is shown every reading tool of this app's own data:
-    // all of them but the writers and the Digibee tools, which reach outside.
-    // Counted from the registry, never hard-coded (a new reader is not a bug).
+    // A brand-new account — what Entra SSO provisions — reads the modules it
+    // gets by default, so its connection is shown every reading tool of those:
+    // all of them but the writers and the tools of a module that starts at
+    // None (the Digibee ones, Integrations). Counted from the registry, never
+    // hard-coded (a new reader is not a bug).
     $fresh = collect(mcpAs(oauthUser(UserRole::Member), 'tools/list')->assertOk()->json('result.tools'));
-    $readers = collect(ToolRegistry::TOOLS)
-        ->reject(fn (string $tool) => is_subclass_of($tool, Writes::class) || is_subclass_of($tool, ReachesOutside::class));
+    $readers = collect(app(ToolRegistry::class)->every())
+        ->reject(fn ($tool) => $tool instanceof Writes
+            || $tool instanceof ReachesOutside
+            || $tool->module()?->defaultLevel() === AccessLevel::None);
 
     expect($fresh)->toHaveCount($readers->count());
 });

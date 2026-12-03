@@ -167,10 +167,10 @@ submit — like the trash-icon delete button next to the "Salvar" button in
 `attribute-options/group-list.blade.php`, which posts to its own
 `data-ak-ajax` target and has nothing for Enter to submit.
 
-## The three chat composers share `chat-composer.js`
+## The chat composers share `chat-composer.js`
 
-The documentation assistant, the Especialista em Integrações and the committee
-interview each carried their own Enter-to-send, auto-grow, error reading, slot
+The documentation assistant and the committee interview (and the Especialista
+em Integrações, until it was removed on 2026-12-03) each carried their own Enter-to-send, auto-grow, error reading, slot
 POST, one-file-at-a-time upload, paste label and drag-and-drop. Those live in
 `chat-composer.js` now (a helper module, not registered): `sendOnEnter`,
 `autoGrow(el, max)` (remembers a size picked by dragging the resize handle),

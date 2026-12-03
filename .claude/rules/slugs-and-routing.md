@@ -31,7 +31,7 @@ Heading ANCHORS are a different construct and keep their accents on purpose
 re-derived, so they must match what commonmark emitted. Don't "fix" those.
 
 **URL paths in this app are in English** (`/solutions`, `/companies`,
-`/people`, `/notebooks`, `/documentation`, `/docs`, `/map`, `/flowspec`) even
+`/people`, `/notebooks`, `/documentation`, `/docs`, `/map`, `/split-fiscal`) even
 though every label the user reads is PT-BR — `/notebooks` is where a **caderno**
 is edited and `/docs` is where a published one is read. Keep
 new paths English too, and always build URLs with `route()` rather than a

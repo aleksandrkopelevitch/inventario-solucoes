@@ -65,6 +65,15 @@ class ConnectorReference
         return self::cards() === [];
     }
 
+    /** Every connector that has a card, alphabetically. @return list<string> */
+    public function connectors(): array
+    {
+        $names = array_keys(self::cards());
+        sort($names);
+
+        return $names;
+    }
+
     /** @return array<string, array<string, mixed>> */
     private static function cards(): array
     {

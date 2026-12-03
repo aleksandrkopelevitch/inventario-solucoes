@@ -15,11 +15,13 @@ the **relationships** between solutions (on each solution's page and on a
 read-only map of the ecosystem, derived from those UML diagrams plus the
 interconnections people record by hand), the **Comitê de
 Arquitetura** module (`/submissions` — a proposal prepared, interviewed,
-rendered as a deck and deliberated), an **Especialista em Integrações**
-(`/flowspec` — generates a Digibee flowSpec, and writes it into a pipeline,
-deploys, tests and corrects it in rounds), **Logs Digibee** (`/digibee-logs` —
-production execution logs read live with a session an admin sends from their
-own browser, "Sessão Digibee"; Integrations module), a **Split Fiscal**
+rendered as a deck and deliberated), the **Digibee context** a chat client
+reads through the MCP to write a flowSpec itself (platform rules, the house
+guidelines and example pipelines kept in a caderno, the connector reference,
+and the validator — the in-app Especialista em Integrações that generated,
+deployed and tested pipelines was removed on 2026-12-03), production
+**Digibee logs** read live through the MCP with a session an admin sends from
+their own browser ("Sessão Digibee"; Integrations module), a **Split Fiscal**
 dashboard (`/split-fiscal` — the SAP ⇄ Digibee ⇄ PromobERP pipelines drawn for
 non-technical readers, from a local copy synced every five minutes; any Leo
 account, and a magic link for people outside Leo), and an **MCP server**
@@ -73,8 +75,7 @@ if a rule you expect is not here, it is in one of these:
 | `documentation-assistant.md` | the Assiste IA chat, its vaults and its prompt contract |
 | `doc-uml.md` | UML diagrams in a page (`{% uml %}`): the author places, `docs-uml.js` draws and animates once; one validator for the reader and the MCP; fullscreen; the code-documentation guide; why the scenes were retired |
 | `cati-submissions.md` | the committee module: stages, the checklist, the interview, the deck |
-| `digibee-knowledge-base.md` | the two Digibee corpora, redaction, `digibeectl` boundaries, reading logs (`digibee:logs`, the local MCP, the server's "Sessão Digibee" bookmarklet) |
-| `flowspec-pipeline-write.md` | writing a flowSpec into a pipeline, deploy and the test matrix |
+| `digibee-knowledge-base.md` | the two Digibee corpora, the flowSpec context the MCP serves (caderno, connector reference, validator), redaction, `digibeectl` boundaries, reading logs (`digibee:logs`, the local MCP, the server's "Sessão Digibee" bookmarklet) |
 | `mcp-server.md` | the MCP server, its bearer token, what a token may read, and the write tools (`mcp:write`, the write log, the revert) |
 | `eloquent-strict-and-search.md` | strict mode's blind spot, `whereFolded()` |
 | `slugs-and-routing.md` | a slug is lowercase ASCII, reserved segments, scoped bindings |
@@ -90,7 +91,6 @@ if a rule you expect is not here, it is in one of these:
 | `media-and-uploads.md` | the MediaLibrary collections and the upload rules |
 | `testing-time.md` | freezing time in window/TTL tests |
 | `data-ak-attribute-reference.md` | the `data-ak-*` hook table |
-| `flowspec-context-attachments.md` | flowSpec chat attachments and the token meter |
 | `gitbook-import-and-doc-markdown.md` | `gitbook:import` and the Markdown round trip |
 | `inline-edit-pattern.md` | `x-ui.inline-edit` |
 | `solutions-spreadsheet.md` | the read-only catalog spreadsheet, its export and its magic link |
@@ -287,7 +287,7 @@ public function backoff(): array
   worker is down) and dispatches `ak:poll-gave-up` for a screen with something
   to undo. It replaced four hand-written copies (the three chats and the
   pipeline lifecycle), one of which kept the committee's chat reply waiting
-  behind its pre-review. Reference job: `App\Jobs\GenerateFlowspecReply`. The status endpoint must stay cheap while the job is
+  behind its pre-review. Reference job: `App\Jobs\GenerateDocumentationChatReply`. The status endpoint must stay cheap while the job is
   still pending: build/render the actual updatable slot only once the result
   is ready — computing it on every poll tick (every 2–3s, for a job that can
   take minutes) wastes a full query+render cycle on data the client discards.
@@ -322,9 +322,7 @@ Http::timeout(30)->connectTimeout(5)->get($url);
 
 - Create service-specific macro clients for external APIs. All of them are
   registered in `AppServiceProvider::boot()` — `Http::gitbook()`,
-  `Http::gitbookAsset()`, `Http::digibeeDocs()` and `Http::digibeeDesign()`
-  (that last one delegates to `DigibeeAuthResolver`, since its credential and
-  its `Authorization` scheme are resolved per call). `gitbook` is the plainest
+  `Http::gitbookAsset()` and `Http::digibeeDocs()`. `gitbook` is the plainest
   precedent to copy:
 
 ```php
@@ -339,8 +337,8 @@ Http::macro('gitbook', fn () => Http::baseUrl((string) config('services.gitbook.
 Http::gitbook()->get('/spaces/' . $id . '/content/pages');
 ```
 
-  Note the LLM calls are not here: every AI feature (flowSpec F8, the
-  documentation and CATI chats) goes through the `laravel/ai` package, keyed
+  Note the LLM calls are not here: every AI feature (the documentation
+  and CATI chats) goes through the `laravel/ai` package, keyed
   off `config/services.php` (`services.documentation_ai.*` and friends), never
   through `Http::`.
 
@@ -363,12 +361,11 @@ Two traps live in that macro, both found the hard way on the first real import:
 And one trap in what gets retried at all: **a write that must not happen twice
 is not retried on a timeout or a 5xx.** The far side may already have done it —
 a Digibee pipeline create whose answer was lost made the pipeline, and a second
-POST made an undeletable twin. `Http::digibeeDesign(repeatable: false)` (create,
-deploy) retries only what `App\Support\Digibee\UnsentRequest` proves never
-landed: no DNS, no connection, a CONNECT timeout, a 429/503. A queued job doing
-such writes gets the same treatment: `RunPipelineLifecycle` has
-`maxExceptions = 1`, `failOnTimeout`, and closes a run it finds already
-`Running` instead of starting it over.
+POST made an undeletable twin. Retry such a write only for what provably never
+landed (no DNS, no connection, a CONNECT timeout, a 429/503), and give a queued
+job doing it `maxExceptions = 1` and `failOnTimeout`. (The client that taught
+this, the Digibee design API's, left with the Especialista on 2026-12-03; the
+rule is for the next one.)
 
 ## Scheduling
 

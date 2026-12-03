@@ -40,7 +40,7 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table'      => env('DB_QUEUE_TABLE', 'jobs'),
             'queue'      => env('DB_QUEUE', 'default'),
-            // Greater than the longest job $timeout (600s: GenerateFlowspecReply,
+            // Greater than the longest job $timeout (600s:
             // CondenseSubmissionForSlides) — see AGENTS.md § Queue & Jobs.
             'retry_after'  => (int) env('DB_QUEUE_RETRY_AFTER', 900),
             'after_commit' => false,
