@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\Documentable;
+use App\Enums\AccessModule;
 use App\Models\DocumentationPage;
 use App\Models\Notebook;
 use App\Models\User;
@@ -86,6 +87,37 @@ it('lists only published cadernos on the landing and in the switcher', function 
         ->get(route('docs.notebook', $published))
         ->assertOk()
         ->assertDontSee('Caderno escondido');
+});
+
+it('offers the page editor in the top bar to a Documentation Editor and to nobody else', function () {
+    $notebook = publishedNotebook();
+    $page = pageIn($notebook, 'Primeiros passos');
+    $editUrl = route('notebooks.pages.edit', [$notebook, $page]);
+
+    foreach ([User::factory()->editor(AccessModule::Documentation)->create(), User::factory()->admin()->create()] as $user) {
+        $this->actingAs($user)
+            ->get(route('docs.page', [$notebook, $page]))
+            ->assertOk()
+            ->assertSee('href="' . $editUrl . '"', false);
+    }
+
+    // A Reader of the documentation, and an Editor of every OTHER module.
+    foreach ([reader(), User::factory()->editor(AccessModule::Catalog)->create()] as $user) {
+        $this->actingAs($user)
+            ->get(route('docs.page', [$notebook, $page]))
+            ->assertOk()
+            ->assertDontSee($editUrl, false)
+            ->assertDontSee('Editar esta página');
+    }
+});
+
+it('points the edit link at the caderno itself while it has no page', function () {
+    $notebook = publishedNotebook();
+
+    $this->actingAs(User::factory()->editor(AccessModule::Documentation)->create())
+        ->get(route('docs.notebook', $notebook))
+        ->assertOk()
+        ->assertSee('href="' . route('notebooks.show', $notebook) . '"', false);
 });
 
 it('404s a page that belongs to another caderno', function () {
@@ -238,6 +270,22 @@ it('renders the home caderno on the landing, beside a filterable rail of the oth
         ->assertSee($other->knowledgeBaseUrl(), false)
         // The landing is the front door, not documentation to copy elsewhere.
         ->assertDontSee('data-ak-docs-copy', false);
+});
+
+it('offers the landing page editor to whoever may edit the home caderno', function () {
+    $home = homeNotebook();
+    $page = $home->pages()->first();
+    $editUrl = route('notebooks.pages.edit', [$home, $page]);
+
+    $this->actingAs(User::factory()->editor(AccessModule::Documentation)->create())
+        ->get(route('docs.index'))
+        ->assertOk()
+        ->assertSee('href="' . $editUrl . '"', false);
+
+    $this->actingAs(reader())
+        ->get(route('docs.index'))
+        ->assertOk()
+        ->assertDontSee($editUrl, false);
 });
 
 it('leaves the home caderno out of the lists and gives it /docs as its address', function () {

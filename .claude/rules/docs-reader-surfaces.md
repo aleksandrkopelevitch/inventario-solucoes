@@ -39,6 +39,13 @@ CADERNO select ("Todos os cadernos" or one of them, see
 prop (`:notebooks`), null on the magic link because a token grants exactly one
 caderno and there is nothing to switch to or choose between.
 
+**"Editar" in the top bar is `/docs`-only and asked per reader.**
+`KnowledgeBaseController::editUrl()` hands the layout the editor's address
+(`notebooks.pages.edit`, or `notebooks.show` for a caderno with no page yet)
+only when `can('update', $notebook)` — a Documentation Editor or an admin — and
+null otherwise, which renders nothing. The magic link never passes it: a token
+has no account to ask.
+
 **SEMI-public is the whole design of `/docs`.** The magic link carries no
 identity at all, which is what makes it right for a vendor and wrong for
 "everybody here"; `/docs` requires an account and accepts ANY account,
