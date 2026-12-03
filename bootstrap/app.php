@@ -31,6 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // No group middleware: the file applies `mcp` to the endpoint
             // itself and leaves the OAuth discovery documents public.
             Route::group([], __DIR__ . '/../routes/mcp.php');
+
+            // Same reasoning: a program posting with a token of its own, at
+            // the bare path its protocol (Splunk HEC) assumes.
+            Route::group([], __DIR__ . '/../routes/digibee-stream.php');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
