@@ -3,7 +3,8 @@
      a caderno switcher, passed through as `:notebooks`. --}}
 <x-layouts.public-docs :title="$title" :heading="$notebook->name" :nav="$nav"
     :search-url="$searchUrl" :search-results="$searchResults"
-    :notebooks="$published" :current="$notebook" :home-url="route('docs.index')">
+    :notebooks="$published" :current="$notebook" :home-url="route('docs.index')"
+    :edit-url="$editUrl">
 
     <x-documentation.reader-body
         :title="$title"

@@ -12,6 +12,10 @@
     'notebooks' => null,
     'current' => null,
     'homeUrl' => null,
+    // Where the page being read is edited, only for an account allowed to edit
+    // it (KnowledgeBaseController::editUrl()). Never passed on the magic link,
+    // which has no account to ask.
+    'editUrl' => null,
 ])
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -82,8 +86,20 @@
              TOKEN granting one caderno to a guest with no account at all. An
              avatar there would name nobody and a "Sair" would end no session.
              --}}
+        {{-- The way from reading a page to editing it, for whoever may. It
+             opens the editor in the same tab: the editor is the same page, and
+             coming back is the browser's own Back. --}}
+        @if ($editUrl)
+            <x-forms.button :href="$editUrl" variant="ghost"
+                class="shrink-0 !gap-1.5 !px-2.5 !py-1.5 !text-[13px] {{ $searchUrl ? '' : 'ml-auto' }}"
+                title="Editar esta página no Cadernos" aria-label="Editar esta página">
+                <x-heroicon-o-pencil-square class="size-4 shrink-0" />
+                <span class="hidden sm:inline">Editar</span>
+            </x-forms.button>
+        @endif
+
         @auth
-            <div class="relative shrink-0 @if (! $searchUrl) ml-auto @endif">
+            <div class="relative shrink-0 @if (! $searchUrl && ! $editUrl) ml-auto @endif">
                 <x-forms.button type="button" variant="ghost"
                     data-ak-toggle="docs-user-dropdown" data-ak-toggle-classes="hidden" data-ak-toggle-blur="true"
                     class="!gap-2 !rounded-field !px-1.5 !py-1"

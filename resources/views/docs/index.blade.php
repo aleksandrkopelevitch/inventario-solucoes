@@ -10,7 +10,8 @@
      Without a published home the column falls back to the cadernos as cards,
      which is also what a reader on a narrow screen (no rail) needs most. --}}
 <x-layouts.public-docs :title="$home['title'] ?? 'Base de conhecimento'" heading="Base de conhecimento"
-    :notebooks="$notebooks" :home-url="route('docs.index')" :search-url="route('docs.search')">
+    :notebooks="$notebooks" :home-url="route('docs.index')" :search-url="route('docs.search')"
+    :edit-url="$editUrl">
 
     <x-slot:rail>
         <x-docs.notebooks-rail :notebooks="$notebooks" :home-url="route('docs.index')" />

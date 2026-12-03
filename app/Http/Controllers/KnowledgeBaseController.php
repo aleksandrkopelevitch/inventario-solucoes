@@ -82,6 +82,7 @@ class KnowledgeBaseController extends Controller
             'home'      => $page
                 ? $this->reader->payload($home, $page, ReaderUrls::knowledgeBase($home))
                 : null,
+            'editUrl' => $home ? $this->editUrl($home, $page) : null,
         ]);
     }
 
@@ -272,6 +273,28 @@ class KnowledgeBaseController extends Controller
             // The switcher. Only this surface has one: a magic-link token
             // grants exactly one caderno, so there is nothing to switch to.
             'published' => $this->published(),
+            'editUrl'   => $this->editUrl($notebook, $current),
         ]);
+    }
+
+    /**
+     * Where the page being read is edited — for a reader who may edit it, and
+     * null for everybody else, so the top bar shows the "Editar" link only to
+     * a Documentation Editor (or an admin).
+     *
+     * Asked of the CADERNO's policy, not the page's: `DocumentationPagePolicy::
+     * update` only delegates to it, and asking the caderno directly saves the
+     * `$page->notebook` lookup. A caderno with no page yet is edited from its
+     * own screen, which is where its first page is created.
+     */
+    private function editUrl(Notebook $notebook, ?DocumentationPage $page): ?string
+    {
+        if (! request()->user()?->can('update', $notebook)) {
+            return null;
+        }
+
+        return $page
+            ? route('notebooks.pages.edit', [$notebook, $page])
+            : route('notebooks.show', $notebook);
     }
 }
