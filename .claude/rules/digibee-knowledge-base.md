@@ -18,6 +18,10 @@ paths:
   - "resources/js/modules/digibee-session-import.js"
   - "scripts/digibee-*.mjs"
   - "scripts/lib/digibee-*.mjs"
+  - "routes/digibee-stream.php"
+  - "app/Http/Controllers/DigibeeStreamCaptureController.php"
+  - "app/Http/Requests/CaptureDigibeeStreamRequest.php"
+  - "tests/Feature/DigibeeStreamCaptureTest.php"
 ---
 
 ### The Digibee knowledge base — two corpora, and neither one substitutes for the other
@@ -279,6 +283,40 @@ opens on the screen) and `$searchSeconds`.
   502 itself (no try/catch in the controller); elsewhere it keeps the default.
 - Reports, their files and the lookups are pruned after 10 days (`model:prune`,
   daily), the platform's own production retention.
+
+#### Data Streaming capture — a proof of concept toward a session-free reader
+
+No digibeectl TOKEN can read logs (the token screen offers no `LOG:READ`,
+`MESSAGE:READ` or `EXPORT:READ`, re-checked 2026-12-03), so the one official
+machine path is Digibee's **Data Streaming** (Settings → Data streaming,
+`data-streaming-manager` role): it PUSHES logs and completed executions to
+Datadog, Splunk or New Relic. Its Splunk option takes a full Endpoint URL and a
+token we choose, so it can point at iSol. By the user's decision (2026-12-03) a
+minimal capture comes first, to measure what is sent before any ingestion is
+specified: record shape, gzip, batch size, test and prod mixed, volume. None of
+that is documented, and Digibee's GitBook assistant says so when asked.
+
+- `POST /services/collector{/tail}` (`DigibeeStreamCaptureController`,
+  `routes/digibee-stream.php`, mounted like `/mcp`: no `web` group, no session,
+  no CSRF). HEC's own path and answers (`{"text":"Success","code":0}`, `401
+  {"code":4}`), and `GET` answers HEC's tokenless health check — logged, since
+  whether Digibee checks is one of the questions.
+- **Off unless `DIGIBEE_STREAM_CAPTURE_TOKEN` is set** (encrypted in
+  production): both routes 404 without it. The scheme of `Authorization` is NOT
+  checked, only the value, and the scheme is recorded — a refusal logs it.
+- `CaptureDigibeeStreamBatch` writes ONE file per request under
+  `storage/app/private/digibee-stream-capture/{date}/`, through
+  `LogRedactor::json()`. The body is never refused for its shape: un-gzipped if
+  it says or looks gzipped, split into the JSON values it concatenates (HEC is
+  objects back to back, not an array), else kept as redacted text; a body that
+  will not inflate keeps only its size and first 16 bytes. `body_missing` flags
+  a Content-Length that arrived without a body (PHP `post_max_size` or nginx).
+- `DIGIBEE_STREAM_CAPTURE_MAX_BYTES` (200 MB) caps the total written, counted
+  in the cache; past it, batches are acknowledged and dropped, so the sender
+  does not retry them forever.
+
+It is a measuring instrument, not the feature: nothing reads these files, and
+the ingestion that replaces the session gets its own spec from them.
 
 #### `digibee:mcp` — the same reads for a chat client, on stdio, local only
 

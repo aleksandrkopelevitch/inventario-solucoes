@@ -386,6 +386,32 @@ return [
             'ld_library_path'    => env('DIGIBEE_MONITOR_LD_LIBRARY_PATH', ''),
             'login_wait_seconds' => 300,
         ],
+
+        /*
+        |----------------------------------------------------------------------
+        | Data Streaming capture — a proof of concept, not a feature
+        |----------------------------------------------------------------------
+        |
+        | No digibeectl token can read logs, and Digibee's Data Streaming PUSHES
+        | logs and completed executions to Datadog, Splunk or New Relic. Its
+        | Splunk option takes a full Endpoint URL plus a token we choose, so it
+        | can point at `POST /services/collector` here. What it actually sends
+        | (record shape, gzip, batch size, test and prod mixed, volume) is
+        | documented nowhere; this captures it, redacted, to files, so the real
+        | ingestion can be specified from measurements.
+        |
+        | Off unless the token is set — the routes answer 404 without it. The
+        | token is a credential for a public endpoint, so in production it is an
+        | ENCRYPTED environment variable. Remove it to switch the capture off.
+        | `max_bytes` bounds what the capture writes in total (counted in the
+        | cache): past it, batches are acknowledged and dropped.
+        |
+        */
+        'stream_capture' => [
+            'token'     => (string) env('DIGIBEE_STREAM_CAPTURE_TOKEN', ''),
+            'dir'       => 'digibee-stream-capture',
+            'max_bytes' => (int) env('DIGIBEE_STREAM_CAPTURE_MAX_BYTES', 200 * 1024 * 1024),
+        ],
     ],
 
     /*
