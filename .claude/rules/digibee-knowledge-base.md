@@ -315,11 +315,10 @@ that is documented, and Digibee's GitBook assistant says so when asked.
   in the cache; past it, batches are acknowledged and dropped, so the sender
   does not retry them forever.
 
-It is a measuring instrument, not the feature: nothing reads these files, and
-the ingestion that replaces the session gets its own spec from them —
-`docs-and-specs/digibee-data-streaming.md`, written from the run of 2026-12-03
-(format, volume, what went wrong). Three of its findings matter beyond the
-spec:
+It is a measuring instrument, not a feature: nothing reads these files. It ran
+once, on 2026-12-03, and the user then dropped the idea of ingesting the stream
+(a spec written from that run was deleted the same day). Three of its findings
+still hold:
 
 - **~3,760 executions and ~32,000 log lines a minute** on a weekday afternoon:
   the 200 MB cap filled in two minutes. Anything reading this stream filters
