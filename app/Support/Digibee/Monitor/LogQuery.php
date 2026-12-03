@@ -9,8 +9,8 @@ use Carbon\CarbonImmutable;
  * term and where to look for it — fixed once, so every page, every source
  * and the report that comes out of it agree on the same two instants.
  *
- * The local MCP server, the iSol `/mcp` tools and the "Logs Digibee" screen
- * all build one of these and hand it to `LogSearch`.
+ * The local MCP server and the iSol `/mcp` tools both
+ * build one of these and hand it to `LogSearch`.
  */
 final class LogQuery
 {

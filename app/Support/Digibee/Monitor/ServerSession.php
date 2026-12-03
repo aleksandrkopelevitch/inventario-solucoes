@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * The session an admin sent to the iSol server ("Sessão Digibee"), as the logs
- * screen and the `/mcp` tools read it.
+ * The session an admin sent to the iSol server ("Sessão Digibee"), as the
+ * Split Fiscal sync and the `/mcp` tools read it.
  *
  * When there is none, whoever asked cannot fix it — only an admin can — so the
  * admins are told by e-mail, once per lapse: the flag is keyed on the last

@@ -5,11 +5,8 @@ use App\Enums\AccessLevel;
 use App\Enums\AccessModule;
 use App\Enums\UserRole;
 use App\Models\Company;
-use App\Models\DigibeeLogReport;
 use App\Models\DocumentationChat;
 use App\Models\DocumentationPage;
-use App\Models\FlowspecChat;
-use App\Models\FlowspecMessage;
 use App\Models\Notebook;
 use App\Models\Person;
 use App\Models\Solution;
@@ -64,8 +61,6 @@ function routeModules(): array
     foreach (['notebooks.', 'documentation.', 'files.'] as $prefix) {
         $map[$prefix] = AccessModule::Documentation;
     }
-    $map['flowspec.'] = AccessModule::Integrations;
-    $map['digibee-logs.'] = AccessModule::Integrations;
     $map['submissions.'] = AccessModule::Committee;
 
     return $map;
@@ -88,7 +83,6 @@ function crawlFixtures(): array
     $notebook = Notebook::factory()->create();
     $page = DocumentationPage::factory()->for($notebook)->create(['documentation' => '# Texto']);
     $media = $page->addMediaFromString('bytes')->usingFileName('a.png')->toMediaCollection(Documentable::DOCS_COLLECTION);
-    $flowspec = FlowspecChat::factory()->create();
     $submission = Submission::factory()->create();
 
     return [
@@ -98,16 +92,12 @@ function crawlFixtures(): array
         'notebook'   => $notebook,
         'page'       => $page,
         'media'      => $media,
-        'flowspec'   => $flowspec,
-        'message'    => FlowspecMessage::factory()->for($flowspec, 'chat')->create(),
         'submission' => $submission,
         'subchat'    => SubmissionChat::factory()->for($submission)->create(),
         'docchat'    => DocumentationChat::factory()->create(),
         'subdiagram' => SubmissionDiagram::factory()->for($submission)->create(),
         'source'     => SubmissionSource::factory()->for($submission)->create(),
         'group'      => 'x',
-        'report'     => DigibeeLogReport::factory()->create(),
-        'key'        => '88eec2c1-36fa-457d-9d27-f4a9b7355837',
     ];
 }
 
@@ -117,8 +107,7 @@ function crawlParameters(Route $route, array $fx): array
     $params = [];
     foreach ($route->parameterNames() as $name) {
         $params[$name] = match ($name) {
-            'chat' => str_starts_with($route->getName(), 'submissions.') ? $fx['subchat']
-                : (str_starts_with($route->getName(), 'notebooks.') ? $fx['docchat'] : $fx['flowspec']),
+            'chat'    => str_starts_with($route->getName(), 'submissions.') ? $fx['subchat'] : $fx['docchat'],
             'diagram' => $fx['subdiagram'],
             default   => $fx[$name] ?? 'x',
         };

@@ -83,10 +83,9 @@
 
     <div class="border-t border-line px-5 py-3 text-[11px] text-muted">
         Credenciais, CPF/CNPJ, e-mails e telefones aparecem mascarados, e o XML da nota não é guardado (só o tamanho).
-        @if (! $shared && auth()->user()?->can('viewAny', \App\Models\DigibeeLogReport::class))
-            O log completo desta execução está em
-            <a href="{{ route('digibee-logs.index') }}" class="font-medium text-accent hover:underline">Logs Digibee</a>
-            (busque pela pipeline ou pela chave {{ $execution->execution_key }}).
+        @if (! $shared && auth()->user()?->canView(\App\Enums\AccessModule::Integrations))
+            O log completo desta execução pode ser lido por um agente conectado ao MCP do iSol
+            (chave {{ $execution->execution_key }}).
         @endif
     </div>
 </div>

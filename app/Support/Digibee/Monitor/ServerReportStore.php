@@ -11,8 +11,7 @@ use Illuminate\Support\Str;
 
 /**
  * Reports the iSol `/mcp` search collects: a `DigibeeLogReport` row naming who
- * asked, the redacted executions in a private file. Named by uuid — the same
- * report then opens on the "Logs Digibee" screen.
+ * asked, the redacted executions in a private file. Named by uuid.
  */
 final class ServerReportStore implements ReportStore
 {
@@ -45,6 +44,6 @@ final class ServerReportStore implements ReportStore
 
     public function where(): string
     {
-        return 'no iSol (também aparece na tela "Logs Digibee")';
+        return 'no iSol';
     }
 }

@@ -7,12 +7,9 @@ paths:
   - "app/Console/Commands/*Pipeline*.php"
   - "database/data/digibee_*.json"
   - "app/Http/Controllers/DigibeeSessionController.php"
-  - "app/Http/Controllers/DigibeeLogController.php"
   - "app/Models/DigibeeMonitorSession.php"
   - "app/Models/DigibeeLog*.php"
-  - "app/Jobs/CollectDigibeeLogReport.php"
   - "app/Mcp/Tools/Digibee/**"
-  - "resources/views/digibee-logs/**"
   - "resources/views/digibee-session/**"
   - "resources/views/components/digibee/**"
   - "resources/js/modules/digibee-session-import.js"
@@ -22,20 +19,49 @@ paths:
   - "app/Http/Controllers/DigibeeStreamCaptureController.php"
   - "app/Http/Requests/CaptureDigibeeStreamRequest.php"
   - "tests/Feature/DigibeeStreamCaptureTest.php"
+  - "app/Services/Flowspec/**"
+  - "resources/data/mcp/digibee-flowspec-guide.md"
+  - "tests/Feature/DigibeeFlowspecContextTest.php"
 ---
 
-### The Digibee knowledge base — two corpora, and neither one substitutes for the other
+### Writing a flowSpec is the client's job; iSol serves the context (since 2026-12-03)
 
-The flowSpec generator answers with a document that has to paste into the
-Digibee canvas, and for a long time the only thing it knew about a connector was
-its NAME: `digibee_component_catalog.json` is 34 names and 15 step types, 1.3 KB
-in total. Rule 9 of the system prompt said "use only these" while nothing in the
-prompt described a single parameter of any of them, and
-`DigibeeFlowspecValidator` checks `params` in exactly two places — a track
-branch's `onProcess`/`onException`, and the Object Store upsert triple. **Every
-other connector's params are unchecked**, so an invented shape validates clean,
-is persisted, and fails when a person pastes it into the canvas: the one failure
-the correction loop cannot see.
+The Especialista em Integrações (`/flowspec`: a chat that generated a flowSpec,
+then wrote it into a pipeline, deployed, tested and corrected it in rounds) was
+removed on 2026-12-03, by the user's decision, together with the "Logs Digibee"
+screen. A flowSpec is now written by the person's OWN agent (Claude and the
+like), and iSol is context only, through four MCP tools in the Integrations
+module (`App\Mcp\Tools\Digibee\`):
+
+- `get_digibee_flowspec_guide` — the platform rules
+  (`resources/data/mcp/digibee-flowspec-guide.md`, the ten rules the old system
+  prompt carried, versioned WITH the validator because they describe what it
+  checks), the house guidelines, the component catalog, the example index and
+  the connectors that have a reference.
+- `get_digibee_flowspec_example` — one real pipeline, whole.
+- `get_digibee_connector_reference` — the card + tenant-usage pair (below).
+- `validate_digibee_flowspec` — `DigibeeFlowspecNormalizer` then
+  `DigibeeFlowspecValidator`, exactly what the correction loop ran, with the
+  normalized document handed back, since it carries the fixes.
+
+**The guidelines and the examples are a CADERNO**, "Digibee — Contexto para
+flowSpec" (`services.digibee.flowspec_context_notebook`), read by
+`App\Support\Digibee\FlowspecContextNotebook`: the children of its root pages
+"Diretivas" and "Exemplos", found by TITLE (renaming one hides it from the
+tools). `MoveFlowspecContextToNotebook` moved the two old tables there once, by
+migration, before they were dropped; inactive rows went to "Inativos", which no
+tool serves. A caderno because the content is prose people edit, and an
+Editor's agent can edit it through `update_page`; the tools read it directly,
+not through `ReadableNotebooks`, so it serves without being published.
+
+What is still true of the corpus below: the component catalog is 34 names and
+15 step types, and `DigibeeFlowspecValidator` checks `params` in exactly two
+places — a track branch's `onProcess`/`onException`, and the Object Store
+upsert triple. **Every other connector's params are unchecked**, so an invented
+shape validates clean and fails when a person pastes it into the canvas. That is
+what the connector reference is for.
+
+### The Digibee knowledge base — two corpora, and neither one substitutes for the other
 
 Two sources close that, and they answer different questions:
 
@@ -46,12 +72,9 @@ Two sources close that, and they answer different questions:
   real steps, and **Send A File** is `sendBinaryFile`. No published page prints
   a JSON key, because the docs describe the SCREEN.
 
-So a connector card and its tenant-usage block are injected as a PAIR
-(`FlowspecPromptBuilder::connectorReferenceSection()` +
-`tenantVocabularySection()`), for the connectors the turn is actually about
-(`FlowspecContextResolver::connectorsInPlay()` — what a pasted pipeline uses,
-what the request names, then what the chosen examples use). Neither half alone
-is enough, and merging them into one artifact would lose which half is a vendor
+So a connector card and its tenant-usage block are served as a PAIR, by
+`get_digibee_connector_reference`, for the connectors the agent names. Neither
+half alone is enough, and merging them into one artifact would lose which half is a vendor
 statement and which is an observation about us.
 
 **Files and a name lookup, deliberately not RAG.** The retrieval question here
@@ -239,48 +262,40 @@ accept the droplet.
   aborted the code trade, which is why every workstation sign-in timed out
   while the window looked signed in (fixed 2026-11-05).
 
-#### Reading with it — "Logs Digibee" and the iSol `/mcp` tools
+#### Reading with it — the iSol `/mcp` tools
 
-Who: the **Integrations** module, any level (`DigibeeLogReportPolicy`; the
-user's call, 2026-11-06). Searching and collecting are reads, so a Leitor may.
-Reports are visible to every account that reads the module, like the
-Especialista's conversations.
+Who: the **Integrations** module, any level (the user's call, 2026-11-06).
+Searching and collecting are reads, so a Leitor may. The "Logs Digibee" screen
+(`/digibee-logs`) that shared this core was removed on 2026-12-03; the tools
+stayed, and the Split Fiscal sync still reads with the same session.
 
-**One core, three surfaces.** `LogQuery` (one question, its window fixed once)
+**One core, two surfaces.** `LogQuery` (one question, its window fixed once)
 and `LogSearch` (count / find / collect / one execution) are what the local
-`digibee:mcp`, the iSol `/mcp` tools and the screen all call. `LogsTools` is
+`digibee:mcp` and the iSol `/mcp` tools call. `LogsTools` is
 shared by BOTH MCP servers; what differs is injected: `SessionSource`
 (`WorkstationSession` → the 0600 file and the "run digibee:monitor:login"
 instruction; `ServerSession` → the stored row and "an admin renews it at
 /digibee-session"), `ReportStore` (`FileReportStore` → workstation files;
-`ServerReportStore` → a `DigibeeLogReport`, named by uuid, which then also
-opens on the screen) and `$searchSeconds`.
+`ServerReportStore` → a `DigibeeLogReport`, named by uuid) and
+`$searchSeconds`.
 
 - **The `/mcp` search is bounded by TIME** (`DigibeeLogTool::SEARCH_SECONDS`,
   30 s, at most 5 pages per source): it answers inside an HTTP request and the
   droplet's PHP/nginx timeouts are not ours to assume. It opens in rounds of 25
-  and names the rest `not_opened`, pointing at the screen for the full report.
+  and names the rest `not_opened`, telling the model to split the window.
   `allowTime()` only RAISES an existing `max_execution_time`: where there is
   none (CLI, worker, tests), `set_time_limit()` would IMPOSE one on the whole
   process, and that is how it first killed the test suite at 90 s.
-- **The screen**: "Buscar" lists matches WITHOUT opening them (one page of 100
-  per source, inside the request), each row opening its whole log in the side
-  panel; "Gerar relatório com todas" queues `CollectDigibeeLogReport` (up to
-  1000 executions, `$timeout` 540, one report in flight at a time so the
-  Especialista's replies never wait behind log exports; stale after 15 min).
-  Report files are written redacted to the private disk.
 - **Every read reaches Digibee as one account**, so: each one is recorded with
-  who asked (`DigibeeLogLookup`, screen and `/mcp`), and both are rate-limited
-  per person (`digibee-logs` limiter, 20/min; the tools' `PER_MINUTE`).
+  who asked (`DigibeeLogLookup`), and is rate-limited per caller (the tools'
+  `PER_MINUTE`). Report files are written redacted to the private disk.
 - **A missing session is the admins' problem, and they are told**:
   `ServerSession` e-mails (`DigibeeSessionExpiredMail`, queued) at most once a
-  day per lapsed session, and the screen and the model both say an admin renews
+  day per lapsed session, and the model is told that an admin renews
   it — never the workstation instruction. WHO is e-mailed is
   `services.digibee.monitor.session_alert_to` (`DIGIBEE_SESSION_ALERT_TO`,
   comma-separated); empty means every admin. Production sets it to the one
   person who renews the session (since 2026-11-30).
-- A `DigibeeApiException` on a `digibee-logs.*` JSON request renders a PT-BR
-  502 itself (no try/catch in the controller); elsewhere it keeps the default.
 - Reports, their files and the lookups are pruned after 10 days (`model:prune`,
   daily), the platform's own production retention.
 
@@ -383,8 +398,8 @@ knowing.
 **Auditing that list is what found the scrubber's false positives**, and they
 mattered well beyond this corpus — the same class runs inside
 `DigibeeFlowspecValidator`, so a GENERATED pipeline tripping one failed every
-correction attempt and had its document discarded by
-`FlowspecGenerationService`. Two rules were too loose:
+correction attempt of the generator iSol had then (and would fail
+`validate_digibee_flowspec` today). Two rules were too loose:
 
 - **A key was sensitive if a sensitive word appeared anywhere in it**, so
   `lastPasswordUpdate` (a date), `authorizationDate` (a date) and `tokenUrl` (an
@@ -451,23 +466,6 @@ and treating names as vocabulary was the explicit call.
   stops listing it; there is no manifest here, so the file has to go. Pruning
   runs **only after a clean pull**: a pipeline this run could not reach is
   indistinguishable from one that was deleted.
-- **Which connectors get a card is ranked, and the ranking is the feature.**
-  Three signals, most certain first: a pipeline the user pasted, the request
-  naming a connector (by its JSON name OR by its CARD TITLE — nobody types
-  `object-store-connector`, they write "guarda no Object Store"), then the
-  connectors of the chosen corpus examples. Those last ones are sorted **rarest
-  first**, by how often our own pipelines use them: an example is a whole
-  pipeline, so it drags in the plumbing every pipeline has, and in step order
-  `log-connector` and `throw-error-connector` took the card slots that "ler um
-  arquivo do SFTP e gravar no BigQuery" needed for SFTP and BigQuery. How often
-  we use a connector is exactly how little it distinguishes one request from
-  another.
-- **The context meter has to count this.** `FlowspecContextBudget` gained a
-  `Referência Digibee` line assuming the WORST case (~13.5k tokens), exactly
-  like `worstCaseCorpusTokens()` does for the tag-selected examples. This is not
-  the "nothing enters a prompt that nobody attached" rule being bent — no
-  documentation of ours enters here — but a meter that does not cover what the
-  prompt carries is the failure that rule exists to prevent.
 
 #### The caderno is a second consumer, never the storage
 

@@ -14,10 +14,10 @@ das soluções do catálogo e um "Gerar com IA" que monta ou altera o diagrama a
 partir da página) e com
 valores sensíveis atrás de cadeado —, uma **base de conhecimento** interna (`/docs`) com os cadernos
 publicados, um hub que reúne a cobertura dessa documentação,
-um Especialista em Integrações que gera flowSpec Digibee em formato de chat — e
-que sabe **escrever** esse documento num pipeline, implantá-lo em `test`,
-testá-lo e corrigi-lo em rodadas —, a busca nos **logs de produção da
-Digibee** (`/digibee-logs`, também pelo MCP) e o módulo do **Comitê de Arquitetura**,
+o **contexto Digibee** que um agente lê pelo MCP para escrever um flowSpec
+ele mesmo (regras de plataforma, diretivas e exemplos da casa, referência de
+conectores e o validador), a busca nos **logs de produção da Digibee** pelo
+MCP e o módulo do **Comitê de Arquitetura**,
 onde uma proposta é preparada, entrevistada, vira deck e volta para o catálogo
 depois de deliberada.
 
@@ -242,8 +242,8 @@ php artisan documentation:solution-links  # refaz o índice de relacionamentos a
   quando os relacionamentos chegaram).
 
 **Logs da Digibee na máquina do dev.** Com a sessão Digibee da própria pessoa,
-nunca no servidor (os três recusam rodar em produção; lá a leitura é a tela
-**Logs Digibee**, ver Funcionalidades):
+nunca no servidor (os três recusam rodar em produção; lá a leitura é pelas
+ferramentas de log do MCP, ver Funcionalidades):
 
 ```bash
 php artisan digibee:monitor:login                          # abre o SSO num Chromium local, guarda a sessão (vale 24h)
@@ -282,7 +282,7 @@ que um usuário pode fazer é um **nível por módulo** (`App\Enums\AccessModule
 |---|---|
 | Soluções, Pessoas e Empresas | o catálogo |
 | Documentação | cadernos e páginas (diagramas UML incluídos) |
-| Especialista em Integrações | `/flowspec`, o corpus de exemplos/diretrizes e os **Logs Digibee** (`/digibee-logs` e as ferramentas de log do MCP) |
+| Integrações Digibee | as ferramentas Digibee do MCP: o contexto para escrever flowSpec e os logs de produção |
 | Comitê de Arquitetura | `/submissions` |
 
 Cada módulo tem três níveis:
@@ -594,9 +594,6 @@ trait em um subdiretório `Concerns`. É o mesmo raciocínio do
   DOIS controllers, um por tipo de container; com o **Caderno** virando o único
   container sobrou `NotebookPageController`, e a divisão continua valendo pela
   mesma razão: o controller resolve rota, a trait monta o editor.
-- **`App\Http\Requests\Concerns\ParsesFlowspecContextInput`** — regras de
-  validação + parsing do contexto (solutions citadas, refs de documento)
-  reaproveitados por mais de um Form Request do flowSpec.
 
 Quando é herança e não trait? Quando há mesmo uma relação "é-um" e um estado/
 contrato comum a compartilhar — mas nesta base isso quase não aparece: a
@@ -612,8 +609,7 @@ dois lugares, por *forma* e não por tamanho:
   Classe com um `handle()` e DI no construtor. `App\Actions\Documentation\
   SyncPageSolutionLinks` (relê os vínculos `"solution"` dos diagramas UML de
   uma página a cada gravação, venha ela do editor, do MCP ou do Assiste IA) e
-  `App\Actions\Flowspec\SaveFlowspecExample`/`NormalizeReferenceFlowspec` são
-  os exemplos: cada uma faz *uma* coisa, chamada de vários controllers/pontos,
+  `App\Actions\Flowspec\NormalizeReferenceFlowspec` são os exemplos: cada uma faz *uma* coisa, chamada de vários controllers/pontos,
   e por isso merece um objeto testável e injetável em vez de um método privado
   repetido.
 - **Service** = lógica *ampla* de um subdomínio, coordenando mais de um passo
@@ -621,7 +617,7 @@ dois lugares, por *forma* e não por tamanho:
   real), `SolutionRelationshipService` (dobra os vínculos em pares e infere o
   que passa por uma plataforma), `EcosystemMapService` (monta o grafo do
   ecossistema),
-  os `Services\Documentation\*` e `Services\Flowspec\*`. Não é "um verbo" — é
+  os `Services\Documentation\*`. Não é "um verbo" — é
   um conjunto coeso de operações de uma área.
 
 Regra de bolso: **se você diria o nome com um verbo no imperativo
@@ -1182,104 +1178,21 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   lista aninhada ou tabela) numa migration, e uma escrita via MCP que ainda
   traga `{% scene %}` é recusada indicando o `{% uml %}`.
 
-- **Especialista em Integrações** (`/flowspec`): chat que gera o JSON de
-  flowSpec Digibee a partir de um pedido em linguagem natural. Contexto **sem
-  RAG** — Solutions citadas (explícitas via chips, ou inferidas casando o nome
-  no texto), documentação recortada por orçamento de caracteres (páginas das
-  Solutions) e 2-3 exemplos de
-  um corpus curado por tags (`FlowspecExample`), agora ranqueados também pelos
-  **conectores** que o pedido nomeia — uma tag é uma varredura de palavra-chave
-  sobre prosa, e três exemplos podiam não ter conector nenhum em comum com o que
-  foi pedido. Junto vai a **referência do conector**: o que ele aceita, destilado
-  da documentação oficial da Digibee, e como a Leo Madeiras escreve aquilo de
-  verdade nos 176 pipelines em produção — ver "Base de conhecimento Digibee" em
-  "Notas técnicas". A resposta é gerada em job
-  assíncrono (`GenerateFlowspecReply`, uma vez por thread via
-  `WithoutOverlapping`) com polling do thread; um loop **normaliza/valida** o
-  JSON e re-prompta com os erros concretos até `max_attempts`. Respostas
-  conversacionais (dúvidas) sugerem documentação real que possa faltar. O
-  corpus de referência (`FlowspecExample`) é curado à parte, num modal de
-  "Gerenciar referências" (admin ou editor — é conteúdo; excluir é do admin, `FlowspecExampleController`) — não a partir
-  do resultado de uma conversa. Um `CredentialScrubber` barra segredo literal
-  tanto no que é gerado (o documento é descartado se um literal sobreviver a
-  todas as tentativas do loop) quanto no que é cadastrado no corpus. O
-  catálogo de componentes permitidos (`database/data/digibee_component_catalog.json`,
-  validado por `DigibeeFlowspecValidator`) é curado à mão a partir do que é
-  usado de verdade nos pipelines Digibee da Leo Madeiras — ver "Notas
-  técnicas" para a ferramenta que audita esse catálogo contra produção.
-- **Ciclo de vida do pipeline** (o painel na mensagem que gerou um flowSpec):
-  escrever → implantar → testar → corrigir, em rodadas, com a tela
-  acompanhando. É **a primeira coisa do app que alcança o realm da Digibee a
-  partir de uma requisição web**, e quase tudo que está escrito aqui existe
-  para isso continuar defensável.
-
-  O painel pede o nome do pipeline (sugerido a partir do título da conversa),
-  o ambiente, se pode **criar** um que não existe, e o **gatilho** —
-  `DigibeeTriggerKind` mais os dois valores que um flowSpec não tem como
-  fornecer: o cron de um scheduler e o nome do evento de um `event`. Nenhum
-  dos dois é adivinhável e nenhum falha alto se for chutado (um cron errado
-  roda na hora errada, um evento inventado assina um tópico que ninguém
-  publica), então o Form Request exige cada um junto do seu tipo e
-  `exclude_unless` descarta o que foi digitado contra um tipo que não o usa.
-  Sem gatilho a plataforma **recusa o deploy** — foram doze runs em produção
-  morrendo num 500 sobre "invalid trigger spec" até essa ser a conclusão.
-
-  `RunPipelineLifecycle` é o job, `PipelineRun` a linha que a tela lê. As
-  rodadas são **anexadas durante** a execução, não gravadas no fim: cada ciclo
-  é um deployment de verdade no realm, e quem está olhando merece vê-los
-  acontecer em vez de um spinner que resolve minutos depois.
-
-  **O que ganha uma re-prompta é o projeto inteiro.** Uma rodada pode terminar
-  de onze jeitos (`HealingVerdict`) e só **dois** entregam alguma coisa ao
-  modelo: casos que rodaram e falharam, e um documento que não passou na nossa
-  própria validação. Todo o resto é fato sobre o ambiente, a credencial, a
-  plataforma ou o relógio — re-promptar num desses gasta uma tentativa pedindo
-  a um modelo de linguagem que conserte o que ele não alcança, e deixa mais um
-  deployment para trás num realm onde nada apaga um pipeline e este token não
-  apaga um deployment. Por isso as recusas são tão estruturais quanto as
-  correções: `Refused` (a requisição nunca chegou a um pipeline), `Unsettled`
-  (o deploy não estabilizou no teto — colapsar isso em "quebrado" é como um
-  loop começa a reescrever um pipeline que estava só lento), `NotAnswering`
-  (404 em tudo), `RefusedAtTheDoor` (401/403 sem credencial dada — a porta,
-  não o pipeline), `NotCallable` (subiu saudável, mas um scheduler e um evento
-  não têm URL para chamar), `Unproven` (nada falhou e nada provou que
-  funciona) e `Stuck` (o modelo devolveu o mesmo documento, então a próxima
-  rodada seria um deploy gasto para não aprender nada).
-
-  Três coisas medidas que moldam o formato:
-
-  - **Implantar PUBLICA o pipeline.** `apla-boot-01` nasceu `draft: true`,
-    sobreviveu a dois upserts como rascunho e saiu do deploy `draft: false` —
-    depois disso a API de design responde `409` a toda escrita. Então o loop
-    tem **um deploy por pipeline** hoje, e a saída é uma permissão de token
-    (`POST .../pipelines/{id}/draft` é rota real), não código.
-  - **O `verdict` fala do PIPELINE; o `status` fala da RUN.** Uma run que
-    termina `Done` com veredito `StillFailing` fez o trabalho dela inteiro;
-    `Failed` é o job que estourou ou o worker que morreu segurando ele.
-    Juntar os dois reportaria fila quebrada como pipeline quebrado.
-  - **O agente para no teste, de propósito.** A promoção para produção é uma
-    pessoa clicando no painel da Digibee. `AssessPromotion` (Bloco G) não
-    promove: ele responde se promover é seguro — exige evidência **verde** (o
-    caminho feliz rodou e passou, não uma lista de falhas vazia) e que o que
-    está gravado seja **o que foi testado**, porque entre a run verde e o
-    clique o canvas pode reescrever o pipeline. E nomeia a **versão**, já que
-    um veredito que não diz qual linha promover é um veredito em que ninguém
-    consegue agir.
-
-  Uma run que fica sem dono (um `composer dev` reiniciado basta) é reapeada
-  por **obsolescência** (`STALE_AFTER_SECONDS`, 30 min) na criação e a cada
-  poll — a mesma regra que o chat do flowSpec precisou, pelo mesmo motivo: o
-  job que a terminaria não existe mais. E uma run que **assentou** devolve o
-  formulário, com o pipeline que já existe como padrão: o erro que este
-  trabalho torna mais provável é um cron ou um nome de evento, e nenhum dos
-  dois falha antes de **rodar**.
-
-  Pela linha de comando, sem browser: `digibee:pipeline:heal` e
-  `digibee:pipeline:readiness` (ambos com `--trigger`, `--cron` e `--event`,
-  iguais aos de `digibee:flowspec:ingest`). Nenhum dos dois está em
-  `routes/console.php` — ver `.claude/rules/flowspec-pipeline-write.md` para a
-  fronteira da credencial e a matriz de teste, e `docs/apla-fase-1.md` para o
-  reconhecimento que produziu tudo isso.
+- **Contexto Digibee para escrever flowSpec** (MCP, módulo Integrações Digibee):
+  o flowSpec é escrito pelo agente da própria pessoa (Claude e afins), e o iSol
+  dá o contexto e valida. Quatro ferramentas: `get_digibee_flowspec_guide` (as
+  regras de plataforma que o validador checa, as diretivas da casa, o catálogo
+  de componentes e a lista de exemplos), `get_digibee_flowspec_example` (um
+  pipeline real inteiro), `get_digibee_connector_reference` (o que cada
+  conector aceita, pela documentação oficial, e como a Leo Madeiras escreve
+  aquilo nos pipelines reais — ver "Base de conhecimento Digibee" em "Notas
+  técnicas") e `validate_digibee_flowspec` (normaliza o que é mecânico e aponta
+  o resto). As **diretivas** e os **exemplos** vivem num caderno, "Digibee —
+  Contexto para flowSpec" (seções "Diretivas" e "Exemplos"), editado como
+  qualquer documentação. Até 2026-12-03 havia aqui o **Especialista em
+  Integrações** (`/flowspec`), um chat que gerava o flowSpec e o escrevia,
+  implantava e testava num pipeline; ele foi removido, e as diretivas e os
+  exemplos dele foram para esse caderno.
 - **Cadernos** (`/notebooks`): o catálogo. Um card por caderno com quanto dele
   está escrito e as soluções que ele documenta (chips clicáveis); busca por
   caderno, por título de página **ou** por nome de solução vinculada — é o que
@@ -1380,9 +1293,9 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   soluções (com os relacionamentos), pessoas, empresas e a documentação
   publicada (`App\Mcp\ToolRegistry`; uma delas, `get_code_documentation_guide`, é o
   roteiro para documentar um repositório num caderno e a sintaxe dos diagramas UML
-  — quem lê o código é o cliente, o app recebe as páginas prontas), mais as quatro de **Logs Digibee** (abaixo), as
-  únicas que saem do banco do app e leem uma plataforma ao vivo — por isso
-  declaradas com `openWorldHint`. É a única rota do app fora do grupo `web`: sem
+  — quem lê o código é o cliente, o app recebe as páginas prontas), mais as quatro de **contexto Digibee** (acima) e
+  as quatro de **logs Digibee** (abaixo) — estas, as únicas que saem do banco do
+  app e leem uma plataforma ao vivo, por isso declaradas com `openWorldHint`. É a única rota do app fora do grupo `web`: sem
   sessão, sem CSRF, sem `auth`.
 
   São **duas credenciais para dois tipos de chamador**. Uma PESSOA conecta pelo
@@ -1427,9 +1340,9 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   revele um: o texto claro continua tendo uma porta só. Nada é criado,
   alterado ou apagado por ali.
 
-- **Logs Digibee** (`/digibee-logs`, no menu Governança): os logs de execução
-  da Digibee de produção (e de `test`), lidos de dentro do iSol por quem não tem
-  Claude nem instalação local. A Digibee não oferece caminho oficial para isso:
+- **Logs Digibee pelo MCP**: os logs de execução da Digibee de produção (e de
+  `test`), lidos por um agente conectado ao MCP do iSol, sem instalação local.
+  (A tela `/digibee-logs` que fazia o mesmo foi removida em 2026-12-03.) A Digibee não oferece caminho oficial para isso:
   o `digibeectl` não tem verbo de logs e nenhum token dela pode receber
   `LOG:READ`. O que lê os logs é a **sessão de uma pessoa** no Monitor, e as
   rotas usadas são uma lista fechada de leituras (`DigibeeMonitorClient::ROUTES`)
@@ -1447,19 +1360,10 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   usuário que enviou a sessão; o destino melhor é um usuário Digibee só de
   leitura.
 
-  **A tela.** "Buscar" (termo nos payloads ou nas linhas de log, pipeline,
-  ambiente, período como `6h`, `2d` ou `03/11 14:00`) lista as execuções sem
-  abrir nenhuma, e "Abrir log" mostra o log inteiro no painel lateral. "Gerar
-  relatório com todas" abre até 1000 execuções num job
-  (`CollectDigibeeLogReport`) e mostra o resumo por pipeline e versão, status,
-  durações, erros agrupados, chamadas HTTP e a linha do tempo, com "Baixar
-  JSON". Um relatório por vez, para as respostas do Especialista não esperarem
-  atrás de exportação de log.
-
-  **No MCP**, as mesmas quatro ferramentas (contar, buscar, consultar relatório,
-  abrir execução), para quem lê o módulo. Dentro de uma requisição HTTP a busca
-  abre execuções por no máximo ~30 s e lista o resto como não abertas,
-  apontando para a tela; o relatório que ela gera aparece também na tela.
+  **As ferramentas** são quatro (contar, buscar, consultar relatório, abrir
+  execução), para quem lê o módulo. Dentro de uma requisição HTTP a busca abre
+  execuções por no máximo ~30 s e lista o resto como não abertas, pedindo um
+  período menor; o relatório que ela gera fica guardado no iSol por 10 dias.
 
   O que vale para as duas: tudo passa por `LogRedactor` antes de aparecer
   (cabeçalhos `Authorization`, CPF/CNPJ, e-mail e telefone — inclusive dentro
@@ -1493,7 +1397,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
 
   **De onde vêm os dados:** de uma cópia local (`split_fiscal_executions`), que
   o `split-fiscal:sync` preenche **a cada 5 minutos** com a sessão Digibee do
-  servidor (a mesma dos Logs Digibee). Uma visita ao painel nunca gasta essa
+  servidor (a mesma das ferramentas de log do MCP). Uma visita ao painel nunca gasta essa
   sessão. **"Atualizar agora"** roda a mesma leitura na hora, no máximo **uma
   vez a cada 10 segundos para todo mundo** (o botão volta desabilitado com
   contagem regressiva). A tela aberta se atualiza sozinha quando uma leitura
@@ -1524,7 +1428,8 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   para raciocinar. Quem mascara o resto são quatro pontos que já entregavam o
   texto de uma página a alguém, e cada um deles foi um vazamento real até ser
   mascarado: o `<textarea>` do "Copiar Markdown" (autenticado e público), o
-  prompt do Assiste IA e o do Especialista em Integrações. O índice de busca não
+  prompt do Assiste IA e o do Especialista em Integrações (removido em
+  2026-12-03). O índice de busca não
   precisou de nada — ele indexa o HTML RENDERIZADO, então indexa cadeados.
 - **Um bloco de código com cadeado não é colorido.** O `docs-highlight.js`
   reconstrói o bloco a partir do `textContent`, então o `<button>` do cadeado
@@ -1543,8 +1448,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   `execute-filters.js`/`execute-search.js` sobre `ajax.js` (contrato Promise
   baseado em `fetch`, não `XMLHttpRequest`) — ver `AGENTS.md` § `ajax.js`.
 - **Toda superfície de IA reflete o job por polling, nunca broadcasting**
-  (Assiste IA, Especialista em Integrações, a entrevista e a prévia
-  adversarial do CATI, e o ciclo de vida do pipeline).
+  (Assiste IA, a entrevista e a prévia adversarial do CATI).
   O front dispara a geração, recebe uma URL de
   status e faz polling até o registro sair de `pending` (com teto de tentativas
   + Toast de desistência). O endpoint de status fica barato enquanto pende:
@@ -1602,8 +1506,9 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   máquina vira `<endpoint>`, e um pipeline com credencial literal é pulado
   inteiro (6 dos 182 hoje). `flowspec-catalog-audit.php` continua na raiz como a
   auditoria de nomes que sempre foi. Um connector novo ainda ganha muito com um
-  exemplo curado à mão em `database/data/digibee_flowspec_examples/` — o card
-  ensina o formato dos parâmetros, o exemplo ensina o padrão de uso.
+  exemplo curado à mão no caderno "Digibee — Contexto para flowSpec" (seção
+  "Exemplos") — o card ensina o formato dos parâmetros, o exemplo ensina o
+  padrão de uso.
 - **`digibee-connection-monitor.flowspec.json` (raiz do repo) é uma pipeline
   Digibee standalone, gerada por IA — não faz parte do runtime do Laravel,**
   no mesmo espírito do `flowspec-catalog-audit.php` acima (fica no working
@@ -1674,9 +1579,9 @@ coberta *através* de um caderno),
 `DocumentationChatTest`/`DocumentationChatServiceTest` (Assiste IA — chat, job,
 polling, montagem do prompt e os três cofres: literal opaco, valor protegido e
 os blocos que o modelo não pode escrever nem perder), `DocumentationRequirementsTest` (checklist de
-requisitos), `FlowspecChatTest`/`FlowspecContextResolverTest`/
-`FlowspecGenerationServiceTest` (Especialista em Integrações — chat, resolução de
-contexto e loop de normalização/validação), `ColorRefactorTest`,
+requisitos), `DigibeeFlowspecContextTest` (o contexto Digibee pelo MCP: a
+migração das diretivas e exemplos para o caderno, as quatro ferramentas e o
+validador), `ColorRefactorTest`,
 `PageCrawlSmokeTest` (crawl de todas as páginas seedadas),
 `UserInvitationTest` (convite de usuário por admin, fluxo de definir senha **e**
 a troca de papel: promover, rebaixar, a recusa do próprio papel e a invariante
@@ -1711,11 +1616,6 @@ migrações que aposentaram os desenhos: a trava das citações, a mídia apagad
 o PNG do canvas virando a imagem enviada),
 `AttributeOptionCacheTest` (o memo: contagem de queries, rename visível na
 mesma requisição, e que `forgetScopedInstances()` o derruba),
-`PipelineLifecycleRunTest`/`PipelineHealingTest`/`PipelineReadinessTest`/
-`PipelineTestRunnerTest`/`DigibeeDeployTest` (o ciclo de vida: o `TriggerSpec`
-que o job entrega ao serviço, os vereditos que **não** viram re-prompta, a
-matriz de teste e as guardas do deploy), `HealPipelineCommandTest` (a metade
-do ciclo que roda por linha de comando, com `--cron` e `--event`) e
 `McpServerTest`/`McpToolsTest`/`McpTokenAdminTest`/`McpOAuthTest` (o servidor
 MCP: protocolo, o que cada token pode ler, a administração dos tokens e o
 fluxo OAuth — inclusive o 401 quando o guard não roda),

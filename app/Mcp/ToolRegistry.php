@@ -56,6 +56,10 @@ class ToolRegistry
         Tools\Digibee\SearchDigibeeLogs::class,
         Tools\Digibee\QueryDigibeeReport::class,
         Tools\Digibee\GetDigibeeExecution::class,
+        Tools\Digibee\GetDigibeeFlowspecGuide::class,
+        Tools\Digibee\GetDigibeeFlowspecExample::class,
+        Tools\Digibee\GetDigibeeConnectorReference::class,
+        Tools\Digibee\ValidateDigibeeFlowspec::class,
     ];
 
     public function __construct(private readonly Container $container) {}

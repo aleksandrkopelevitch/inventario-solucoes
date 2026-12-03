@@ -6,14 +6,8 @@ use App\Http\Controllers\Auth\EntraController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\ResetPasswordController;
-use App\Http\Controllers\DigibeeLogController;
 use App\Http\Controllers\DigibeeSessionController;
 use App\Http\Controllers\DocumentationHubController;
-use App\Http\Controllers\FlowspecAttachmentController;
-use App\Http\Controllers\FlowspecChatController;
-use App\Http\Controllers\FlowspecExampleController;
-use App\Http\Controllers\FlowspecGuidelineController;
-use App\Http\Controllers\FlowspecMessageController;
 use App\Http\Controllers\HeroiconController;
 use App\Http\Controllers\Inventory\CompanyController;
 use App\Http\Controllers\Inventory\PersonAccessController;
@@ -31,7 +25,6 @@ use App\Http\Controllers\NotebookController;
 use App\Http\Controllers\NotebookPageController;
 use App\Http\Controllers\NotebookPageUmlController;
 use App\Http\Controllers\NotebookPublicationController;
-use App\Http\Controllers\PipelineRunController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PublicDocumentationController;
 use App\Http\Controllers\PublicSolutionSpreadsheetController;
@@ -379,56 +372,8 @@ Route::middleware('auth')->group(function () {
     Route::get('digibee-session/import', [DigibeeSessionController::class, 'import'])->name('digibee-session.import');
     Route::post('digibee-session', [DigibeeSessionController::class, 'store'])->name('digibee-session.store');
 
-    // Reading the Digibee logs with that session — the Integrations module
-    // (`DigibeeLogReportPolicy`). The searches reach Digibee as one account,
-    // so they are rate-limited per person (`digibee-logs`).
-    Route::get('digibee-logs', [DigibeeLogController::class, 'index'])->name('digibee-logs.index');
-    Route::post('digibee-logs/search', [DigibeeLogController::class, 'search'])->middleware('throttle:digibee-logs')->name('digibee-logs.search');
-    Route::get('digibee-logs/executions/{key}', [DigibeeLogController::class, 'execution'])->middleware('throttle:digibee-logs')
-        ->where('key', '[A-Za-z0-9-]{8,64}')->name('digibee-logs.executions.show');
-    Route::post('digibee-logs/reports', [DigibeeLogController::class, 'storeReport'])->middleware('throttle:digibee-logs')->name('digibee-logs.reports.store');
-    Route::get('digibee-logs/reports/{report}', [DigibeeLogController::class, 'show'])->name('digibee-logs.reports.show');
-    Route::get('digibee-logs/reports/{report}/status', [DigibeeLogController::class, 'status'])->name('digibee-logs.reports.status');
-    Route::get('digibee-logs/reports/{report}/download', [DigibeeLogController::class, 'download'])->name('digibee-logs.reports.download');
-
     Route::get('map', [SolutionMapController::class, 'index'])->name('solutions.map');
     Route::get('map/data', [SolutionMapController::class, 'data'])->name('solutions.map.data');
-
-    // F8 — Digibee flowSpec generator (chat). The reply is generated in a job
-    // (GenerateFlowspecReply); `status` is the thread's polling endpoint.
-    // {message} resolves scoped to FlowspecChat::messages().
-    Route::get('flowspec', [FlowspecChatController::class, 'index'])->name('flowspec.index');
-    Route::post('flowspec', [FlowspecChatController::class, 'store'])->name('flowspec.store');
-    Route::get('flowspec/documents/search', [FlowspecChatController::class, 'searchDocuments'])->name('flowspec.documents.search');
-
-    // Suggestions for the text being typed — the replacement for the automatic
-    // documentation injection this module used to do (see
-    // FlowspecChatController::suggestDocuments). Static, and NOT nested under
-    // `{chat}`: the new-chat composer needs it before a chat exists, so the chat
-    // arrives as an authorized `?chat=` parameter instead.
-    Route::get('flowspec/documents/suggest', [FlowspecChatController::class, 'suggestDocuments'])->name('flowspec.documents.suggest');
-
-    // The picker panel, for the same reason: one panel serves the new-chat
-    // screen and an open conversation.
-    Route::get('flowspec/attachments/picker', [FlowspecAttachmentController::class, 'picker'])->name('flowspec.attachments.picker');
-
-    // Corpus curation (admin) — manage the flowSpec reference base directly,
-    // in a modal (FlowspecExampleController). Static paths must precede the
-    // `flowspec/{chat}` catch-all below, like documents/search above.
-    Route::get('flowspec/examples', [FlowspecExampleController::class, 'index'])->name('flowspec.examples.index');
-    Route::post('flowspec/examples', [FlowspecExampleController::class, 'store'])->name('flowspec.examples.store');
-    Route::patch('flowspec/examples/{example}', [FlowspecExampleController::class, 'update'])->name('flowspec.examples.update');
-    Route::delete('flowspec/examples/{example}', [FlowspecExampleController::class, 'destroy'])->name('flowspec.examples.destroy');
-
-    // Guideline documents (admin) — Markdown notes always folded into the
-    // generator's system prompt (FlowspecGuidelineController). Same
-    // static-path-before-catch-all constraint as the examples routes above.
-    Route::get('flowspec/guidelines', [FlowspecGuidelineController::class, 'index'])->name('flowspec.guidelines.index');
-    Route::post('flowspec/guidelines', [FlowspecGuidelineController::class, 'store'])->name('flowspec.guidelines.store');
-    Route::patch('flowspec/guidelines/{guideline}', [FlowspecGuidelineController::class, 'update'])->name('flowspec.guidelines.update');
-    Route::delete('flowspec/guidelines/{guideline}', [FlowspecGuidelineController::class, 'destroy'])->name('flowspec.guidelines.destroy');
-
-    Route::get('flowspec/{chat}', [FlowspecChatController::class, 'show'])->name('flowspec.show');
 
     /*
     |--------------------------------------------------------------------------
@@ -436,8 +381,7 @@ Route::middleware('auth')->group(function () {
     |--------------------------------------------------------------------------
     |
     | `submissions/create` MUST stay above `submissions/{submission}`, or the
-    | binding tries to resolve a submission whose slug is "create" — the same
-    | trap already noted for `flowspec/{chat}` above.
+    | binding tries to resolve a submission whose slug is "create".
     |
     */
     Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
@@ -494,28 +438,6 @@ Route::middleware('auth')->group(function () {
     // `Submission::messages()` relation that doesn't and shouldn't exist.
     // SubmissionChatController::apply() checks the ownership explicitly instead.
     Route::post('submissions/{submission}/chat/messages/{message}/apply', [SubmissionChatController::class, 'apply'])->name('submissions.chat.messages.apply');
-
-    Route::get('flowspec/{chat}/status', [FlowspecChatController::class, 'status'])->name('flowspec.status');
-    Route::post('flowspec/{chat}/messages', [FlowspecMessageController::class, 'store'])->name('flowspec.messages.store');
-
-    // The lifecycle run: the app's only web surface that reaches the Digibee
-    // realm. Scoped so a message can never be run through another chat's URL,
-    // which would sidestep the personal-chat policy guarding it.
-    Route::post('flowspec/{chat}/messages/{message}/lifecycle', [PipelineRunController::class, 'store'])
-        ->scopeBindings()
-        ->name('flowspec.lifecycle.store');
-    Route::get('flowspec/{chat}/messages/{message}/lifecycle', [PipelineRunController::class, 'status'])
-        ->scopeBindings()
-        ->name('flowspec.lifecycle.status');
-    Route::post('flowspec/{chat}/attachments', [FlowspecAttachmentController::class, 'store'])->name('flowspec.attachments.store');
-
-    // Scoped: without it, DELETE flowspec/{a}/attachments/{attachment} would
-    // detach context belonging to conversation {b} — including another user's,
-    // since the policy is checked against {a}.
-    Route::scopeBindings()->group(function () {
-        Route::patch('flowspec/{chat}/attachments/{attachment}', [FlowspecAttachmentController::class, 'update'])->name('flowspec.attachments.update');
-        Route::delete('flowspec/{chat}/attachments/{attachment}', [FlowspecAttachmentController::class, 'destroy'])->name('flowspec.attachments.destroy');
-    });
 
     // Documentation Hub — the cross-cutting view of what's documented and
     // what's missing. Reads cadernos; `/notebooks` is where they're edited.

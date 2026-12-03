@@ -10,7 +10,6 @@ use App\Enums\AccessModule;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -144,11 +143,6 @@ class User extends Authenticatable implements HasMedia, OAuthenticatable
         return filled($this->access_token)
             && $this->access_token_expires_at !== null
             && $this->access_token_expires_at->isFuture();
-    }
-
-    public function flowspecChats(): HasMany
-    {
-        return $this->hasMany(FlowspecChat::class);
     }
 
     public function registerMediaCollections(): void

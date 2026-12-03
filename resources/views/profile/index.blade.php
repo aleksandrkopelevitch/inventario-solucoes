@@ -111,13 +111,6 @@
                         <x-heroicon-o-chevron-right class="size-4 shrink-0 text-faint transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent" />
                     </a>
                 @endforeach
-
-                @if ($flowspecCount > 0)
-                    <p class="mt-1 px-1 text-xs text-muted">
-                        <b class="font-semibold text-ink">{{ $flowspecCount }}</b>
-                        {{ \Illuminate\Support\Str::plural('flowSpec', $flowspecCount) }} já {{ $flowspecCount === 1 ? 'gerado' : 'gerados' }} com o Especialista em Integrações.
-                    </p>
-                @endif
             </div>
         </div>
     </div>

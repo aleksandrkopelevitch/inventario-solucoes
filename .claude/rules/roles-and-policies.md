@@ -22,7 +22,7 @@ What a member may do is a LEVEL PER MODULE — `App\Enums\AccessModule` ×
 |---|---|---|
 | `Catalog` | solutions, people, companies | `SolutionPolicy`, `PersonPolicy`, `CompanyPolicy` |
 | `Documentation` | cadernos, pages | `NotebookPolicy`, `DocumentationPagePolicy` |
-| `Integrations` | the Especialista em Integrações and its corpus | `FlowspecChatPolicy`, `FlowspecExamplePolicy`, `FlowspecGuidelinePolicy` |
+| `Integrations` | Digibee through the MCP: the flowSpec context tools and the production log tools (the Especialista em Integrações screen it was named for was removed on 2026-12-03) | none: the MCP tools declare the module (`Tool::module()`) |
 | `Committee` | the Comitê de Arquitetura | `SubmissionPolicy` (+ `SubmissionDiagramPolicy`, which delegates) |
 
 - **Three levels per module: `Nenhum` (None), `Leitor` (Reader), `Editor`.**
@@ -53,19 +53,16 @@ What a member may do is a LEVEL PER MODULE — `App\Enums\AccessModule` ×
   relationships — the relationships themselves are a catalog fact) and the
   committee warning, the spreadsheet's
   documentation columns (`SolutionSpreadsheetService::DOCUMENTATION_COLUMNS`,
-  dropped — not hidden), and the Especialista's documentation picker/search/
-  attachments all check the other module's `viewAny`. Names of related
+  dropped — not hidden), all check the other module's `viewAny`. Names of related
   records inside a screen (a caderno's "contempla os sistemas") still show;
   their links answer 403.
 - **`Editor` adds creating and changing inside that module only.** Policies ask
   `$user->canEdit(AccessModule::X)`; never compare `access` by hand.
   `User::accessLevel()` answers Editor for an admin, so no policy ORs the two.
-- **Two modules stay AUTHORED rather than curated**, on top of the level: a
-  submission is changed by its creator (while a Committee Editor) or an admin,
-  and a flowSpec conversation is continued (and its pipeline run) by its owner
-  (while an Integrations Editor) or an admin. Everybody else reads them — a
-  Reader of the Especialista reads ALL conversations, which is why the rail
-  lists every chat with its author. A submission's DELIBERATION is neither: it is an
+- **One module stays AUTHORED rather than curated**, on top of the level: a
+  submission is changed by its creator (while a Committee Editor) or an admin.
+  Everybody else reads it. (A flowSpec conversation was the second, until the
+  Especialista was removed on 2026-12-03.) A submission's DELIBERATION is neither: it is an
   admin's or the committee leader's (`SubmissionPolicy::decide`, the
   `committee_leader` flag an admin sets on the access card). Anything that takes a chat from untrusted
   input to act on it (the attachment picker's `?chat=`) asks `update`, not

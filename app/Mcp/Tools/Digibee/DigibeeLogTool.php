@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\RateLimiter;
  * an admin sent, "Sessão Digibee"), reports kept as `DigibeeLogReport` rows,
  * and a search bounded by time because it answers inside an HTTP request.
  *
- * Integrations module, like the "Logs Digibee" screen. Three things the server
+ * Integrations module. Three things the server
  * adds, because every read reaches Digibee as one person's account:
  *
  * - each call is recorded with who made it (`DigibeeLogLookup`);

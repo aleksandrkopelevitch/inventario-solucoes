@@ -1,11 +1,7 @@
 <?php
 
-use App\Models\DocumentationPage;
-use App\Models\FlowspecAttachment;
-use App\Models\FlowspecChat;
 use App\Models\Notebook;
 use App\Models\Solution;
-use App\Services\Flowspec\FlowspecContext;
 use Tests\TestCase;
 
 /*
@@ -26,30 +22,6 @@ pest()->extend(TestCase::class)->in('Feature');
 | Helpers
 |--------------------------------------------------------------------------
 */
-
-/**
- * A flowSpec context with nothing attached — what the prompt-builder tests need,
- * since they exercise one section at a time rather than a resolved conversation.
- */
-function emptyFlowspecContext(): FlowspecContext
-{
-    return new FlowspecContext(
-        pages: collect(),
-        textDocs: collect(),
-        referenceFlowspecs: collect(),
-        attachments: [],
-        attachedMeta: [],
-        omittedAttachments: [],
-        examples: collect(),
-        tags: [],
-    );
-}
-
-/** Attaches an inventory documentation page to a conversation's context. */
-function attachPage(FlowspecChat $chat, DocumentationPage $page): FlowspecAttachment
-{
-    return FlowspecAttachment::factory()->for($chat, 'chat')->document($page)->create();
-}
 
 /**
  * A caderno that documents `$solution` — the indirection every "documentation

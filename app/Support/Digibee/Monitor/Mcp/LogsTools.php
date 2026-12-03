@@ -68,8 +68,7 @@ final class LogsTools
     {
         $where = $this->reports->where();
         $bounded = $this->searchSeconds === null ? '' : "\n" . 'Aqui a busca abre execuções por até ~' . $this->searchSeconds
-            . ' s e lista as demais como não abertas; para um relatório completo (até ' . self::MAX_OPEN
-            . ' execuções), use a tela "Logs Digibee" do iSol.';
+            . ' s e lista as demais como não abertas; para cobrir mais, divida o período em intervalos menores.';
 
         $filters = [
             'pipeline'    => ['type' => 'string', 'description' => 'Nome EXATO da pipeline (ex.: evt-send-estoque-vtex). Opcional.'],
@@ -215,7 +214,7 @@ final class LogsTools
                 'not_opened_note'   => $notOpened > 0
                     ? ($this->searchSeconds === null
                         ? 'Passou de max_executions: as execuções mais antigas do período não foram abertas. Divida o período ou aumente max_executions.'
-                        : 'Nem todas couberam no tempo de uma chamada: as demais foram listadas e não abertas. Divida o período, ou gere o relatório completo na tela "Logs Digibee" do iSol.')
+                        : 'Nem todas couberam no tempo de uma chamada: as demais foram listadas e não abertas. Divida o período em intervalos menores.')
                     : null,
                 'unreadable' => count($report['unreadable']) ?: null,
             ]),

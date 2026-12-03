@@ -6,8 +6,6 @@ use App\Http\Requests\ConfirmEmailChangeRequest;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Mail\ConfirmEmailChangeMail;
 use App\Models\Company;
-use App\Models\FlowspecChat;
-use App\Models\FlowspecMessage;
 use App\Models\Notebook;
 use App\Models\Person;
 use App\Models\Solution;
@@ -59,21 +57,15 @@ class ProfileController extends Controller
             ['model' => Notebook::class, 'label' => 'Documentação', 'detail' => 'Hub de cobertura por conteúdo', 'icon' => 'book-open', 'url' => route('documentation.index')],
             // The map belongs to no module: every account reads it.
             ['model' => null, 'label' => 'Mapa do ecossistema', 'detail' => 'Grafo das integrações', 'icon' => 'globe-alt', 'url' => route('solutions.map')],
-            ['model' => FlowspecChat::class, 'label' => 'Especialista em Integrações', 'detail' => 'Gera flowSpecs para a Digibee', 'icon' => 'cpu-chip', 'url' => route('flowspec.index')],
         ];
         $shortcuts = array_values(array_filter($shortcuts, fn (array $shortcut) => $shortcut['model'] === null || $can($shortcut['model'])));
 
-        $flowspecCount = $can(FlowspecChat::class)
-            ? FlowspecMessage::query()->where('role', 'assistant')->whereNotNull('flow_spec')->count()
-            : 0;
-
         return view('profile.index', [
-            'user'          => $user,
-            'firstName'     => explode(' ', $user->name)[0],
-            'metrics'       => $metrics,
-            'coverageBars'  => $coverageBars,
-            'shortcuts'     => $shortcuts,
-            'flowspecCount' => $flowspecCount,
+            'user'         => $user,
+            'firstName'    => explode(' ', $user->name)[0],
+            'metrics'      => $metrics,
+            'coverageBars' => $coverageBars,
+            'shortcuts'    => $shortcuts,
         ]);
     }
 

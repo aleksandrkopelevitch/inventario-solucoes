@@ -7,7 +7,6 @@ use App\Mcp\Actor;
 use App\Mcp\McpScopeRepository;
 use App\Mcp\OAuth;
 use App\Mcp\OAuthClientRepository;
-use App\Support\Digibee\DigibeeAuthResolver;
 use App\Support\Documentation\PageTextSql;
 use App\Support\Fold;
 use App\Support\Gitbook\GitbookClient;
@@ -147,23 +146,6 @@ class AppServiceProvider extends ServiceProvider
                 // than the end of the sync.
                 throw: false,
             ));
-
-        // Digibee's PLATFORM api — a third external service, and the only one
-        // this app authenticates against with a credential that can change
-        // something. Deliberately a macro like the two above so every caller
-        // inherits the timeouts and the auth headers, but the configuration
-        // comes from DigibeeAuthResolver rather than straight from config():
-        // on a workstation the session lives in digibeectl's own file, and the
-        // resolver is what reads it.
-        //
-        // The closure delegates by IMPORTED CLASS NAME on purpose. A
-        // Http::macro closure is rebound to the PendingRequest
-        // (Macroable::__call does `bindTo($this, static::class)`), so `self::`
-        // and `static::` inside it resolve to PendingRequest and die with
-        // "Method PendingRequest::x does not exist" on a line that looks
-        // perfectly correct — see AGENTS.md § HTTP Client. `use` statements are
-        // resolved at compile time and are immune.
-        Http::macro('digibeeDesign', fn (bool $repeatable = true) => app(DigibeeAuthResolver::class)->pendingRequest($repeatable));
     }
 
     /**
@@ -179,7 +161,7 @@ class AppServiceProvider extends ServiceProvider
      * Implicit binding hands the segment to `where id = ?` untouched. SQLite
      * (the test suite) compares `'settings'` with an integer and finds nothing;
      * Postgres refuses the comparison itself, so on 2026-11-29 four guessed
-     * paths under `/flowspec/` answered 500 and logged an ERROR each. Catching it
+     * paths under `/flowspec/` (a module removed since) answered 500 and logged an ERROR each. Catching it
      * HERE — around implicit binding and nothing else — is narrower than a
      * render callback for `QueryException`, which would also turn a real bug in
      * a controller's own query into a quiet 404, and it needs no `whereNumber()`
@@ -254,13 +236,6 @@ class AppServiceProvider extends ServiceProvider
         // a real client, which registers once per person per product and then
         // holds the id forever.
         RateLimiter::for('mcp-register', fn (Request $request) => Limit::perMinute(10)->by((string) $request->ip()));
-
-        // The "Logs Digibee" screen: every search reaches Digibee as the one
-        // account whose session the server holds, so one person's burst is
-        // that account's burst. The `/mcp` tools hold the same line in
-        // App\Mcp\Tools\Digibee\DigibeeLogTool::PER_MINUTE.
-        RateLimiter::for('digibee-logs', fn (Request $request) => Limit::perMinute(20)->by('digibee-logs-user:' . $request->user()?->getKey())
-            ->response(fn () => response()->json(['type' => 'warning', 'message' => 'Muitas buscas nos logs da Digibee em pouco tempo. Espere um minuto.'], 429)));
 
         // "Atualizar agora" on the Split Fiscal dashboard. The real guard is the
         // GLOBAL ten-second cooldown (RefreshSplitFiscalBoard) — this only keeps
