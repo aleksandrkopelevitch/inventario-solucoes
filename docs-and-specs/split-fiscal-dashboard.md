@@ -122,11 +122,11 @@ the screen:
 | `execution_key` | unique — the platform's `pipeline.key` |
 | `pipeline`, `pipeline_version` | |
 | `executed_at` | the record's `timestamp`, UTC, indexed with `pipeline` |
-| `status_code` | `payload.response.code`, when the pipeline answered one |
+| `status_code` | `payload.response.code` (or `statusCode`, `status`…), else the wrapped `error.code` ("Erro · 400"), when the pipeline answered one |
 | `outcome` | `success` / `error` / `unknown` (`SplitFiscalOutcome`) |
 | `elapsed_ms` | |
 | `reference` | the first complete template of the step's `reference` list: "NF 5600-98 · pedido 10" (number-série, as the ERP itself names a note in its errors), "Pedido 10 · parcela 001", "Chave 3126…" |
-| `detail` | (separate migration, added after the first push) the ERP's own words — the `details[].message` of an ACK refusal, the `message` of a business-rule list, or a return's processing `message` |
+| `detail` | (separate migration, added after the first push) the main message, success or not, joined with its CAUSE after an em dash: the answer's `message` + the ACK's `details[].message` or the `error` block's `body` list ("Erro na atualização do pedido — Geral: Nota fiscal já importada! Nota: 6218-98"); otherwise the business-rule list's `message`, or a return's RF05 processing `message`. Shown once when one part only repeats the other |
 | `request`, `response` | opened (JSON in strings decoded), `xml` omitted, redacted |
 
 **Outcome**, from the contract's shapes (sections 4.4 and 5–8):
@@ -141,7 +141,7 @@ the screen:
   delivering it to SAP worked;
 - anything else is `unknown` ("Sem confirmação"), amber, never a guessed green.
 
-The cards group errors by `detail` ("Principais erros", top three per step),
+The cards group errors by `detail`'s family — long numbers folded to "…" ("Principais erros", top three per step),
 which is the error catalogue of the API document's §9.3, live. The feed's
 search box matches the reference AND the detail.
 
