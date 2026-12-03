@@ -42,7 +42,8 @@ on 2026-11-12 that file was 336 KB (108 KB gzip) of which three quarters was
 six modules used by a handful of screens: the diagram canvas (with
 html-to-image and gif.js, since removed), the ecosystem map (d3-force), the Editor.js glue,
 the documentation chat (which imports the editor), the scenes with their icon
-catalogue, and the spreadsheet. They are `lazy()` stubs now
+catalogue (retired 2026-12-03; the UML diagrams are lazy the same way), and the
+spreadsheet. They are `lazy()` stubs now
 (`resources/js/modules/lazy.js`) — same `{init}` shape in `globalModules`, but
 `init()` imports the module (Vite emits it as its own chunk) only when the
 page holds its root hook, and re-runs the real `init()` on every later call.

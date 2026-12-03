@@ -2,11 +2,11 @@
 
 Catalog of Leo Madeiras' solutions/integrations: solution, people and company
 records, a documentation module (**cadernos** — a page tree per `Notebook`,
-each linked to 0..N solutions, whose pages may carry animated **scenes**: a
-flow of steps, a before/after, a tree, a side-by-side comparison, a timeline —
-and static **UML diagrams** written into the text: sequence, class, component,
-deployment, use case, activity, state, package — whose `"solution"`
-bindings are where the catalog learns who talks to whom),
+each linked to 0..N solutions, whose pages may carry **UML diagrams** written
+into the text — sequence, class, component, deployment, use case, activity,
+state, package — drawn by the app and animated once as they come into view,
+whose `"solution"` bindings are where the catalog learns who talks to whom; the
+animated "scenes" they replaced were retired on 2026-12-03),
 an internal **knowledge base** (`/docs` — the cadernos an admin published, read
 by anybody with a Leo account, most of whom arrive through Entra SSO, opening on
 a home caderno's page beside a filterable rail of every caderno, with a ⌘K
@@ -71,8 +71,7 @@ if a rule you expect is not here, it is in one of these:
 | `docs-search-index.md` | the documentation search index and its ⌘K palette, the `/docs` global index, `documentation:search-warm` |
 | `docs-secrets.md` | `{% secret %}`, the reveal action, the throttle |
 | `documentation-assistant.md` | the Assiste IA chat, its vaults and its prompt contract |
-| `doc-uml.md` | UML diagrams in a page (`{% uml %}`): the author places, `docs-uml.js` draws; one validator for the reader and the MCP; fullscreen; the code-documentation guide |
-| `doc-scenes.md` | animated scenes in a page ("Fluxo em etapas", "Antes → depois", "Árvore", "Comparação lado a lado", "Linha do tempo"): the model picks words, `docs-scene.js` draws; the icon catalogue; the pause button |
+| `doc-uml.md` | UML diagrams in a page (`{% uml %}`): the author places, `docs-uml.js` draws and animates once; one validator for the reader and the MCP; fullscreen; the code-documentation guide; why the scenes were retired |
 | `cati-submissions.md` | the committee module: stages, the checklist, the interview, the deck |
 | `digibee-knowledge-base.md` | the two Digibee corpora, redaction, `digibeectl` boundaries, reading logs (`digibee:logs`, the local MCP, the server's "Sessão Digibee" bookmarklet) |
 | `flowspec-pipeline-write.md` | writing a flowSpec into a pipeline, deploy and the test matrix |

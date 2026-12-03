@@ -42,7 +42,6 @@ const docsChat = lazy(
     '[data-ak-docs-chat-trigger], [data-ak-docs-chat-input], [data-ak-docs-chat-resume], [data-ak-docs-chat-poll], [data-ak-docs-chat-lock]',
     () => import('./modules/docs-chat.js'),
 )
-const docsScene = lazy('figure[data-ak-scene]', () => import('./modules/docs-scene.js'))
 const docsUml = lazy('figure[data-ak-uml]', () => import('./modules/docs-uml.js'))
 const solutionsSheet = lazy('[data-ak-sheet]', () => import('./modules/solutions-sheet.js'))
 
@@ -79,7 +78,6 @@ window.globalModules = {
     "docsSearch"        : docsSearch,
     "docsSwitcher"      : docsSwitcher,
     "docsSecret"        : docsSecret,
-    "docsScene"         : docsScene,
     "docsUml"           : docsUml,
     "copyField"         : copyField,
     "flowspecChat"      : flowspecChat,

@@ -13,12 +13,14 @@ paths:
   - "tests/Feature/DocumentationUmlDraftTest.php"
   - "resources/data/mcp/code-documentation-guide.md"
   - "tests/Feature/DocumentationUmlTest.php"
+  - "tests/Feature/DocumentationScenesRetiredTest.php"
+  - "database/migrations/2026_12_03_142430_convert_documentation_scenes_to_markdown.php"
 ---
 
 ### UML diagrams in a page — the author places, the code draws (since 2026-11-24)
 
 `{% uml type="…" title="…" %}` + a JSON body + `{% enduml %}` is a construct
-of the dialect of our own: a static UML diagram drawn INTO a page, in UML
+of the dialect of our own: a UML diagram drawn INTO a page, in UML
 notation (the conceptdraw design elements the user handed over as the
 reference: lifelines with actor/boundary/control/entity heads, filled vs open
 arrowheads, dashed returns, `alt`/`loop` frames with the pentagon tag, class
@@ -33,19 +35,20 @@ server** (`get_code_documentation_guide` → `create_page`), and Mermaid was the
 thing to replace: this app never rendered it, so every "diagram" a model wrote
 arrived as a grey code block.
 
-The split is the scenes' split (doc-scenes.md), with ONE difference:
+The split — a model or an author picks the content, the browser draws — came
+from the animated scenes (retired 2026-12-03, see the end of this file), with
+ONE difference:
 
 - **The author decides what and WHERE.** For a sequence the order IS the
   layout (participants are columns in the order given, messages rows); for a
   structural diagram each element names its grid cell, `at: [col, row]`. A
   class diagram's layout is part of what it says — the parent above its
   children, the whole beside its parts — so it is the author's, not an
-  auto-layout's guess. A scene's model never sends a coordinate; this one does,
-  but only a CELL.
+  auto-layout's guess. The author sends a coordinate, but only a CELL.
 - **`docs-uml.js` decides HOW**: every size from measured text, every shape,
   dash and arrowhead, edge clipping at each outline, label placement off the
   line. A model asked for SVG varies per call and hands the page markup that
-  could carry a script — the same reason as the scenes.
+  could carry a script.
 
 Five things that are easy to undo:
 
@@ -68,18 +71,16 @@ Five things that are easy to undo:
   why `docs-uml.js` normalizes too (`normalize()`: defaults, and a fragment's
   `label`/`messages`/`else` into `operands`). Forget that and a fragment the
   author just typed draws nothing in the editor while the page renders it fine.
-- **Scenes and diagrams are validated on WRITE, but only the ones that
-  changed.** `problems($new, $previous)` skips a block present byte-for-byte in
-  the stored body, so a model editing one paragraph is never refused over a
-  hand-made figure it did not touch. Scenes are held to their model draft's
-  limits (`StepScene::validate()` and friends; the tree's on the flat outline).
-  A scene's body is on its OWN line — `{% step title="…" %}` / detail /
-  `{% endstep %}`; on one line the renderer ignores it, which is exactly the
-  mistake the guide used to teach.
+- **Diagrams are validated on WRITE, but only the ones that changed.**
+  `problems($new, $previous)` skips a block present byte-for-byte in the stored
+  body, so a model editing one paragraph is never refused over a hand-made
+  figure it did not touch. A NEW `{% scene %}` is refused by name, pointing at
+  `{% uml %}` — `figureBlocks()` still recognises the retired notation for that
+  one purpose.
 - **Dropping a diagram is a loss to confirm.** `update_page`'s guard names it
   `uml:{title}` (its type when untitled), beside `file:{…}` and
   `shrink:N%`. The Assiste IA freezes the block whole (`BlockVault`, "diagrama
-  UML"), like a scene.
+  UML").
 
 **Three things the first review found (2026-11-24), each fixed and each easy to undo:**
 
@@ -193,12 +194,12 @@ things that are easy to undo:
   (`UmlDraftPromptBuilder::guideSection()`, `## 5.` to `## 6.`), so the in-app
   model and an MCP client are taught from the one text the tests check. It
   throws if the section is not found; renumber the guide and the test says so.
-- **Synchronous, one repair round, like the scenes.** The repair is fed the
+- **Synchronous, one repair round.** The repair is fed the
   validator's problems, the crossings (`warnings`) and the unknown slugs, and
   is SKIPPED once the first call used half of `uml_timeout`: a second call past
   that risks the proxy cutting the request with nothing to show.
 - **A draft still wrong after the repair is RETURNED with its problems**, not
-  thrown (unlike a scene): a few KB of mostly right JSON beats a retry. 422
+  thrown: a few KB of mostly right JSON beats a retry. 422
   (`UmlDraftFailed`) only when there is nothing to show — no JSON, the model's
   `{"error"}`, a provider that hung, an empty page with no instruction.
 - **The type is the author's.** The model returns the body only; an echoed
@@ -220,10 +221,60 @@ is why the prompt builder turns every MARKER in the page (`[[SECRET-x]]`,
 **The guide teaches only what the validator accepts.** The playbook and the
 syntax a model reads live in `resources/data/mcp/code-documentation-guide.md`
 (served by `get_code_documentation_guide`, pointed at from `initialize`), and
-`DocumentationUmlTest` parses its JSON and scene examples — a guide whose
+`DocumentationUmlTest` parses its JSON examples — a guide whose
 example the server refuses teaches a model to fail.
 
 Checking a layout change without the app: `renderUml(diagram, measurer())`
 is pure (it returns the SVG and its size; outside a browser `measurer()`
 approximates widths), so a node script can render it and `sharp` (a dev
 dependency) can turn it into a PNG to look at.
+
+**It builds itself once as it comes into view (since 2026-12-03).** Every
+piece of the SVG is a `<g class="ua ua-{n}">`, n its BEAT in reading order: a
+sequence's participants at 0, then each item of the conversation (a fragment's
+frame just before its first message, an activation with the message that
+opened it, a created participant with its `create`); a grid's frames at 0, its
+elements row by row on odd beats, each relation on the even beat right after
+the later of its two ends. `motionStyle()` writes one delay rule per beat,
+scoped to the figure's `<svg id>` like its gradients. Four things that are easy
+to undo:
+
+- **Nothing moves without `.is-playing` on the SVG.** The still picture is the
+  default — the editor's preview (it repaints on every keystroke, so it never
+  autoplays), reduced motion and print all get it. The reader's `init()` passes
+  `autoplay`: the pieces wait hidden (`.is-waiting`) until an
+  IntersectionObserver sees ANY of the stage — no margin, no ratio: the first
+  build used a -15% bottom margin, and a small diagram at the end of a short
+  page never got past it, so it stayed invisible — then play — after `document.fonts.ready`,
+  whose repaint would otherwise cut the play short.
+- **Under five seconds, whatever the size.** The step shrinks so the last beat
+  lands by `MOTION.total` (4 s, plus a 0.5 s rise): that is what lets it start
+  on its own with no pause button (WCAG 2.2.2 asks for one past five seconds).
+  Lengthen it and the pause button comes back as a requirement.
+- **A fade and a short rise, nothing louder — except the activation bars,
+  which GROW** (`<g class="ub ub-{k}">`, `scaleY` from its top edge,
+  `transform-box: fill-box`): from the message that opened the bar until the
+  one that closes it has landed, so the bar reads as time passing on that
+  lifeline. A bar nobody returns from stops at the beat its lifeline was last
+  used (`lastBeat`), as its drawing stops at `lastSeen`. A diagram is read, not watched.
+  "Reproduzir animação" (`.ak-uml-toggle--play`, in the top row beside "Tela
+  cheia" — never the bottom corner, where the `<figcaption>` is — hidden under
+  reduced motion) plays it again; a repaint mid-play starts it over.
+- **Only wrap with a NEW `<g>`.** A CSS transform on an element replaces its
+  `transform` attribute, so putting `.ua` on something that is already
+  translated would move it.
+
+**Why there is one figure, not two.** Until 2026-12-03 a page could also hold
+animated SCENES (`{% scene %}`: "Fluxo em etapas", "Antes → depois", "Árvore",
+"Comparação lado a lado", "Linha do tempo") — a second engine (~1,400 lines of
+drawing, five IRs, its own AI draft endpoint, editor tool and icon catalogue)
+doing a job the diagram already did. Only the UML stayed, and took the
+animation. The migration
+`2026_12_03_142430_convert_documentation_scenes_to_markdown` turned every stored
+scene into the Markdown its no-JS text already was (a numbered list, a nested
+list, a list, a table) — in the pages, in Assiste IA drafts still waiting for
+review, and in the before/after of MCP writes (what "Reverter" puts back) —
+and the renderer and the editor no longer know the
+notation: a leftover prints as raw text. Do not bring a second figure engine
+back for a shape the UML palette can express (`activity` for steps, `package`
+for a hierarchy); a table or a list is the answer for the rest.

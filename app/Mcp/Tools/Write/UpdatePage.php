@@ -66,10 +66,9 @@ class UpdatePage extends DocumentationWriteTool
         chamada é recusada listando o que se perderia: mostre a lista à pessoa e só repita
         com a confirmação dela, copiando os itens em remove_secrets/confirm_removals.
 
-        Um diagrama UML ({% uml %}) ou uma cena ({% scene %}) novos ou alterados com erro
-        recusam a chamada, listando cada problema; a sintaxe está em
-        get_code_documentation_guide. Os que já estavam na página, intactos, não são
-        reavaliados.
+        Um diagrama UML ({% uml %}) novo ou alterado com erro recusa a chamada, listando
+        cada problema; a sintaxe está em get_code_documentation_guide. Os que já estavam
+        na página, intactos, não são reavaliados.
         TXT;
     }
 
@@ -131,7 +130,7 @@ class UpdatePage extends DocumentationWriteTool
         }
 
         if ($content !== null && ($problems = app(GitbookRenderer::class)->problems($content, (string) $page->documentation)) !== []) {
-            return $this->refused([...$problems, 'A sintaxe de {% uml %} e {% scene %} está em get_code_documentation_guide.']);
+            return $this->refused([...$problems, 'A sintaxe de {% uml %} está em get_code_documentation_guide.']);
         }
 
         if ($content !== null && ($losses = $this->losses($page, $content, $arguments)) !== null) {

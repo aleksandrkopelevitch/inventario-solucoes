@@ -38,18 +38,15 @@
              caderno where a sentence is not — see
              App\Support\Documentation\PageLinks::notebookUrlFor().
 
-             `sceneUrl` is where the "Fluxo em etapas" block asks the model for
-             the steps of this page (NotebookPageSceneController); null outside
-             a caderno, which leaves the block hand-written only. `umlCheckUrl`
-             is where the "Diagrama UML" block asks whether the page will draw
+             `umlCheckUrl` is where the "Diagrama UML" block asks whether the page will draw
              its diagram, and `umlDraftUrl` where its "Gerar com IA" asks the
-             model for one (both NotebookPageUmlController). --}}
+             model for one (both NotebookPageUmlController); null outside a
+             caderno. --}}
         <div class="ak-docs-editor" data-ak-docs-editor
             data-config="{{ json_encode([
                 'uploadUrl'      => $uploadUrl,
                 'linkTargetsUrl' => isset($notebook) ? route('notebooks.link-targets', $notebook) : null,
                 'cardTargetsUrl' => isset($notebook) ? route('notebooks.card-targets', $notebook) : null,
-                'sceneUrl'       => isset($notebook, $titlePage) ? route('notebooks.pages.scene', [$notebook, $titlePage]) : null,
                 'umlCheckUrl'    => isset($notebook, $titlePage) ? route('notebooks.pages.uml', [$notebook, $titlePage]) : null,
                 'umlDraftUrl'    => isset($notebook, $titlePage) ? route('notebooks.pages.uml.draft', [$notebook, $titlePage]) : null,
                 'pageSlug'       => $titlePage->slug ?? null,

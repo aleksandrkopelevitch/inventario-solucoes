@@ -108,16 +108,17 @@ it('refuses an unknown type, a broken JSON and a missing position', function () 
     expect(UmlDiagram::parse('class', '', json_encode($body))['problems'][0])->toContain('"at"');
 });
 
-it('lists the problems of new scenes and diagrams, and spares the ones already on the page', function () {
+it('lists the problems of new diagrams and refuses a scene, and spares the blocks already on the page', function () {
     $renderer = new GitbookRenderer;
     $badScene = "{% scene type=\"steps\" %}\n{% step title=\"Só uma\" %}x{% endstep %}\n{% endscene %}";
     $badUml = "{% uml type=\"sequence\" %}\n{\"participants\": []}\n{% enduml %}";
 
     $problems = $renderer->problems("Intro\n\n{$badScene}\n\n{$badUml}");
 
-    // The scene's count, then the diagram's three (participants, messages, no message at all).
+    // The scenes were retired: one refusal naming the replacement, then the
+    // diagram's three (participants, messages, no message at all).
     expect($problems)->toHaveCount(4)
-        ->and($problems[0])->toStartWith('Cena "steps": A lista "steps" deve ter entre 2 e 8')
+        ->and($problems[0])->toStartWith('Cenas animadas ({% scene %}) não existem mais')->toContain('{% uml %}')
         ->and($problems[1])->toStartWith('Diagrama UML: Um diagrama de sequência precisa de 2 a 12');
 
     // The same blocks, already stored: an edit elsewhere is not refused over them.
@@ -126,7 +127,6 @@ it('lists the problems of new scenes and diagrams, and spares the ones already o
     expect($renderer->problems("{% uml type=\"class\" %}\n{}"))->toHaveCount(1)
         ->and($renderer->problems("{% uml type=\"class\" %}\n{}")[0])->toContain('Falta o {% enduml %}')
         ->and($renderer->problems("```\n{% scene type=\"nope\" %}\n{% endscene %}\n```"))->toBe([])
-        ->and($renderer->problems("{% scene type=\"nope\" %}\n{% endscene %}")[0])->toContain('"nope" não existe')
         ->and($renderer->problems(umlBlock('class', classBody()) . "\n\n" . umlBlock('sequence', sequenceBody())))->toBe([]);
 });
 
@@ -145,8 +145,8 @@ it('teaches only examples that pass the validator', function () {
     }
     expect((new GitbookRenderer)->problems("{% uml type=\"component\" %}\n{$examples[1][2]}\n{% enduml %}"))->toBe([]);
 
-    preg_match('/```\n(\{% scene.*?\{% endscene %\})\n```/s', $guide, $scene);
-    expect((new GitbookRenderer)->problems($scene[1]))->toBe([]);
+    // The scenes left the guide with the feature (2026-12-03).
+    expect($guide)->not->toContain('{% scene');
 });
 
 it('accepts else only on alt and par', function () {

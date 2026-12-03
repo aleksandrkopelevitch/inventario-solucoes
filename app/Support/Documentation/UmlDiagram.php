@@ -11,11 +11,11 @@ namespace App\Support\Documentation;
  * messages of a sequence, the cell of the grid each element of a structural
  * diagram sits in. `docs-uml.js` decides HOW: every shape, arrowhead, dash and
  * label follows UML notation, measured in the browser and never movable by the
- * reader. That is the scene split again (doc-scenes.md), for the same two
- * reasons — a figure that cannot come out crooked or off-notation, and a page
- * that never carries markup a model typed — with one difference: here the
- * author places things, because a class diagram's layout IS part of what it
- * says (the parent above its children, the aggregate beside its parts).
+ * reader. Two reasons — a figure that cannot come out crooked or
+ * off-notation, and a page that never carries markup a model typed — and the
+ * author still places things, because a class diagram's layout IS part of
+ * what it says (the parent above its children, the aggregate beside its
+ * parts).
  *
  * This class is the one validator. `GitbookRenderer` calls `parse()` to emit
  * the figure (or the error box) and the MCP write tools call it to refuse a

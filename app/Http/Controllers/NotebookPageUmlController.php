@@ -27,7 +27,7 @@ use Illuminate\Http\JsonResponse;
  * answers the bound solutions' logos, which the preview draws as badges.
  *
  * Writes nothing. The page is in the route only for the authorization and the
- * URL shape the scene block already uses.
+ * URL shape of the editor's other page-scoped endpoints.
  */
 class NotebookPageUmlController extends Controller
 {

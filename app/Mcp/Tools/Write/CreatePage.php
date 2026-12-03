@@ -37,9 +37,9 @@ class CreatePage extends DocumentationWriteTool implements CreatesRecords
         no dialeto do app (veja get_documentation_page). Uma página com o mesmo título no
         mesmo lugar é recusada. Até 5 níveis. Confirme com a pessoa.
 
-        O texto pode trazer diagramas UML ({% uml %}) e cenas animadas ({% scene %}):
-        a sintaxe está em get_code_documentation_guide. Um diagrama ou uma cena com erro
-        recusa a chamada, listando cada problema — corrija e repita.
+        O texto pode trazer diagramas UML ({% uml %}): a sintaxe está em
+        get_code_documentation_guide. Um diagrama com erro recusa a chamada, listando
+        cada problema — corrija e repita.
         TXT;
     }
 
@@ -95,7 +95,7 @@ class CreatePage extends DocumentationWriteTool implements CreatesRecords
         }
 
         if ($content !== null && ($problems = app(GitbookRenderer::class)->problems($content)) !== []) {
-            return $this->refused([...$problems, 'A sintaxe de {% uml %} e {% scene %} está em get_code_documentation_guide.']);
+            return $this->refused([...$problems, 'A sintaxe de {% uml %} está em get_code_documentation_guide.']);
         }
 
         $parent = null;

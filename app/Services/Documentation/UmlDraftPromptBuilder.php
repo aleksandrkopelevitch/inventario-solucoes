@@ -111,8 +111,7 @@ class UmlDraftPromptBuilder
     /**
      * The repair round: the problems and the payload it sent, never the page
      * again — what is being fixed is the shape, and handing back the source is
-     * an invitation to rewrite rather than to fix (SceneDraftPromptBuilder's
-     * reasoning, which holds here too).
+     * an invitation to rewrite rather than to fix.
      *
      * @param  list<string>  $problems
      */

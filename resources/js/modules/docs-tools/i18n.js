@@ -67,9 +67,6 @@ export const EDITOR_I18N = {
             // filter — what somebody reaches for is the grid of logos.
             Cards: 'Grade de cards',
             // Already PT-BR in the tool itself; listed to keep this complete.
-            // ONE entry for every scene type — the type is chosen inside the
-            // block (docs-tools/scene.js explains why it cannot be a submenu).
-            'Cena animada': 'Cena animada',
             'Diagrama UML': 'Diagrama UML',
             // Already PT-BR in the tool itself (SecretInlineTool::title), so
             // this entry is here only to keep the list complete: Editor.js

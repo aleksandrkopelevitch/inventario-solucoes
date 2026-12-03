@@ -3,14 +3,8 @@
 namespace App\Support;
 
 use App\Models\Solution;
-use App\Support\Documentation\BeforeAfterScene;
-use App\Support\Documentation\ComparisonScene;
 use App\Support\Documentation\PageLinks;
-use App\Support\Documentation\SceneIcons;
 use App\Support\Documentation\SecretText;
-use App\Support\Documentation\StepScene;
-use App\Support\Documentation\TimelineScene;
-use App\Support\Documentation\TreeScene;
 use App\Support\Documentation\UmlDiagram;
 use App\Support\Documentation\UmlSolutionBindings;
 use App\Support\Images\PublicImage;
@@ -43,17 +37,6 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *       → download card pointing to the authenticated files.show route
  *   {% cards cols="3" %}{% card title="…" image="…" fit="…" link="…" %} … {% endcard %} … {% endcards %}
  *       → a regular grid of product cards (ours) — see renderCards()
- *   {% scene type="steps" caption="…" %}{% step title="…" highlight="true" %} … {% endstep %} … {% endscene %}
- *       → an animated "fluxo em etapas" (ours) — see renderScene()
- *   {% scene type="before-after" from="…" to="…" %}{% change aspect="…" before="…" after="…" %} … {% endscene %}
- *       → an animated "antes → depois" (ours) — see renderScene()
- *   {% scene type="tree" %}{% node level="0" label="…" detail="…" %} … {% endscene %}
- *       → an animated "árvore" (ours) — see renderScene()
- *   {% scene type="compare" %}{% option name="…" detail="…" %} … {% criterion name="…" %}+ texto{% endcriterion %} … {% endscene %}
- *       → an animated "comparação lado a lado" (ours) — see renderScene()
- *   {% scene type="timeline" %}{% event when="…" title="…" status="done|current|planned" %} … {% endevent %} … {% endscene %}
- *       → an animated "linha do tempo" (ours) — see renderScene()
- *   (every step / change / node may also carry `icon="…"`, a key of SceneIcons)
  *   {% uml type="sequence|class|component|…" title="…" %} {JSON} {% enduml %}
  *       → a static UML diagram drawn by docs-uml.js (ours) — see renderUml()
  *   {% secret %} … {% endsecret %}   (inline, ours)
@@ -155,7 +138,7 @@ class GitbookRenderer
     }
 
     /** Bumped when `renderLines()`'s output changes shape — old entries then miss. */
-    private const PARSE_CACHE_VERSION = 'v4';
+    private const PARSE_CACHE_VERSION = 'v5';
 
     /** Below this many characters a parse costs less than the cache round trip. */
     private const PARSE_CACHE_MIN_LENGTH = 4096;
@@ -422,14 +405,6 @@ class GitbookRenderer
                 $flush();
                 [$inner, $i] = $this->consumeUntil($lines, $i + 1, 'tabs');
                 $html .= $this->renderTabs($inner);
-
-                continue;
-            }
-
-            if (preg_match('/^\{%\s*scene\b\s*(.*?)\s*%\}$/', $trimmed, $m)) {
-                $flush();
-                [$inner, $i] = $this->consumeUntil($lines, $i + 1, 'scene');
-                $html .= $this->renderScene($this->parseAttrs($m[1]), $inner);
 
                 continue;
             }
@@ -702,276 +677,11 @@ class GitbookRenderer
     }
 
     /**
-     * An animated SCENE — `type="steps"` (the "fluxo em etapas"),
-     * `type="before-after"` (the "antes → depois"), `type="tree"` (the
-     * "árvore"), `type="compare"` (the "comparação lado a lado") or
-     * `type="timeline"` (the "linha do tempo").
-     *
-     * What this emits is the scene's TEXT — the steps and a timeline as ordered
-     * lists, the changes and a comparison as tables, a tree as nested lists —
-     * because that is what a reader without JavaScript
-     * sees, what a screen reader reads, and what the search index and the MCP
-     * server pick up. The animation is drawn over it by docs-scene.js from the
-     * same data, carried as JSON on the figure — so there is one renderer of
-     * the picture (in the browser, where text can be measured to wrap inside a
-     * card) and no second copy of it here to drift.
-     *
-     * A type this renderer does not know keeps whatever rows it has as text and
-     * loses only the animation, the same degradation a card makes for a link
-     * nobody can follow: the words are the documentation.
-     *
-     * @param  array<string, string>  $attrs
-     * @param  array<int, string>  $lines
-     */
-    private function renderScene(array $attrs, array $lines): string
-    {
-        $parsed = $this->parseScene($attrs, $lines);
-
-        if ($parsed === null) {
-            return '';
-        }
-
-        ['scene'      => $scene, 'caption' => $caption, 'steps' => $steps, 'changes' => $changes, 'nodes' => $nodes,
-            'options' => $options, 'criteria' => $criteria, 'events' => $events, 'from' => $from, 'to' => $to] = $parsed;
-
-        return $this->sceneFigure($scene, $caption, $steps, $changes, $nodes, $options, $criteria, $events, $from, $to);
-    }
-
-    /**
-     * A scene's rows, read off its Markdown — what renderScene() draws and
-     * what problems() validates. Null when no row survived, which renders as
-     * nothing.
-     *
-     * @param  array<string, string>  $attrs
-     * @param  array<int, string>  $lines
-     * @return array<string, mixed>|null
-     */
-    private function parseScene(array $attrs, array $lines): ?array
-    {
-        $decode = fn (array $from, string $key): string => trim(html_entity_decode($from[$key] ?? '', ENT_QUOTES));
-
-        $steps = [];
-        $changes = [];
-        $nodes = [];
-        $options = [];
-        $criteria = [];
-        $events = [];
-        $i = 0;
-        $n = count($lines);
-
-        while ($i < $n) {
-            $line = trim($lines[$i]);
-
-            // `{% step %}` carries its detail as a BODY, like `{% card %}`.
-            if (preg_match('/^\{%\s*step(?:\s+(.*?))?\s*%\}$/', $line, $m)) {
-                $stepAttrs = $this->parseAttrs($m[1] ?? '');
-                [$inner, $i] = $this->consumeUntil($lines, $i + 1, 'step');
-                $steps[] = [
-                    'title'     => $decode($stepAttrs, 'title'),
-                    'detail'    => trim(implode(' ', array_map('trim', $inner))),
-                    'highlight' => ($stepAttrs['highlight'] ?? '') === 'true',
-                    'icon'      => SceneIcons::sanitize($decode($stepAttrs, 'icon')),
-                ];
-
-                continue;
-            }
-
-            // `{% event %}` carries its detail as a BODY, like `{% step %}`.
-            if (preg_match('/^\{%\s*event(?:\s+(.*?))?\s*%\}$/', $line, $m)) {
-                $eventAttrs = $this->parseAttrs($m[1] ?? '');
-                [$inner, $i] = $this->consumeUntil($lines, $i + 1, 'event');
-                $status = $eventAttrs['status'] ?? '';
-                $events[] = [
-                    'when'      => $decode($eventAttrs, 'when'),
-                    'title'     => $decode($eventAttrs, 'title'),
-                    'detail'    => trim(implode(' ', array_map('trim', $inner))),
-                    'status'    => in_array($status, TimelineScene::STATUSES, true) ? $status : '',
-                    'highlight' => ($eventAttrs['highlight'] ?? '') === 'true',
-                    'icon'      => SceneIcons::sanitize($decode($eventAttrs, 'icon')),
-                ];
-
-                continue;
-            }
-
-            // `{% option %}` is self-closing: one column of a comparison.
-            if (preg_match('/^\{%\s*option(?:\s+(.*?))?\s*%\}$/', $line, $m)) {
-                $optionAttrs = $this->parseAttrs($m[1] ?? '');
-                $options[] = [
-                    'name'      => $decode($optionAttrs, 'name'),
-                    'detail'    => $decode($optionAttrs, 'detail'),
-                    'icon'      => SceneIcons::sanitize($decode($optionAttrs, 'icon')),
-                    'highlight' => ($optionAttrs['highlight'] ?? '') === 'true',
-                ];
-                $i++;
-
-                continue;
-            }
-
-            // `{% criterion %}` carries one value per option as its BODY, one
-            // line each, in option order, each led by its mark (MARK_PREFIXES).
-            if (preg_match('/^\{%\s*criterion(?:\s+(.*?))?\s*%\}$/', $line, $m)) {
-                $criterionAttrs = $this->parseAttrs($m[1] ?? '');
-                [$inner, $i] = $this->consumeUntil($lines, $i + 1, 'criterion');
-                $criteria[] = [
-                    'name'   => $decode($criterionAttrs, 'name'),
-                    'icon'   => SceneIcons::sanitize($decode($criterionAttrs, 'icon')),
-                    'values' => $this->parseCriterionValues($inner),
-                ];
-
-                continue;
-            }
-
-            // `{% node %}` is self-closing too: one line of an outline, its
-            // depth in `level` (the flat shape TreeScene stores).
-            if (preg_match('/^\{%\s*node(?:\s+(.*?))?\s*%\}$/', $line, $m)) {
-                $nodeAttrs = $this->parseAttrs($m[1] ?? '');
-                $nodes[] = [
-                    'label'     => $decode($nodeAttrs, 'label'),
-                    'detail'    => $decode($nodeAttrs, 'detail'),
-                    'level'     => (int) ($nodeAttrs['level'] ?? 1),
-                    'highlight' => ($nodeAttrs['highlight'] ?? '') === 'true',
-                    'icon'      => SceneIcons::sanitize($decode($nodeAttrs, 'icon')),
-                ];
-                $i++;
-
-                continue;
-            }
-
-            // `{% change %}` is self-closing: both sides are one short line.
-            if (preg_match('/^\{%\s*change(?:\s+(.*?))?\s*%\}$/', $line, $m)) {
-                $changeAttrs = $this->parseAttrs($m[1] ?? '');
-                $changes[] = [
-                    'aspect'    => $decode($changeAttrs, 'aspect'),
-                    'before'    => $decode($changeAttrs, 'before'),
-                    'after'     => $decode($changeAttrs, 'after'),
-                    'highlight' => ($changeAttrs['highlight'] ?? '') === 'true',
-                    'icon'      => SceneIcons::sanitize($decode($changeAttrs, 'icon')),
-                ];
-            }
-            $i++;
-        }
-
-        $steps = array_values(array_filter($steps, fn (array $step) => $step['title'] !== '' || $step['detail'] !== ''));
-        $changes = array_values(array_filter($changes, fn (array $change) => $change['before'] !== '' || $change['after'] !== ''));
-
-        $nodes = TreeScene::normalizeLevels(array_values(array_filter($nodes, fn (array $node) => $node['label'] !== '')));
-
-        $options = array_values(array_filter($options, fn (array $option) => $option['name'] !== ''));
-        $criteria = array_values(array_filter($criteria, fn (array $criterion) => $criterion['name'] !== ''));
-
-        // A hand-edited criterion may hold more or fewer lines than there are
-        // options: each column gets exactly its own value, padded or cut, so
-        // a value can never slide into a neighbour's column.
-        foreach ($criteria as $k => $criterion) {
-            $criteria[$k]['values'] = array_slice(
-                array_pad($criterion['values'], count($options), ['text' => '', 'mark' => '']),
-                0,
-                count($options),
-            );
-        }
-
-        if ($options === [] || $criteria === []) {
-            $options = $criteria = [];
-        }
-
-        $events = array_values(array_filter($events, fn (array $event) => $event['title'] !== '' || $event['when'] !== ''));
-
-        if ($steps === [] && $changes === [] && $nodes === [] && $options === [] && $events === []) {
-            return null;
-        }
-
-        $type = $attrs['type'] ?? '';
-        $caption = $decode($attrs, 'caption');
-        $from = $decode($attrs, 'from') ?: BeforeAfterScene::DEFAULT_FROM;
-        $to = $decode($attrs, 'to') ?: BeforeAfterScene::DEFAULT_TO;
-
-        $scene = match (true) {
-            $type === StepScene::TYPE && $steps !== []          => ['type' => $type, 'caption' => $caption, 'steps' => $steps],
-            $type === BeforeAfterScene::TYPE && $changes !== [] => ['type' => $type, 'caption' => $caption, 'from' => $from, 'to' => $to, 'changes' => $changes],
-            $type === TreeScene::TYPE && $nodes !== []          => ['type' => $type, 'caption' => $caption, 'nodes' => $nodes],
-            $type === ComparisonScene::TYPE && $options !== []  => ['type' => $type, 'caption' => $caption, 'options' => $options, 'criteria' => $criteria],
-            $type === TimelineScene::TYPE && $events !== []     => ['type' => $type, 'caption' => $caption, 'events' => $events],
-            default                                             => null,
-        };
-
-        return compact('scene', 'caption', 'steps', 'changes', 'nodes', 'options', 'criteria', 'events', 'from', 'to');
-    }
-
-    /**
-     * @param  array<string, mixed>|null  $scene
-     * @param  list<array<string, mixed>>  $steps
-     * @param  list<array<string, mixed>>  $changes
-     * @param  list<array<string, mixed>>  $nodes
-     * @param  list<array<string, mixed>>  $options
-     * @param  list<array<string, mixed>>  $criteria
-     * @param  list<array<string, mixed>>  $events
-     */
-    private function sceneFigure(?array $scene, string $caption, array $steps, array $changes, array $nodes, array $options, array $criteria, array $events, string $from, string $to): string
-    {
-        $text = '';
-
-        if ($steps !== []) {
-            $items = '';
-            foreach ($steps as $step) {
-                $items .= '<li class="ak-scene__step' . ($step['highlight'] ? ' is-highlight' : '') . '">'
-                    . ($step['title'] !== '' ? '<span class="ak-scene__title">' . e($step['title']) . '</span>' : '')
-                    . ($step['detail'] !== '' ? ' <span class="ak-scene__detail">' . e($step['detail']) . '</span>' : '')
-                    . '</li>';
-            }
-            $text .= '<ol class="ak-scene__text ak-scene__steps">' . $items . '</ol>';
-        }
-
-        if ($changes !== []) {
-            // An empty side is MEANINGFUL (new / no longer exists), so it is
-            // said in words rather than left as a blank cell.
-            $side = fn (string $value, string $empty): string => $value !== ''
-                ? e($value)
-                : '<em class="ak-scene__none">' . $empty . '</em>';
-
-            $rows = '';
-            foreach ($changes as $change) {
-                $rows .= '<tr' . ($change['highlight'] ? ' class="is-highlight"' : '') . '>'
-                    . '<th scope="row">' . e($change['aspect']) . '</th>'
-                    . '<td>' . $side($change['before'], 'não existia') . '</td>'
-                    . '<td>' . $side($change['after'], 'deixa de existir') . '</td>'
-                    . '</tr>';
-            }
-            $text .= '<table class="ak-scene__text ak-scene__changes"><thead><tr><th scope="col"></th>'
-                . '<th scope="col">' . e($from) . '</th><th scope="col">' . e($to) . '</th></tr></thead>'
-                . '<tbody>' . $rows . '</tbody></table>';
-        }
-
-        if ($nodes !== []) {
-            $text .= $this->renderOutline($nodes);
-        }
-
-        if ($options !== []) {
-            $text .= $this->renderComparisonTable($options, $criteria);
-        }
-
-        if ($events !== []) {
-            $text .= $this->renderTimelineList($events);
-        }
-
-        $data = $scene !== null
-            ? ' data-ak-scene="' . e(json_encode($scene, JSON_UNESCAPED_UNICODE)) . '"'
-            : '';
-
-        return '<figure class="ak-scene"' . $data . '>'
-            // Not aria-hidden: the figure's pause button lives in here. The SVG
-            // hides itself; the text below is what assistive technology reads.
-            . '<div class="ak-scene__stage" data-ak-scene-stage></div>'
-            . $text
-            . ($caption !== '' ? '<figcaption>' . e($caption) . '</figcaption>' : '')
-            . '</figure>';
-    }
-
-    /**
      * A UML diagram written into the page (UmlDiagram): the figure docs-uml.js
      * draws over, carrying the validated diagram as JSON, and its TEXT — the
      * messages in order, or the elements and their relations — which is what a
      * reader without JavaScript, a screen reader, the search index and the MCP
-     * server get. The same split as a scene: one renderer of the picture, in
+     * server get. One renderer of the picture, in
      * the browser, where text can be measured.
      *
      * An invalid diagram is SHOWN as invalid, with every reason, rather than
@@ -1087,13 +797,15 @@ class GitbookRenderer
     }
 
     /**
-     * Everything wrong with the scenes and UML diagrams of a body, in PT-BR —
-     * what the MCP write tools refuse a page with, so that a model writing
-     * these blocks blind learns what to fix instead of saving a figure that
-     * renders as an error box (a diagram) or as nothing at all (a scene).
+     * Everything wrong with the UML diagrams of a body, in PT-BR — what the
+     * MCP write tools refuse a page with, so that a model writing these blocks
+     * blind learns what to fix instead of saving a figure that renders as an
+     * error box.
      *
-     * A scene is held to the limits its model draft is held to (StepScene and
-     * friends), which are the limits that keep its cards legible.
+     * A `{% scene %}` is refused outright: the animated scenes were retired on
+     * 2026-12-03 (the UML diagram, animated, is the one figure), and a model
+     * still carrying the old guide would otherwise save markup the reader
+     * prints as raw text.
      *
      * `$previous` is the body being replaced: a block that is already there,
      * byte for byte, is not re-judged, so a model editing one paragraph is
@@ -1112,9 +824,16 @@ class GitbookRenderer
                 continue;
             }
 
+            if ($block['kind'] === 'scene') {
+                $problems[] = 'Cenas animadas ({% scene %}) não existem mais no iSol. Use um diagrama {% uml %} '
+                    . '(type="activity" para um fluxo em etapas, "package" para uma hierarquia), ou Markdown: '
+                    . 'uma lista numerada, uma lista aninhada ou uma tabela.';
+
+                continue;
+            }
+
             if ($block['inHint']) {
-                $label = $block['kind'] === 'uml' ? 'Um diagrama UML' : 'Uma cena';
-                $problems[] = "{$label} está dentro de um {% hint %}: a página o desenha, mas o editor do app mostra ali só o texto cru, "
+                $problems[] = 'Um diagrama UML está dentro de um {% hint %}: a página o desenha, mas o editor do app mostra ali só o texto cru, '
                     . 'sem a figura. Coloque o bloco fora do aviso.';
 
                 continue;
@@ -1126,27 +845,19 @@ class GitbookRenderer
                 continue;
             }
 
-            if ($block['kind'] === 'uml') {
-                $title = trim(html_entity_decode($block['attrs']['title'] ?? '', ENT_QUOTES));
-                $label = 'Diagrama UML' . ($title !== '' ? " \"{$title}\"" : '');
+            $title = trim(html_entity_decode($block['attrs']['title'] ?? '', ENT_QUOTES));
+            $label = 'Diagrama UML' . ($title !== '' ? " \"{$title}\"" : '');
 
-                $parsed = UmlDiagram::parse($block['attrs']['type'] ?? '', $title, implode("\n", $block['inner']));
+            $parsed = UmlDiagram::parse($block['attrs']['type'] ?? '', $title, implode("\n", $block['inner']));
 
-                // Warnings are refused here, on WRITE, and only drawn past on
-                // read (see UmlDiagram::$warnings).
-                foreach ([...$parsed['problems'], ...$parsed['warnings']] as $problem) {
-                    $problems[] = "{$label}: {$problem}";
-                }
-
-                foreach (UmlSolutionBindings::slugsOf($parsed['diagram']) as $slug) {
-                    $bindings[$slug][] = $label;
-                }
-
-                continue;
+            // Warnings are refused here, on WRITE, and only drawn past on
+            // read (see UmlDiagram::$warnings).
+            foreach ([...$parsed['problems'], ...$parsed['warnings']] as $problem) {
+                $problems[] = "{$label}: {$problem}";
             }
 
-            foreach ($this->sceneProblems($block['attrs'], $block['inner']) as $problem) {
-                $problems[] = 'Cena "' . ($block['attrs']['type'] ?? '?') . "\": {$problem}";
+            foreach (UmlSolutionBindings::slugsOf($parsed['diagram']) as $slug) {
+                $bindings[$slug][] = $label;
             }
         }
 
@@ -1167,75 +878,9 @@ class GitbookRenderer
     }
 
     /**
-     * @param  array<string, string>  $attrs
-     * @param  array<int, string>  $lines
-     * @return list<string>
-     */
-    private function sceneProblems(array $attrs, array $lines): array
-    {
-        $types = [StepScene::TYPE, BeforeAfterScene::TYPE, TreeScene::TYPE, ComparisonScene::TYPE, TimelineScene::TYPE];
-        $type = $attrs['type'] ?? '';
-
-        if (! in_array($type, $types, true)) {
-            return ['o tipo "' . $type . '" não existe. Use um destes: ' . implode(', ', $types) . '.'];
-        }
-
-        $parsed = $this->parseScene($attrs, $lines);
-
-        if ($parsed === null || $parsed['scene'] === null) {
-            $rows = [
-                StepScene::TYPE        => '{% step title="…" %}detalhe{% endstep %}',
-                BeforeAfterScene::TYPE => '{% change aspect="…" before="…" after="…" %}',
-                TreeScene::TYPE        => '{% node level="0|1|2" label="…" detail="…" %}',
-                ComparisonScene::TYPE  => '{% option name="…" %} e {% criterion name="…" %}+ valor{% endcriterion %}',
-                TimelineScene::TYPE    => '{% event when="…" title="…" status="done|current|planned" %}detalhe{% endevent %}',
-            ];
-
-            return ["não tem nenhum item do seu tipo — use linhas {$rows[$type]}."];
-        }
-
-        $caption = $parsed['caption'];
-
-        return match ($type) {
-            StepScene::TYPE        => StepScene::validate(['caption' => $caption, 'steps' => $parsed['steps']]),
-            BeforeAfterScene::TYPE => BeforeAfterScene::validate(['caption' => $caption, 'from' => $parsed['from'], 'to' => $parsed['to'], 'changes' => $parsed['changes']]),
-            ComparisonScene::TYPE  => ComparisonScene::validate(['caption' => $caption, 'options' => $parsed['options'], 'criteria' => $parsed['criteria']]),
-            TimelineScene::TYPE    => TimelineScene::validate(['caption' => $caption, 'events' => $parsed['events']]),
-            TreeScene::TYPE        => $this->treeProblems($parsed['nodes']),
-        };
-    }
-
-    /**
-     * The tree's limits, checked on the FLAT outline a page stores (TreeScene
-     * validates the model's nested answer, a different shape).
-     *
-     * @param  list<array{label: string, detail: string, level: int}>  $nodes
-     * @return list<string>
-     */
-    private function treeProblems(array $nodes): array
-    {
-        $problems = [];
-
-        if (count($nodes) < TreeScene::MIN_NODES || count($nodes) > TreeScene::MAX_NODES) {
-            $problems[] = 'a árvore deve ter entre ' . TreeScene::MIN_NODES . ' e ' . TreeScene::MAX_NODES . ' itens (tem ' . count($nodes) . ').';
-        }
-
-        foreach ($nodes as $i => $node) {
-            if (mb_strlen($node['label']) > TreeScene::MAX_LABEL) {
-                $problems[] = 'o "label" do item ' . ($i + 1) . ' passa de ' . TreeScene::MAX_LABEL . ' caracteres.';
-            }
-
-            if (mb_strlen($node['detail']) > TreeScene::MAX_DETAIL) {
-                $problems[] = 'o "detail" do item ' . ($i + 1) . ' passa de ' . TreeScene::MAX_DETAIL . ' caracteres.';
-            }
-        }
-
-        return $problems;
-    }
-
-    /**
-     * Every scene and UML block of a body, at any nesting (a hint or a tab
-     * may hold one), with the exact lines it was written as.
+     * Every UML block of a body, at any nesting (a hint or a tab may hold
+     * one), with the exact lines it was written as — and every leftover
+     * `{% scene %}`, only so problems() can refuse a new one by name.
      *
      * `inHint` marks a block inside a `{% hint %}`: the reader draws it (a
      * hint's body goes through renderLines()), but the editor's hint is
@@ -1291,139 +936,6 @@ class GitbookRenderer
         }
 
         return $blocks;
-    }
-
-    /**
-     * How a comparison value's line starts, and what that start means. Every
-     * line carries one, the neutral `·` included, so a value whose text
-     * happens to begin with "-" is never read as a mark.
-     */
-    private const MARK_PREFIXES = ['+' => 'good', '~' => 'partial', '-' => 'bad', '·' => ''];
-
-    /** The words a screen reader says for each mark, and the glyph it stands beside. */
-    private const MARK_LABELS = [
-        'good'    => ['✓', 'Atende'],
-        'partial' => ['◐', 'Atende em parte'],
-        'bad'     => ['✗', 'Não atende'],
-    ];
-
-    /**
-     * @param  array<int, string>  $lines
-     * @return list<array{text: string, mark: string}>
-     */
-    private function parseCriterionValues(array $lines): array
-    {
-        $values = [];
-
-        foreach ($lines as $line) {
-            $line = trim($line);
-
-            if ($line === '') {
-                continue;
-            }
-
-            $prefix = mb_substr($line, 0, 1);
-            $mark = self::MARK_PREFIXES[$prefix] ?? null;
-
-            $values[] = $mark === null
-                // No recognised prefix: the whole line is the text, unmarked.
-                ? ['text' => $line, 'mark' => '']
-                : ['text' => trim(mb_substr($line, 1)), 'mark' => $mark];
-        }
-
-        return $values;
-    }
-
-    /**
-     * A comparison as a table — options across, criteria down — the text a
-     * reader without JavaScript, a screen reader and the search index get.
-     * Each mark is a glyph for the eye and a word for the ear.
-     *
-     * @param  list<array{name: string, detail: string, icon: string, highlight: bool}>  $options
-     * @param  list<array{name: string, icon: string, values: list<array{text: string, mark: string}>}>  $criteria
-     */
-    private function renderComparisonTable(array $options, array $criteria): string
-    {
-        $head = '';
-        foreach ($options as $option) {
-            $head .= '<th scope="col"' . ($option['highlight'] ? ' class="is-highlight"' : '') . '>'
-                . e($option['name'])
-                . ($option['highlight'] ? ' <em class="ak-scene__badge">Recomendada</em>' : '')
-                . ($option['detail'] !== '' ? '<br><span class="ak-scene__detail">' . e($option['detail']) . '</span>' : '')
-                . '</th>';
-        }
-
-        $rows = '';
-        foreach ($criteria as $criterion) {
-            $cells = '';
-            foreach ($criterion['values'] as $k => $value) {
-                $mark = self::MARK_LABELS[$value['mark']] ?? null;
-                $cells .= '<td' . (($options[$k]['highlight'] ?? false) ? ' class="is-highlight"' : '') . '>'
-                    . ($mark ? '<span class="ak-scene__mark is-' . $value['mark'] . '" aria-hidden="true">' . $mark[0] . '</span><span class="sr-only">' . $mark[1] . ': </span>' : '')
-                    . e($value['text'])
-                    . '</td>';
-            }
-            $rows .= '<tr><th scope="row">' . e($criterion['name']) . '</th>' . $cells . '</tr>';
-        }
-
-        return '<table class="ak-scene__text ak-scene__compare"><thead><tr><th scope="col"></th>' . $head . '</tr></thead>'
-            . '<tbody>' . $rows . '</tbody></table>';
-    }
-
-    /** What each timeline status is called, on screen and to a screen reader. */
-    private const STATUS_LABELS = ['done' => 'Concluído', 'current' => 'Agora', 'planned' => 'Previsto'];
-
-    /**
-     * A timeline as an ordered list — when, what, its status in words — the
-     * text a reader without JavaScript, a screen reader and the search index
-     * get.
-     *
-     * @param  list<array{when: string, title: string, detail: string, status: string, highlight: bool, icon: string}>  $events
-     */
-    private function renderTimelineList(array $events): string
-    {
-        $items = '';
-        foreach ($events as $event) {
-            $classes = array_filter([$event['status'] !== '' ? 'is-' . $event['status'] : null, $event['highlight'] ? 'is-highlight' : null]);
-            $status = self::STATUS_LABELS[$event['status']] ?? null;
-            $items .= '<li' . ($classes ? ' class="' . implode(' ', $classes) . '"' : '') . '>'
-                . ($event['when'] !== '' ? '<span class="ak-scene__when">' . e($event['when']) . '</span> ' : '')
-                . '<span class="ak-scene__title">' . e($event['title']) . '</span>'
-                . ($status ? ' <em class="ak-scene__status">(' . $status . ')</em>' : '')
-                . ($event['detail'] !== '' ? ' <span class="ak-scene__detail">' . e($event['detail']) . '</span>' : '')
-                . '</li>';
-        }
-
-        return '<ol class="ak-scene__text ak-scene__timeline">' . $items . '</ol>';
-    }
-
-    /**
-     * A tree's flat outline (levels already normalized) as nested lists — the
-     * text a reader without JavaScript, a screen reader and the search index
-     * get. Nested by walking the levels: one `<ul>` opens per step down and
-     * closes per step back up.
-     *
-     * @param  list<array{label: string, detail: string, level: int, highlight: bool}>  $nodes
-     */
-    private function renderOutline(array $nodes): string
-    {
-        $html = '';
-        $depth = -1;
-
-        foreach ($nodes as $node) {
-            if ($node['level'] > $depth) {
-                $html .= '<ul' . ($depth === -1 ? ' class="ak-scene__text ak-scene__tree"' : '') . '>';
-            } else {
-                $html .= '</li>' . str_repeat('</ul></li>', $depth - $node['level']);
-            }
-            $depth = $node['level'];
-
-            $html .= '<li' . ($node['highlight'] ? ' class="is-highlight"' : '') . '>'
-                . '<span class="ak-scene__title">' . e($node['label']) . '</span>'
-                . ($node['detail'] !== '' ? ' <span class="ak-scene__detail">' . e($node['detail']) . '</span>' : '');
-        }
-
-        return $html . '</li>' . str_repeat('</ul></li>', $depth) . '</ul>';
     }
 
     /**

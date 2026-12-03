@@ -26,8 +26,8 @@ class ToolRegistry
         Tools\GetNotebook::class,
         Tools\GetDocumentationPage::class,
         Tools\SearchDocumentation::class,
-        // Before any page is WRITTEN with a diagram or a scene: the playbook
-        // and the syntax of {% uml %} / {% scene %}.
+        // Before any page is WRITTEN with a diagram: the playbook and the
+        // syntax of {% uml %}.
         Tools\GetCodeDocumentationGuide::class,
         Tools\SearchPeople::class,
         Tools\GetPerson::class,

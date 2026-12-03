@@ -35,7 +35,7 @@ paths:
 (with their relationships), pessoas, empresas and the published documentation,
 as eleven read-only tools (`App\Mcp\ToolRegistry` — one of them,
 `get_code_documentation_guide`, reads no record: it is the playbook and the
-`{% uml %}`/`{% scene %}` syntax, see `.claude/rules/doc-uml.md`) — and, since 2026-11-17, lets a
+`{% uml %}` syntax, see `.claude/rules/doc-uml.md`) — and, since 2026-11-17, lets a
 PERSON who is an Editor create and edit the catalog and the cadernos through
 fifteen write tools (§ Writing, below) — plus, since 2026-11-06, the four
 Digibee logs tools (`App\Mcp\Tools\Digibee\*`, Integrations module), which
@@ -297,9 +297,10 @@ touching any of it:
   a cited diagram, a `/files/` reference, or most of its length is refused
   until the call repeats the exact items (`remove_secrets`,
   `confirm_removals`, `shrink:N%`) — a UML diagram written into the page
-  counts as `uml:{title}`. A NEW or changed `{% uml %}` / `{% scene %}` that
+  counts as `uml:{title}`. A NEW or changed `{% uml %}` that
   does not validate refuses the write with every problem
-  (`GitbookRenderer::problems()`), on create and update alike. The shrink thresholds live in ONE place,
+  (`GitbookRenderer::problems()`), on create and update alike — and so does a
+  new `{% scene %}`, by name, since the scenes were retired (2026-12-03). The shrink thresholds live in ONE place,
   `App\Mcp\Support\ShrinkGuard`, because `mcp:calibrate-shrink-guard` replays
   that very rule over the Assiste IA's real rewrites (an APPLIED draft the
   guard would refuse is a false positive) — change the numbers only with its

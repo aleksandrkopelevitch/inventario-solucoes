@@ -260,9 +260,10 @@ up as literal `{% … %}` text on screen, or quietly disappears from the editor.
 - **Only four of these `{% %}` constructs come from GitBook** — `hint`,
   `tabs`/`tab`, `file`, `embed` — and one more is ours: `secret` (a protected
   value, the only INLINE one — see `.claude/rules/cadernos-notebooks.md`).
-  (Since then: `cards`, `scene` and `uml`, each with its own rule file; `uml`'s
+  (Since then: `cards` and `uml`, each with its own rule file; `uml`'s
   body is JSON, carried verbatim — `.claude/rules/doc-uml.md`. A `diagram`
-  citation existed until 2026-11-27, when the topology drawings were removed.) They are
+  citation existed until 2026-11-27, when the topology drawings were removed,
+  and `scene` until 2026-12-03, when the animated scenes were.) They are
   parsed TWICE, by `App\Support\GitbookRenderer` (read-only render) and by
   `resources/js/modules/docs-markdown.js` (the editor), with near-duplicate
   regexes that must stay in step — `secret` in the INLINE halves of both
