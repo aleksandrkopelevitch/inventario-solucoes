@@ -14,8 +14,8 @@ use Illuminate\Validation\Rule;
  * only ever dropped into a block of a page this person is editing, and saved
  * by the editor's own save.
  *
- * `content` is the EDITOR's current Markdown, as the scene block sends it
- * (the paragraph just written is usually the one the diagram is for).
+ * `content` is the EDITOR's current Markdown (the paragraph just written is
+ * usually the one the diagram is for).
  * `source` is the block's current JSON, sent only when it is not the untouched
  * skeleton: it makes the request a CHANGE to that diagram.
  */

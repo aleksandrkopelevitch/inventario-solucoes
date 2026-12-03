@@ -22,8 +22,13 @@
 
     `renderUml(diagram, measure)` is pure — it returns the SVG markup and its
     natural size — so the editor's preview, the reader and a node script can
-    all call it. The figure gets one button: "Tela cheia" (the editor's
-    preview a second one, "Código", which opens the block's JSON).
+    all call it. The figure gets two buttons: "Tela cheia" and "Reproduzir
+    animação" (the editor's preview a third one, "Código", which opens the
+    block's JSON).
+
+    It is drawn still and BUILDS once, in reading order, the first time the
+    reader scrolls to it — see MOTION. (The animated "cenas" this replaced
+    were retired on 2026-12-03: two engines for one job.)
 
     An element bound to a catalog solution (`"solution": "<slug>"`) whose
     solution has a logo wears it as a badge straddling its top-left corner.
@@ -122,6 +127,63 @@ const figureStyle = (uid) => `<style>
 <linearGradient id="${uid}-head" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#d9d9de"/></linearGradient>
 <linearGradient id="${uid}-note" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4f0fd"/></linearGradient>
 </defs>`
+
+/*
+ * The animation: the diagram BUILDS once, in reading order — a sequence's
+ * participants, then each message, note and frame as it happens; a structural
+ * diagram's frames, then its elements row by row, each relation right after
+ * the later of its two ends. Every piece is a `<g class="ua ua-{n}">`, n its
+ * beat, and nothing moves unless the SVG carries `.is-playing`: a diagram that
+ * is never played (the editor's preview while somebody types, reduced motion,
+ * print) is the still picture it always was.
+ *
+ * It plays ONCE and stays under five seconds whatever the diagram's size (the
+ * step shrinks to fit MOTION.total), which is what lets it start on its own
+ * without a pause button — WCAG 2.2.2 asks for one past five seconds. The
+ * "Reproduzir animação" button plays it again. A fade and a short rise, no
+ * more: a UML diagram is read, not watched, and anything louder would compete
+ * with the notation.
+ *
+ * One piece GROWS instead of fading in: a sequence's activation bar
+ * (`<g class="ub ub-{k}">`) extends down its lifeline from the message that
+ * opened it until the one that closes it lands, so the bar reads as time
+ * passing on that participant. Its own delay and duration, per bar.
+ */
+const MOTION = {total: 4, step: 0.3, rise: 0.5}
+
+const cue = (beat, markup) => `<g class="ua ua-${beat}">${markup}</g>`
+
+const motionStep = (beats) => (beats ? Math.min(MOTION.step, MOTION.total / beats) : 0)
+
+const seconds = (value) => `${Math.round(value * 100) / 100}s`
+
+/** @param {{from: number, to: number}[]} grows each activation bar's opening and closing beat */
+const motionStyle = (uid, beats, grows = []) => {
+    const step = motionStep(beats)
+    const delays = Array.from({length: beats}, (_, k) => `#${uid}.is-playing .ua-${k + 1}{animation-delay:${seconds((k + 1) * step)}}`)
+    // From its opening message until its closing one has landed (that one's
+    // delay + its rise), so the bar meets the return arrow as it arrives.
+    const bars = grows.map(({from, to}, k) => {
+        const start = from * step
+
+        return `#${uid}.is-playing .ub-${k}{animation-delay:${seconds(start)};animation-duration:${seconds(Math.max(MOTION.rise, to * step + MOTION.rise - start))}}`
+    })
+    const still = `#${uid} .ua,#${uid} .ub{animation:none!important;opacity:1!important;transform:none!important}`
+
+    return '<style>'
+        + '@keyframes ak-uml-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}'
+        + '@keyframes ak-uml-grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}'
+        + `#${uid}.is-waiting .ua,#${uid}.is-waiting .ub{opacity:0}`
+        + `#${uid}.is-playing .ua{animation:ak-uml-in ${MOTION.rise}s cubic-bezier(.2,.7,.3,1) both}`
+        // Grows from its top edge: the box of its own geometry, not the SVG's.
+        + `#${uid} .ub{transform-box:fill-box;transform-origin:50% 0}`
+        + `#${uid}.is-playing .ub{animation-name:ak-uml-grow;animation-timing-function:linear;animation-fill-mode:both}`
+        + delays.join('')
+        + bars.join('')
+        + `@media (prefers-reduced-motion:reduce){${still}}`
+        + `@media print{${still}}`
+        + '</style>'
+}
 
 /*
  * A solution's logo, as a badge CENTRED on an element's corner: half of it
@@ -369,25 +431,37 @@ function renderSequence(d, measure) {
     const back = []   // fragments, notes: behind the lifelines' activations
     const front = []  // messages, heads drawn late
     const bars = []
+    // The animation's clock (see MOTION): 0 is the participants, and every
+    // item of the conversation takes the next beat in reading order.
+    let beat = 0
+    const createdAt = new Map()
     const lifeEnd = new Map()
     const lifeStart = new Map(parts.map((p, i) => [p.id, headTop + sizes[i].h]))
     const stacks = new Map(parts.map((p) => [p.id, []]))
     // Where each lifeline was last used: an activation nobody returns from
     // ends there, rather than running to the bottom of the diagram.
     const lastSeen = new Map()
+    // ...and at which beat, which is where such a bar stops growing.
+    const lastBeat = new Map()
     // How far notes, frames and found/lost messages reach past the lifelines:
     // the drawing is shifted and widened to hold them, never clipped.
     let lo = Infinity
     let hi = -Infinity
     const reach = (a, b) => { lo = Math.min(lo, a, b); hi = Math.max(hi, a, b) }
-    const seen = (id, at) => id && lastSeen.set(id, at)
+    const seen = (id, at) => {
+        if (!id) return
+        lastSeen.set(id, at)
+        lastBeat.set(id, beat)
+    }
     let y = headBottom + 24
 
     const depthOf = (id) => stacks.get(id)?.length || 0
-    const open = (id, at) => stacks.get(id).push(at)
-    const close = (id, at) => {
+    // An activation starts growing with the message that opened it and stops
+    // with the one that closes it (`to`, the current beat by default).
+    const open = (id, at) => stacks.get(id).push({y: at, beat})
+    const close = (id, at, to = beat) => {
         const start = stacks.get(id).pop()
-        if (start !== undefined) bars.push({id, y1: start, y2: Math.max(at, start + 12), depth: stacks.get(id).length})
+        if (start !== undefined) bars.push({id, y1: start.y, y2: Math.max(at, start.y + 12), depth: stacks.get(id).length, from: start.beat, to})
     }
     // Where a message leaves or reaches a lifeline: the edge of the bar.
     const edge = (id, toward) => xs[index.get(id)] + Math.sign(toward) * (depthOf(id) ? SEQ.bar / 2 + (depthOf(id) - 1) * 5 : 0)
@@ -402,9 +476,9 @@ function renderSequence(d, measure) {
             const y0 = y - 8
             if (m.kind === 'sync') open(m.from, y0 + 16)
             const x1 = cx + (depthOf(m.from) ? SEQ.bar / 2 + 5 * (depthOf(m.from) - 1) : 0)
-            front.push(`<path d="M${r1(x0)} ${r1(y0)}H${r1(x0 + 34)}V${r1(y0 + 20)}H${r1(x1 + 1)}" class="uml-line${m.kind === 'return' ? ' uml-dash' : ''}"/>`
+            front.push(cue(beat, `<path d="M${r1(x0)} ${r1(y0)}H${r1(x0 + 34)}V${r1(y0 + 20)}H${r1(x1 + 1)}" class="uml-line${m.kind === 'return' ? ' uml-dash' : ''}"/>`
                 + arrowEnd(m.kind === 'sync' ? 'filled' : 'open', x1, y0 + 20, -1, 0)
-                + text(x0 + 6, y0 - 9, text1, 'uml-t uml-halo', 'start'))
+                + text(x0 + 6, y0 - 9, text1, 'uml-t uml-halo', 'start')))
             if (m.kind === 'sync') close(m.from, y0 + 30)
             y += SEQ.selfRow
 
@@ -415,7 +489,8 @@ function renderSequence(d, measure) {
             const i = index.get(m.to)
             const top = sizes[i].labelBelow ? y - 20 : y - sizes[i].h / 2
             lifeStart.set(m.to, top + sizes[i].h)
-            front.push(drawHead(parts[i], xs[i], top, sizes[i]))
+            createdAt.set(m.to, beat)
+            front.push(cue(beat, drawHead(parts[i], xs[i], top, sizes[i])))
         }
 
         const fromX = m.from ? xs[index.get(m.from)] : null
@@ -438,20 +513,20 @@ function renderSequence(d, measure) {
         const head = m.kind === 'sync' ? 'filled' : 'open'
         reach(x0 - 6, x1 + 6)
         reach((x0 + x1) / 2 - measure(text1, FONT) / 2, (x0 + x1) / 2 + measure(text1, FONT) / 2)
-        front.push(line(x0, y, x1, y, `uml-line${dashed ? ' uml-dash' : ''}`)
+        front.push(cue(beat, line(x0, y, x1, y, `uml-line${dashed ? ' uml-dash' : ''}`)
             + arrowEnd(head, x1, y, Math.sign(x1 - x0) || 1, 0)
             // No `from` is a found message (a dot) or one from a GATE on the
             // frame (a small square); no `to`, a lost one or one to a gate.
             + (m.from ? '' : arrowEnd(m.gate ? 'square' : 'dot', x0, y, 1, 0))
             + (m.to ? '' : arrowEnd(m.gate ? 'square' : 'dot', x1 + 5 * Math.sign(x1 - x0), y, 1, 0))
-            + text((x0 + x1) / 2, y - 9, text1, 'uml-t uml-halo'))
+            + text((x0 + x1) / 2, y - 9, text1, 'uml-t uml-halo')))
 
         if (m.kind === 'sync' && m.to) open(m.to, y)
         if (m.kind === 'destroy' && m.to) {
             const cx = xs[index.get(m.to)]
             while (depthOf(m.to)) close(m.to, y)
             lifeEnd.set(m.to, y)
-            front.push(`<path d="M${r1(cx - 9)} ${r1(y - 9)}l18 18M${r1(cx + 9)} ${r1(y - 9)}l-18 18" class="uml-line" stroke-width="2"/>`)
+            front.push(cue(beat, `<path d="M${r1(cx - 9)} ${r1(y - 9)}l18 18M${r1(cx + 9)} ${r1(y - 9)}l-18 18" class="uml-line" stroke-width="2"/>`))
         }
         y += m.kind === 'create' ? Math.max(SEQ.row, sizes[index.get(m.to)].h + 12) : SEQ.row
     }
@@ -466,7 +541,10 @@ function renderSequence(d, measure) {
 
     const walk = (items, depth) => {
         for (const item of items || []) {
+            beat++
             if (item.fragment) {
+                // The frame appears just before the first of its messages.
+                const frameBeat = beat
                 const [fx1, fx2] = span(touched(item.operands.flatMap((o) => o.messages)), 14 - depth * 6)
                 const top = y - 8
                 reach(fx1, fx2)
@@ -486,16 +564,16 @@ function renderSequence(d, measure) {
                     walk(operand.messages, depth + 1)
                 })
                 const end = y - 12
-                back.push(`<rect x="${r1(fx1)}" y="${r1(top)}" width="${r1(fx2 - fx1)}" height="${r1(end - top)}" class="uml-frame"/>` + tag.svg + pieces.join(''))
-                front.push(...guards)
+                back.push(cue(frameBeat, `<rect x="${r1(fx1)}" y="${r1(top)}" width="${r1(fx2 - fx1)}" height="${r1(end - top)}" class="uml-frame"/>` + tag.svg + pieces.join('')))
+                if (guards.length) front.push(cue(frameBeat, guards.join('')))
                 y = end + 22
             } else if (item.ref !== undefined) {
                 const [fx1, fx2] = span(new Set(item.over), 8)
                 reach(fx1, fx2)
                 const tag = frameTag(fx1, y - 8, 'ref', measure)
                 item.over.forEach((id) => seen(id, y + 36))
-                front.push(`<rect x="${r1(fx1)}" y="${r1(y - 8)}" width="${r1(fx2 - fx1)}" height="44" class="uml-plain"/>` + tag.svg
-                    + text((fx1 + fx2) / 2 + tag.width / 2, y + 20, item.ref, 'uml-b'))
+                front.push(cue(beat, `<rect x="${r1(fx1)}" y="${r1(y - 8)}" width="${r1(fx2 - fx1)}" height="44" class="uml-plain"/>` + tag.svg
+                    + text((fx1 + fx2) / 2 + tag.width / 2, y + 20, item.ref, 'uml-b')))
                 y += 52
             } else if (item.state !== undefined) {
                 // A state invariant on one lifeline, a continuation across several.
@@ -505,8 +583,8 @@ function renderSequence(d, measure) {
                 const [sx1, sx2] = ids.length > 1 ? span(new Set(ids), 0) : [c - w / 2, c + w / 2]
                 reach(sx1, sx2)
                 ids.forEach((id) => seen(id, y + 20))
-                front.push(`<rect x="${r1(sx1)}" y="${r1(y - 8)}" width="${r1(sx2 - sx1)}" height="28" rx="14" class="uml-box"/>`
-                    + text((sx1 + sx2) / 2, y + 6, item.state, 'uml-t'))
+                front.push(cue(beat, `<rect x="${r1(sx1)}" y="${r1(y - 8)}" width="${r1(sx2 - sx1)}" height="28" rx="14" class="uml-box"/>`
+                    + text((sx1 + sx2) / 2, y + 6, item.state, 'uml-t')))
                 y += 38
             } else if (item.note !== undefined) {
                 const ids = item.over
@@ -515,11 +593,11 @@ function renderSequence(d, measure) {
                 const lines = wrap(item.note, FONT, sx2 - sx1 - 22, measure)
                 const h = lines.length * LINE + 14
                 ids.forEach((id) => seen(id, y + h))
-                front.push(noteShape(sx1, y - 8, sx2 - sx1, h)
-                    + lines.map((l, k) => text(sx1 + 9, y + 7 + k * LINE, l, 'uml-t', 'start')).join(''))
+                front.push(cue(beat, noteShape(sx1, y - 8, sx2 - sx1, h)
+                    + lines.map((l, k) => text(sx1 + 9, y + 7 + k * LINE, l, 'uml-t', 'start')).join('')))
                 y += h + 10
             } else if (item.divider !== undefined) {
-                front.push({divider: item.divider, y})
+                front.push({divider: item.divider, y, beat})
                 y += 30
             } else {
                 drawMessage(item)
@@ -527,7 +605,7 @@ function renderSequence(d, measure) {
         }
     }
     walk(d.messages, 0)
-    for (const p of parts) while (depthOf(p.id)) close(p.id, (lastSeen.get(p.id) ?? y) + 14)
+    for (const p of parts) while (depthOf(p.id)) close(p.id, (lastSeen.get(p.id) ?? y) + 14, lastBeat.get(p.id) ?? beat)
 
     const bottom = y + 6
     const svg = []
@@ -535,27 +613,30 @@ function renderSequence(d, measure) {
     width = Math.max(width, Number.isFinite(hi) ? hi + SEQ.margin : 0)
 
     // Lifelines, then the heads that start at the top.
+    // A participant created by a message appears with it, lifeline included.
     parts.forEach((p, i) => {
-        svg.push(line(xs[i], lifeStart.get(p.id), xs[i], lifeEnd.get(p.id) ?? bottom, 'uml-life'))
-        if (!created.has(p.id)) svg.push(drawHead(p, xs[i], headTop, sizes[i]))
+        svg.push(cue(createdAt.get(p.id) ?? 0, line(xs[i], lifeStart.get(p.id), xs[i], lifeEnd.get(p.id) ?? bottom, 'uml-life')))
+        if (!created.has(p.id)) svg.push(cue(0, drawHead(p, xs[i], headTop, sizes[i])))
     })
     svg.push(...back)
-    bars.forEach((b) => {
+    bars.forEach((b, k) => {
         const cx = xs[index.get(b.id)] + b.depth * 5
-        svg.push(`<rect x="${r1(cx - SEQ.bar / 2)}" y="${r1(b.y1)}" width="${SEQ.bar}" height="${r1(b.y2 - b.y1)}" class="uml-bar"/>`)
+        svg.push(`<g class="ub ub-${k}"><rect x="${r1(cx - SEQ.bar / 2)}" y="${r1(b.y1)}" width="${SEQ.bar}" height="${r1(b.y2 - b.y1)}" class="uml-bar"/></g>`)
     })
     front.forEach((piece) => {
         if (typeof piece === 'string') svg.push(piece)
         else {
             const w = measure(piece.divider, FONT) + 20
             const mid = (width - shift) / 2
-            svg.push(line(SEQ.margin - shift, piece.y, width - SEQ.margin, piece.y, 'uml-frame uml-dash')
+            svg.push(cue(piece.beat, line(SEQ.margin - shift, piece.y, width - SEQ.margin, piece.y, 'uml-frame uml-dash')
                 + `<rect x="${r1(mid - w / 2)}" y="${r1(piece.y - 10)}" width="${r1(w)}" height="20" rx="10" class="uml-plain"/>`
-                + text(mid, piece.y, piece.divider, 'uml-t'))
+                + text(mid, piece.y, piece.divider, 'uml-t')))
         }
     })
 
     return {
+        beats: beat,
+        grows: bars.map(({from, to}) => ({from, to})),
         width: Math.ceil(width + shift),
         height: Math.ceil(bottom + SEQ.margin),
         body: shift ? `<g transform="translate(${r1(shift)} 0)">${svg.join('')}</g>` : svg.join(''),
@@ -889,6 +970,12 @@ function renderGrid(d, measure) {
         return [node.id, {node, size: s, w: s.w, h: s.h, x: colX[c] + (colW[c] - s.w) / 2, y: rowY[r] + (rowH[r] - s.h) / 2}]
     }))
 
+    // The animation's order (see MOTION): the frames at 0, then the elements
+    // row by row, left to right, on odd beats; a relation takes the even beat
+    // right after the later of its two ends, so a line never lands on nothing.
+    const reading = [...boxes.values()].sort((a, b) => (a.node.at?.[1] ?? 0) - (b.node.at?.[1] ?? 0) || (a.node.at?.[0] ?? 0) - (b.node.at?.[0] ?? 0))
+    const beatOf = new Map(reading.map((box, k) => [box.node.id, 1 + 2 * k]))
+
     // The drawing's extent, grown by everything painted; the viewBox is
     // cropped to it afterwards, so frames and loops never cost dead margin.
     const svg = []
@@ -931,24 +1018,25 @@ function renderGrid(d, measure) {
         // A package's corner is its tab's.
         const corner = g.kind === 'package' ? y1 - 20 : y1
         if (g._logo) grow(x1 - BADGE / 2, corner - BADGE / 2)
+        let frame
         if (g.kind === 'package') {
             const tw = Math.max(60, measure(label, BOLD) + 20 + indent)
-            svg.push(`<rect x="${r1(x1)}" y="${r1(y1 - 20)}" width="${r1(tw)}" height="21" class="uml-group"/>`
+            frame = `<rect x="${r1(x1)}" y="${r1(y1 - 20)}" width="${r1(tw)}" height="21" class="uml-group"/>`
                 + `<rect x="${r1(x1)}" y="${r1(y1)}" width="${r1(w)}" height="${r1(h)}" class="uml-group"/>`
-                + text(x1 + 10 + indent, y1 - 9.5, label, 'uml-b', 'start'))
+                + text(x1 + 10 + indent, y1 - 9.5, label, 'uml-b', 'start')
         } else if (g.kind === 'node') {
-            svg.push(`<path d="M${r1(x1)} ${r1(y1)}L${r1(x1 + 12)} ${r1(y1 - 12)}H${r1(x2 + 12)}V${r1(y2 - 12)}L${r1(x2)} ${r1(y2)}" class="uml-group"/>`
+            frame = `<path d="M${r1(x1)} ${r1(y1)}L${r1(x1 + 12)} ${r1(y1 - 12)}H${r1(x2 + 12)}V${r1(y2 - 12)}L${r1(x2)} ${r1(y2)}" class="uml-group"/>`
                 + `<rect x="${r1(x1)}" y="${r1(y1)}" width="${r1(w)}" height="${r1(h)}" class="uml-group"/>`
                 + line(x2, y1, x2 + 12, y1 - 12, 'uml-frame')
-                + text(x1 + 10 + indent, y1 + 13, label, 'uml-b', 'start'))
+                + text(x1 + 10 + indent, y1 + 13, label, 'uml-b', 'start')
         } else if (g.kind === 'frame') {
             const tag = frameTag(x1, y1, label || 'frame', measure, indent)
-            svg.push(`<rect x="${r1(x1)}" y="${r1(y1)}" width="${r1(w)}" height="${r1(h)}" class="uml-group"/>` + tag.svg)
+            frame = `<rect x="${r1(x1)}" y="${r1(y1)}" width="${r1(w)}" height="${r1(h)}" class="uml-group"/>` + tag.svg
         } else {
-            svg.push(`<rect x="${r1(x1)}" y="${r1(y1)}" width="${r1(w)}" height="${r1(h)}" rx="4" class="uml-group"/>`
-                + text(x1 + w / 2, y1 + 13, label, 'uml-b'))
+            frame = `<rect x="${r1(x1)}" y="${r1(y1)}" width="${r1(w)}" height="${r1(h)}" rx="4" class="uml-group"/>`
+                + text(x1 + w / 2, y1 + 13, label, 'uml-b')
         }
-        svg.push(badge(g._logo, x1, corner))
+        svg.push(cue(0, frame + badge(g._logo, x1, corner)))
     })
 
     // Relations: straight, clipped at each outline; parallels fan out.
@@ -971,16 +1059,17 @@ function renderGrid(d, measure) {
         const a = boxes.get(e.from)
         const b = boxes.get(e.to)
         const dash = style.dash ? ' uml-dash' : ''
+        const edgeBeat = Math.max(beatOf.get(e.from), beatOf.get(e.to)) + 1
 
         if (a === b) {
             // A self association: a loop off the top-right corner.
             const x = a.x + a.w
             const y = a.y
-            svg.push(`<path d="M${r1(x - 24)} ${r1(y)}V${r1(y - 26)}H${r1(x + 26)}V${r1(y + 24)}H${r1(x)}" class="uml-line${dash}"/>`
-                + arrowEnd(style.to, x, y + 24, -1, 0))
-            if (e.label) labels.push(text(x + 30, y - 30, e.label, 'uml-t uml-halo', 'start'))
-            if (e.from_label) labels.push(text(x + 32, y + 14, e.from_label, 'uml-s uml-halo', 'start'))
-            if (e.to_label) labels.push(text(x - 30, y - 10, e.to_label, 'uml-s uml-halo', 'end'))
+            svg.push(cue(edgeBeat, `<path d="M${r1(x - 24)} ${r1(y)}V${r1(y - 26)}H${r1(x + 26)}V${r1(y + 24)}H${r1(x)}" class="uml-line${dash}"/>`
+                + arrowEnd(style.to, x, y + 24, -1, 0)))
+            if (e.label) labels.push(cue(edgeBeat, text(x + 30, y - 30, e.label, 'uml-t uml-halo', 'start')))
+            if (e.from_label) labels.push(cue(edgeBeat, text(x + 32, y + 14, e.from_label, 'uml-s uml-halo', 'start')))
+            if (e.to_label) labels.push(cue(edgeBeat, text(x - 30, y - 10, e.to_label, 'uml-s uml-halo', 'end')))
             grow(x + 32 + measure(e.label || '', FONT), y - 40)
             if (e.label) taken.push({x: x + 30, y: y - 38, w: measure(e.label, FONT), h: 16})
 
@@ -1013,9 +1102,9 @@ function renderGrid(d, measure) {
             }
         })
 
-        svg.push(line(x0, y0, x1, y1, `uml-line${dash}`)
+        svg.push(cue(edgeBeat, line(x0, y0, x1, y1, `uml-line${dash}`)
             + arrowEnd(style.to, x1, y1, lux, luy)
-            + (style.from ? arrowEnd(style.from, x0, y0, -lux, -luy) : ''))
+            + (style.from ? arrowEnd(style.from, x0, y0, -lux, -luy) : '')))
 
         // End labels first — multiplicity and role belong at their end and
         // have nowhere else to go — then the name, which may slide.
@@ -1030,7 +1119,7 @@ function renderGrid(d, measure) {
                 const lx = ex + dx * 20 + px * 11 * side
                 const ly = ey + dy * 20 + py * 11 * side
                 const w = measure(words, SMALL)
-                labels.push(text(lx, ly, words, 'uml-s uml-halo'))
+                labels.push(cue(edgeBeat, text(lx, ly, words, 'uml-s uml-halo')))
                 place({x: lx - w / 2, y: ly - 8, w, h: 16})
             })
         }
@@ -1057,12 +1146,12 @@ function renderGrid(d, measure) {
                 return {mx, my, rect: {x: left - 2, y: my - 9, w: tw + 4, h: 18}}
             }
             const spot = [0.5, 0.38, 0.62, 0.28, 0.72, 0.2, 0.8].map(at).find((c) => free(c.rect)) || at(0.5)
-            labels.push(text(spot.mx, spot.my, words, 'uml-t uml-halo', anchor))
+            labels.push(cue(edgeBeat, text(spot.mx, spot.my, words, 'uml-t uml-halo', anchor)))
             place(spot.rect)
         }
     })
 
-    boxes.forEach((box) => svg.push(drawNode(box.node, box, measure)))
+    boxes.forEach((box) => svg.push(cue(beatOf.get(box.node.id), drawNode(box.node, box, measure))))
     svg.push(...labels)
 
     const m = GRID.margin
@@ -1070,6 +1159,7 @@ function renderGrid(d, measure) {
     const dy = m - minY
 
     return {
+        beats: 2 * boxes.size,
         width: Math.ceil(maxX - minX + 2 * m),
         height: Math.ceil(maxY - minY + 2 * m),
         warnings: crossings,
@@ -1150,13 +1240,16 @@ export function renderUml(diagram, measure) {
     }
     const label = diagram.title || diagram.type
     const uid = `ak-uml-${++figures}`
+    const beats = drawn.beats || 0
 
     return {
         width: drawn.width,
         height: drawn.height,
         warnings: drawn.warnings || [],
+        // How long one play lasts, in seconds (the last beat's delay + its rise).
+        duration: beats * motionStep(beats) + MOTION.rise,
         svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${drawn.width} ${drawn.height}" width="${drawn.width}" height="${drawn.height}"`
-            + ` id="${uid}" role="img" aria-label="${esc(label)}" aria-hidden="true" class="ak-uml__svg">${figureStyle(uid)}${drawn.body}</svg>`,
+            + ` id="${uid}" role="img" aria-label="${esc(label)}" aria-hidden="true" class="ak-uml__svg">${figureStyle(uid)}${motionStyle(uid, beats, drawn.grows)}${drawn.body}</svg>`,
     }
 }
 
@@ -1165,6 +1258,7 @@ const COLLAPSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor
 const ACTUAL_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607ZM10.5 7.5v6m3-3h-6"/></svg>'
 
 const CODE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5"/></svg>'
+const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z"/></svg>'
 
 const mounted = new WeakMap()
 
@@ -1211,12 +1305,19 @@ function button(className, onClick) {
  * `onCode`, passed by the editor's block on its first mount, adds the
  * "Código" button beside it: the block keeps its JSON out of sight and opens
  * it from the diagram.
+ *
+ * `autoplay` (the reader) plays the build-up animation (MOTION) once, the
+ * first time the figure scrolls into view; until then its pieces are hidden,
+ * or the reader would see the finished diagram vanish and rebuild. The
+ * editor's preview does not autoplay — it repaints on every keystroke — and
+ * both get "Reproduzir animação".
  */
-export function mountUml(stage, diagram, {onCode = null} = {}) {
+export function mountUml(stage, diagram, {onCode = null, autoplay = false} = {}) {
     let state = mounted.get(stage)
 
     if (!state) {
-        state = {diagram: null, actual: false, code: null}
+        // motion: 'still' | 'waiting' (to be played on first view) | 'playing' (until `until`)
+        state = {diagram: null, actual: false, code: null, motion: 'still', until: 0, duration: 0}
         if (onCode) {
             state.code = button('ak-uml-toggle ak-uml-toggle--code', onCode)
             state.code.innerHTML = CODE_ICON
@@ -1240,6 +1341,10 @@ export function mountUml(stage, diagram, {onCode = null} = {}) {
             syncButtons(stage, state)
         })
         state.zoom.innerHTML = ACTUAL_ICON
+        state.play = button('ak-uml-toggle ak-uml-toggle--play', () => play(stage, state))
+        state.play.innerHTML = PLAY_ICON
+        state.play.setAttribute('aria-label', 'Reproduzir animação')
+        state.play.title = 'Reproduzir animação'
         stage.addEventListener('fullscreenchange', () => {
             if (document.fullscreenElement !== stage) state.actual = false
             syncButtons(stage, state)
@@ -1256,6 +1361,25 @@ export function mountUml(stage, diagram, {onCode = null} = {}) {
         // Widths are measured with the page font; once it has loaded, measure
         // again so a fallback font's widths never stay on screen.
         document.fonts?.ready?.then(() => state.diagram && paint(stage, state))
+
+        const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        if (autoplay && !still && typeof IntersectionObserver !== 'undefined') {
+            state.motion = 'waiting'
+            // As soon as ANY of it shows, with no margin: the pieces stay
+            // hidden until this fires, so a condition the page cannot meet (a
+            // margin a short page never scrolls past, a ratio a tall diagram
+            // never reaches) would leave the diagram invisible for good. It
+            // builds top-down, so starting as its top comes in matches the
+            // scroll.
+            const view = new IntersectionObserver((entries) => {
+                if (!entries.some((entry) => entry.isIntersecting)) return
+                view.disconnect()
+                // After the font repaint above (registered first, so it
+                // resolves first), which would otherwise cut the play short.
+                Promise.resolve(document.fonts?.ready).then(() => play(stage, state))
+            })
+            view.observe(stage)
+        }
     }
 
     state.diagram = diagram
@@ -1263,14 +1387,30 @@ export function mountUml(stage, diagram, {onCode = null} = {}) {
     return paint(stage, state)
 }
 
+function play(stage, state) {
+    state.motion = 'playing'
+    state.until = performance.now() + state.duration * 1000
+    const svg = stage.querySelector('.ak-uml__svg')
+    if (!svg) return
+    svg.classList.remove('is-waiting', 'is-playing')
+    // A reflow between the two, or the browser would not start it over.
+    void svg.getBoundingClientRect()
+    svg.classList.add('is-playing')
+}
+
 /** @returns {{warnings: string[]}} what the editor's block shows under its preview */
 function paint(stage, state) {
-    const {svg, width, warnings} = renderUml(state.diagram, measurer(getComputedStyle(stage).fontFamily))
+    const {svg, width, warnings, duration} = renderUml(state.diagram, measurer(getComputedStyle(stage).fontFamily))
     stage.innerHTML = svg
+    state.duration = duration
     // Inline it shrinks to the column, but never below 60% of its size: past
     // that the labels stop being legible, and the stage scrolls instead.
     stage.firstElementChild.style.minWidth = `${Math.round(width * 0.6)}px`
-    stage.append(...[state.code, state.zoom, state.expand].filter(Boolean))
+    // A repaint mid-play (an edit in the preview) starts the play over; one
+    // before the first view keeps the pieces hidden.
+    if (state.motion === 'waiting') stage.firstElementChild.classList.add('is-waiting')
+    else if (state.motion === 'playing' && performance.now() < state.until) play(stage, state)
+    stage.append(...[state.code, state.zoom, state.play, state.expand].filter(Boolean))
     syncButtons(stage, state)
 
     return {warnings}
@@ -1294,7 +1434,7 @@ export function init() {
 
         figure.dataset.akUmlReady = '1'
         try {
-            mountUml(stage, diagram)
+            mountUml(stage, diagram, {autoplay: true})
             figure.classList.add('is-drawn')
         } catch {
             // The text stays: it is the documentation, the picture is a view of it.

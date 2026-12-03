@@ -14,7 +14,7 @@ use RuntimeException;
  * UmlDraftService returns it with its problems listed, since a few KB of
  * mostly right JSON is worth more to the author than a retry button.
  *
- * A 422 rather than a 500, like SceneDraftFailed: nothing is broken, and
+ * A 422 rather than a 500: nothing is broken, and
  * asking again (or saying more) is a reasonable next move. PT-BR because it is
  * read on screen.
  */

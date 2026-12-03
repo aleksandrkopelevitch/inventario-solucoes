@@ -220,7 +220,7 @@ function makeImageTool(Base) {
 
 // Editor.js and its plugins are heavy (~400 kB) and only used on this page, so
 // they're loaded on demand (separate chunk) only when an editor is on screen.
-async function loadTools({uploadUrl = '', linkTargetsUrl = '', cardTargetsUrl = '', sceneUrl = '', umlCheckUrl = '', umlDraftUrl = '', pageSlug = ''} = {}) {
+async function loadTools({uploadUrl = '', linkTargetsUrl = '', cardTargetsUrl = '', umlCheckUrl = '', umlDraftUrl = '', pageSlug = ''} = {}) {
     const [
         {default: EditorJS},
         {default: Header},
@@ -236,7 +236,6 @@ async function loadTools({uploadUrl = '', linkTargetsUrl = '', cardTargetsUrl = 
         {default: Embed},
         {default: HintTool},
         {default: CardsTool},
-        {default: SceneTool},
         {default: UmlTool},
         {default: SecretInlineTool},
         {default: DocsLinkTool},
@@ -257,7 +256,6 @@ async function loadTools({uploadUrl = '', linkTargetsUrl = '', cardTargetsUrl = 
         import('@editorjs/embed'),
         import('./docs-tools/hint'),
         import('./docs-tools/cards'),
-        import('./docs-tools/scene'),
         import('./docs-tools/uml'),
         import('./docs-tools/secret'),
         import('./docs-tools/link'),
@@ -353,10 +351,6 @@ async function loadTools({uploadUrl = '', linkTargetsUrl = '', cardTargetsUrl = 
         // invitation to write markup the renderer has to throw away. Title and
         // description are plain text on both ends (see docs-tools/cards.js).
         cards: {class: CardsTool, config: {uploadUrl, cardTargetsUrl}},
-        // The animated scenes — ONE "/" entry ("Cena animada"); the block opens
-        // on a chooser of the five types. No `inlineToolbar`: their fields are plain text
-        // the figure draws inside fixed cards.
-        scene: {class: SceneTool, config: {sceneUrl}},
         // A UML diagram, drawn from a JSON body (see docs-tools/uml.js) —
         // the same notation the MCP server writes.
         uml: {class: UmlTool, config: {umlCheckUrl, umlDraftUrl}},

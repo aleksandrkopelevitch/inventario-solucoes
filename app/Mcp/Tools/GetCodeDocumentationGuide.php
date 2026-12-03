@@ -9,8 +9,8 @@ use App\Mcp\ToolResult;
 
 /**
  * The playbook for documenting a code base inside a caderno — and the one
- * place the dialect's two drawn constructs, `{% uml %}` and `{% scene %}`,
- * are taught to a model.
+ * place the dialect's one drawn construct, `{% uml %}`, is taught to a
+ * model. (`{% scene %}` was the second until 2026-12-03.)
  *
  * It is a TOOL rather than a resource or a prompt for two reasons. The server
  * speaks tools only (McpServer::initialize explains why), and a tool is what
@@ -54,11 +54,10 @@ class GetCodeDocumentationGuide implements Tool
     {
         return <<<'TXT'
         Chame ANTES de documentar código-fonte (uma pasta, um zip ou um repositório
-        GitHub) num caderno, e antes de escrever qualquer diagrama UML ({% uml %}) ou cena
-        animada ({% scene %}) numa página. Devolve o roteiro — como ler o código, o que
-        nunca copiar (segredos, dados pessoais), quais páginas criar — e a sintaxe completa
-        dos diagramas UML (sequência, classes, componentes, implantação, casos de uso,
-        atividades, estados, pacotes) e das cenas.
+        GitHub) num caderno, e antes de escrever qualquer diagrama UML ({% uml %}) numa
+        página. Devolve o roteiro — como ler o código, o que nunca copiar (segredos, dados
+        pessoais), quais páginas criar — e a sintaxe completa dos diagramas UML (sequência,
+        classes, componentes, implantação, casos de uso, atividades, estados, pacotes).
 
         O iSol não lê o código: quem lê é você, com as ferramentas do seu ambiente; o iSol
         recebe as páginas prontas por create_page/update_page. Passe "notebook" e/ou

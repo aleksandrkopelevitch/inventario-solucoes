@@ -17,13 +17,12 @@ use function Laravel\Ai\agent;
  * the author asked, or as a change to the diagram already in the block.
  * Spec: docs-and-specs/done/uml-ai-generation.md.
  *
- * The shape is SceneDraftService's — one call, at most one repair round,
- * answered inside the request because one person is watching one button, and
- * nothing written: the block takes the JSON and the editor saves the page.
+ * One call, at most one repair round, answered inside the request because one
+ * person is watching one button, and nothing written: the block takes the
+ * JSON and the editor saves the page.
  *
- * One difference, on purpose: a draft still wrong after the repair is
- * RETURNED with its problems rather than thrown away. A scene is a handful of
- * labels and costs nothing to regenerate; a diagram is a few KB of JSON whose
+ * A draft still wrong after the repair is
+ * RETURNED with its problems rather than thrown away. A diagram is a few KB of JSON whose
  * usual leftover is one element in the wrong cell, and the author fixes that
  * in "Código" in seconds. UmlDraftFailed is kept for when there is nothing to
  * show.
@@ -125,7 +124,7 @@ class UmlDraftService
 
     /**
      * One call, with the one failure that is nobody's fault turned into words
-     * (SceneDraftService::ask(), for the same provider that sometimes hangs).
+     * (the provider sometimes hangs).
      */
     private function ask(string $type, string $prompt): string
     {

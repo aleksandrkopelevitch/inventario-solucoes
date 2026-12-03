@@ -439,7 +439,7 @@ it('refuses to delete a created caderno that gained context documents', function
 });
 
 /* ------------------------------------------------------------------ */
-/*  Diagrams and scenes written through the MCP */
+/*  Diagrams written through the MCP */
 /* ------------------------------------------------------------------ */
 
 function mcpUml(string $title, array $participants = ['a', 'b']): string
@@ -450,12 +450,18 @@ function mcpUml(string $title, array $participants = ['a', 'b']): string
     ]) . "\n{% enduml %}";
 }
 
-it('creates a page with a UML diagram and a scene, and refuses one with an error, naming each problem', function () {
+it('creates a page with a UML diagram, and refuses one with an error or a retired scene, naming each problem', function () {
     Notebook::factory()->create(['name' => 'Manual', 'slug' => 'manual']);
     $scene = "{% scene type=\"steps\" %}\n{% step title=\"Um\" %}\na\n{% endstep %}\n{% step title=\"Dois\" %}\nb\n{% endstep %}\n{% endscene %}";
 
-    $ok = docTool(docsWriter(), 'create_page', ['notebook' => 'manual', 'title' => 'Fluxo', 'content' => mcpUml('Pedido') . "\n\n" . $scene]);
+    $ok = docTool(docsWriter(), 'create_page', ['notebook' => 'manual', 'title' => 'Fluxo', 'content' => mcpUml('Pedido')]);
     expect($ok['isError'])->toBeFalse();
+
+    // A model still carrying the old guide is told where the figure went.
+    $retired = docTool(docsWriter(), 'create_page', ['notebook' => 'manual', 'title' => 'Etapas', 'content' => $scene]);
+    expect($retired['isError'])->toBeTrue()
+        ->and($retired['text'])->toContain('Cenas animadas ({% scene %}) não existem mais')->toContain('type="activity"')
+        ->and(DocumentationPage::where('title', 'Etapas')->exists())->toBeFalse();
 
     $bad = docTool(docsWriter(), 'create_page', ['notebook' => 'manual', 'title' => 'Outro', 'content' => mcpUml('Quebrado', ['a'])]);
     expect($bad['isError'])->toBeTrue()
@@ -470,7 +476,7 @@ it('does not re-judge a figure already on the page, and asks to confirm dropping
     mcpDocPage("Intro\n\n{$legacy}\n\n" . mcpUml('Pedido'));
     $user = docsWriter();
 
-    // An edit elsewhere keeps the (invalid, hand-made) scene and passes.
+    // An edit elsewhere keeps the (retired, already stored) scene and passes.
     $kept = docTool($user, 'update_page', ['notebook' => 'manual', 'page' => 'pagina', 'version' => readVersion($user, 'manual', 'pagina'),
         'content'                                     => "Intro revisada\n\n{$legacy}\n\n" . mcpUml('Pedido')]);
     expect($kept['isError'])->toBeFalse();
@@ -510,13 +516,13 @@ it('asks to confirm dropping one of two diagrams that share a label', function (
     expect($dropped['isError'])->toBeTrue()->and($dropped['text'])->toContain('"uml:sequence#2"');
 });
 
-it('tells a reader what a uml or scene block is and where its syntax lives', function () {
+it('tells a reader what a uml block is and where its syntax lives', function () {
     Passport::actingAs(docsWriter(), [OAuth::SCOPE, OAuth::WRITE_SCOPE]);
 
     $description = collect(test()->postJson(route('mcp.handle'), ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->json('result.tools'))
         ->firstWhere('name', 'get_documentation_page')['description'];
 
-    expect($description)->toContain('{% uml type=')->toContain('{% scene type=')->toContain('get_code_documentation_guide');
+    expect($description)->toContain('{% uml type=')->not->toContain('{% scene')->toContain('get_code_documentation_guide');
 });
 
 it('answers the editor block with the problems the page would show, and only to an editor', function () {

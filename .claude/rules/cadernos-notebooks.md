@@ -108,8 +108,9 @@ IA context documents (`Notebook::CONTEXT_COLLECTION`).
 **A page draws its pictures in its own text.** The catalog's topology drawings
 (`Diagram`, `/diagrams`, and the `{% diagram slug="…" %}` citation that put one
 in a page) were removed on 2026-11-27; a figure is now a `{% uml %}` block
-(`.claude/rules/doc-uml.md`) or a scene (`.claude/rules/doc-scenes.md`). A
-leftover `{% diagram %}` line renders as plain text.
+(`.claude/rules/doc-uml.md`). A leftover `{% diagram %}` or `{% scene %}`
+line renders as plain text (the scenes were retired on 2026-12-03 and every
+stored one converted to Markdown).
 
 **A link between two pages is `[texto](page:{slug})`, resolved per READER.**
 It is the one construct of the dialect that is not a `{% … %}` block — it is an

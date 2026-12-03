@@ -4,7 +4,7 @@ namespace App\Support\Documentation;
 
 /**
  * Freezes the blocks the Documentation Assistant may neither write nor lose:
- * images, file cards, embeds, card grids, scenes and UML diagrams.
+ * images, file cards, embeds, card grids and UML diagrams.
  *
  * A reply rewrites the WHOLE page (the 4-backtick draft block), so everything
  * the model is not handed back comes out deleted. These constructs are the
@@ -55,13 +55,10 @@ final class BlockVault
      * blurb, which is the right trade against handing it four attributes it
      * would be delighted to invent.
      *
-     * `scene` (the "fluxo em etapas") is frozen whole for a different reason:
-     * nothing in it needs an id, but it is a nested notation the editor writes
-     * and the model has never been taught, and a rewrite that turns it into a
-     * numbered list would quietly take the animation away from the page.
-     * `uml` (a UML diagram's JSON) is frozen for the same reason, and because
-     * its JSON is validated as a whole: one invented field and the page shows
-     * an error box where the diagram was.
+     * `uml` (a UML diagram's JSON) is frozen whole for a different reason:
+     * nothing in it needs an id, but it is a nested notation the model has
+     * never been taught, and its JSON is validated as a whole: one invented
+     * field and the page shows an error box where the diagram was.
      *
      * @var array<int, array{0: string, 1: string}> [label, pattern]
      */
@@ -71,7 +68,6 @@ final class BlockVault
         ['arquivo', '/\{%\s*file\b[^%]*%\}/i'],
         ['vídeo/embed', '/\{%\s*embed\b[^%]*%\}/i'],
         ['grade de cards', '/\{%\s*cards\b.*?\{%\s*endcards\s*%\}/is'],
-        ['fluxo em etapas', '/\{%\s*scene\b.*?\{%\s*endscene\s*%\}/is'],
         ['diagrama UML', '/\{%\s*uml\b.*?\{%\s*enduml\s*%\}/is'],
     ];
 
@@ -233,9 +229,9 @@ final class BlockVault
         }
 
         return $this->dropped === 1
-            ? '⚠️ Atenção: o rascunho não inclui 1 bloco que está na página (imagem, arquivo, grade de cards, cena ou diagrama UML). '
+            ? '⚠️ Atenção: o rascunho não inclui 1 bloco que está na página (imagem, arquivo, grade de cards ou diagrama UML). '
                 . 'Se você não pediu essa remoção, revise o rascunho antes de aplicar.'
-            : "⚠️ Atenção: o rascunho não inclui {$this->dropped} blocos que estão na página (imagens, arquivos, grades de cards, cenas ou diagramas UML). "
+            : "⚠️ Atenção: o rascunho não inclui {$this->dropped} blocos que estão na página (imagens, arquivos, grades de cards ou diagramas UML). "
                 . 'Se você não pediu essa remoção, revise o rascunho antes de aplicar.';
     }
 

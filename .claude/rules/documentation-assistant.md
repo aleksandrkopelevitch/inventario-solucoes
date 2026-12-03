@@ -122,7 +122,7 @@ deleted people's work.
 
 `App\Support\Documentation\BlockVault` freezes the blocks the model may
 neither write nor lose — `<figure>`/`<img>`, `{% file %}`, `{% embed %}`,
-`{% cards %}`, `{% scene %}`, `{% uml %}` — as `[[BLOCK-n]]` markers. The system prompt used
+`{% cards %}`, `{% uml %}` — as `[[BLOCK-n]]` markers. The system prompt used
 to ban that syntax outright ("não use imagens, `<figure>`, `<img>`, `{% file %}` nem
 `{% embed %}`") while also demanding the COMPLETE page back in the draft. On any
 page with an image those two rules contradict each other, and the model resolved

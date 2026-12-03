@@ -5,8 +5,8 @@
     file every page loads. Most modules are a few hundred bytes of event
     delegation and belong there; a handful carry a library (the ecosystem
     map with d3-force)
-    or a page's whole feature (the Editor.js editor, the scenes and their
-    icon catalogue, the spreadsheet) and were costing every list and detail
+    or a page's whole feature (the Editor.js editor, the UML diagrams, the
+    spreadsheet) and were costing every list and detail
     page three quarters of the bundle for nothing.
 
     `lazy(selector, load)` returns the same `{init}` shape `globalModules`

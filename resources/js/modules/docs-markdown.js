@@ -8,10 +8,7 @@
 // quote, code, delimiter, table, image (<figure>). With no native Markdown,
 // through GitBook notation: hint ({% hint %}), tabs ({% tabs %}), file
 // ({% file %}), cards ({% cards %} — a grid of product cards, ours), UML
-// diagrams ({% uml %} — JSON carried verbatim, ours) and scenes
-// ({% scene type="steps|before-after|tree|compare|timeline" %} — an animated
-// "fluxo em etapas", "antes → depois", "árvore", "comparação lado a lado" or
-// "linha do tempo", ours too).
+// diagrams ({% uml %} — JSON carried verbatim, ours).
 //
 // secret ({% secret %}…{% endsecret %}) is the only INLINE construct: it lives
 // inside a block's text rather than as a block of its own, so it is handled in
@@ -388,8 +385,6 @@ function serializeBlock(block) {
             return serializeTabs(d)
         case 'cards':
             return serializeCards(d)
-        case 'scene':
-            return serializeScene(d)
         case 'uml':
             return serializeUml(d)
         default:
@@ -535,137 +530,8 @@ function fileSrc(file) {
 }
 
 /**
- * An animated scene. Its own settings are its type and caption (plus, for an
- * "antes → depois", the two column labels `from`/`to`); then one line per row:
- *
- * - "fluxo em etapas": `{% step %}` with the detail as its BODY, the way a card
- *   carries its description. `highlight` is written only when on.
- * - "antes → depois": `{% change aspect before after %}`, self-closing — both
- *   sides are one short line, and an empty side is meaningful (new / gone), so
- *   it is written as an empty attribute rather than left out.
- * - "árvore": `{% node level label detail %}`, self-closing — the outline in
- *   reading order, its depth in `level` (0 = the root).
- *
- * Any row may also carry `icon="…"` (a key of resources/data/scene-icons.json),
- * written only when one was chosen.
- *
- * Rows with nothing in them are dropped, and a scene with no row left
- * serializes to nothing — the same call an empty card grid makes.
- */
-// A comparison value's line starts with its mark — mirrored by
-// GitbookRenderer::MARK_PREFIXES. Every line has one, the neutral `·` too, so
-// a text that begins with "-" is never mistaken for a mark.
-// A timeline event's status — mirrored by TimelineScene::STATUSES.
-const TIMELINE_STATUSES = ['done', 'current', 'planned']
-
-const MARK_PREFIX = {good: '+', partial: '~', bad: '-', '': '·'}
-const PREFIX_MARK = {'+': 'good', '~': 'partial', '-': 'bad', '·': ''}
-
-function serializeScene(d) {
-    const oneLine = (value) => String(value || '').replace(/\s+/g, ' ').trim()
-    const type = d.type || 'steps'
-    let inner = ''
-    let extra = ''
-
-    if (type === 'timeline') {
-        // Like a step: attributes on the tag, the detail as its body.
-        inner = (d.events || [])
-            .filter((event) => oneLine(event.title) || oneLine(event.when))
-            .map((event) => {
-                const attrs = [`when="${escapeAttr(oneLine(event.when))}"`, `title="${escapeAttr(oneLine(event.title))}"`]
-                if (TIMELINE_STATUSES.includes(event.status)) attrs.push(`status="${event.status}"`)
-                if (oneLine(event.icon)) attrs.push(`icon="${escapeAttr(oneLine(event.icon))}"`)
-                if (event.highlight) attrs.push('highlight="true"')
-                const body = oneLine(event.detail)
-
-                return `{% event ${attrs.join(' ')} %}\n${body === '' ? '' : body + '\n'}{% endevent %}`
-            })
-            .join('\n')
-    } else if (type === 'compare') {
-        // Options first (one line each), then each criterion with one value
-        // per option as its body, each line led by its mark.
-        const options = (d.options || []).filter((option) => oneLine(option.name))
-        const optionLines = options.map((option) => {
-            const attrs = [`name="${escapeAttr(oneLine(option.name))}"`]
-            if (oneLine(option.detail)) attrs.push(`detail="${escapeAttr(oneLine(option.detail))}"`)
-            if (oneLine(option.icon)) attrs.push(`icon="${escapeAttr(oneLine(option.icon))}"`)
-            if (option.highlight) attrs.push('highlight="true"')
-
-            return `{% option ${attrs.join(' ')} %}`
-        })
-        // Values follow their option, so a dropped (nameless) option takes its
-        // column with it.
-        const kept = (d.options || []).map((option, k) => (oneLine(option.name) ? k : -1)).filter((k) => k >= 0)
-        const criterionLines = (d.criteria || [])
-            .filter((criterion) => oneLine(criterion.name))
-            .map((criterion) => {
-                const attrs = [`name="${escapeAttr(oneLine(criterion.name))}"`]
-                if (oneLine(criterion.icon)) attrs.push(`icon="${escapeAttr(oneLine(criterion.icon))}"`)
-                const values = kept.map((k) => {
-                    const value = (criterion.values || [])[k] || {}
-
-                    return `${MARK_PREFIX[value.mark] ?? '·'} ${oneLine(value.text)}`.trimEnd()
-                })
-
-                return `{% criterion ${attrs.join(' ')} %}\n${values.join('\n')}\n{% endcriterion %}`
-            })
-        inner = options.length && criterionLines.length ? [...optionLines, ...criterionLines].join('\n') : ''
-    } else if (type === 'tree') {
-        // One line per item of the outline, its depth in `level` — the flat
-        // shape the editor's indent/outdent rows already are.
-        inner = (d.nodes || [])
-            .filter((node) => oneLine(node.label))
-            .map((node) => {
-                const attrs = [`level="${Math.max(0, Math.min(2, Number(node.level) || 0))}"`, `label="${escapeAttr(oneLine(node.label))}"`]
-                if (oneLine(node.detail)) attrs.push(`detail="${escapeAttr(oneLine(node.detail))}"`)
-                if (oneLine(node.icon)) attrs.push(`icon="${escapeAttr(oneLine(node.icon))}"`)
-                if (node.highlight) attrs.push('highlight="true"')
-
-                return `{% node ${attrs.join(' ')} %}`
-            })
-            .join('\n')
-    } else if (type === 'before-after') {
-        inner = (d.changes || [])
-            .filter((change) => oneLine(change.before) || oneLine(change.after))
-            .map((change) => {
-                const attrs = [
-                    `aspect="${escapeAttr(oneLine(change.aspect))}"`,
-                    `before="${escapeAttr(oneLine(change.before))}"`,
-                    `after="${escapeAttr(oneLine(change.after))}"`,
-                ]
-                if (oneLine(change.icon)) attrs.push(`icon="${escapeAttr(oneLine(change.icon))}"`)
-                if (change.highlight) attrs.push('highlight="true"')
-
-                return `{% change ${attrs.join(' ')} %}`
-            })
-            .join('\n')
-        if (oneLine(d.from)) extra += ` from="${escapeAttr(oneLine(d.from))}"`
-        if (oneLine(d.to)) extra += ` to="${escapeAttr(oneLine(d.to))}"`
-    } else {
-        inner = (d.steps || [])
-            .filter((step) => oneLine(step.title) || oneLine(step.detail))
-            .map((step) => {
-                const attrs = [`title="${escapeAttr(oneLine(step.title))}"`]
-                if (oneLine(step.icon)) attrs.push(`icon="${escapeAttr(oneLine(step.icon))}"`)
-                if (step.highlight) attrs.push('highlight="true"')
-                const body = oneLine(step.detail)
-
-                return `{% step ${attrs.join(' ')} %}\n${body === '' ? '' : body + '\n'}{% endstep %}`
-            })
-            .join('\n')
-    }
-
-    if (inner === '') return ''
-
-    const caption = oneLine(d.caption)
-    const captionAttr = caption ? ` caption="${escapeAttr(caption)}"` : ''
-
-    return `{% scene type="${escapeAttr(type)}"${captionAttr}${extra} %}\n${inner}\n{% endscene %}`
-}
-
-/**
  * A UML diagram: `{% uml type="…" title="…" %}`, its JSON body as typed, and
- * `{% enduml %}`. A block with no body saves as nothing, like an untyped scene.
+ * `{% enduml %}`. A block with no body saves as nothing.
  */
 function serializeUml(d) {
     const source = String(d.source || '').trim()
@@ -751,29 +617,6 @@ function parseLines(lines) {
                 data: {
                     cols: CARD_COLUMNS.includes(cols) ? cols : DEFAULT_CARD_COLUMNS,
                     items: parseCards(inner),
-                },
-            })
-            continue
-        }
-
-        // scene — an animated figure (today the "fluxo em etapas")
-        m = trimmed.match(/^\{%\s*scene\b\s*(.*?)\s*%\}$/)
-        if (m) {
-            const attrs = parseAttrs(m[1])
-            const [inner, next] = consumeUntil(lines, i + 1, 'scene')
-            i = next
-            blocks.push({
-                type: 'scene',
-                data: {
-                    type: attrs.type || 'steps',
-                    caption: decodeAttr(attrs.caption || ''),
-                    from: decodeAttr(attrs.from || ''),
-                    to: decodeAttr(attrs.to || ''),
-                    steps: parseSceneSteps(inner),
-                    changes: parseSceneChanges(inner),
-                    nodes: parseSceneNodes(inner),
-                    ...parseSceneComparison(inner),
-                    events: parseSceneEvents(inner),
                 },
             })
             continue
@@ -882,7 +725,7 @@ function startsNewBlock(line) {
     return (
         /^(#{1,6})\s+/.test(t) ||
         /^(```|~~~)/.test(t) ||
-        /^\{%\s*(hint|tabs|cards|scene|uml|file|embed)/.test(t) ||
+        /^\{%\s*(hint|tabs|cards|uml|file|embed)/.test(t) ||
         /^<figure/.test(t) ||
         /^<img\s/i.test(t) ||
         /^(\*\*\*+|---+|___+)$/.test(t) ||
@@ -952,136 +795,6 @@ function parseCards(lines) {
         i++
     }
     return items
-}
-
-/** The steps inside one `{% scene %}` — `{% step %}`'s body is its detail. */
-function parseSceneSteps(lines) {
-    const steps = []
-    let i = 0
-    while (i < lines.length) {
-        const m = lines[i].trim().match(/^\{%\s*step(?:\s+(.*?))?\s*%\}$/)
-        if (m) {
-            const attrs = parseAttrs(m[1] || '')
-            const [inner, next] = consumeUntil(lines, i + 1, 'step')
-            i = next
-            steps.push({
-                title: decodeAttr(attrs.title || ''),
-                detail: inner.map((l) => l.trim()).join(' ').trim(),
-                highlight: attrs.highlight === 'true',
-                icon: decodeAttr(attrs.icon || ''),
-            })
-            continue
-        }
-        i++
-    }
-    return steps
-}
-
-/** The events of a "linha do tempo" — `{% event %}`'s body is its detail. */
-function parseSceneEvents(lines) {
-    const events = []
-    let i = 0
-    while (i < lines.length) {
-        const m = lines[i].trim().match(/^\{%\s*event(?:\s+(.*?))?\s*%\}$/)
-        if (m) {
-            const attrs = parseAttrs(m[1] || '')
-            const [inner, next] = consumeUntil(lines, i + 1, 'event')
-            i = next
-            events.push({
-                when: decodeAttr(attrs.when || ''),
-                title: decodeAttr(attrs.title || ''),
-                detail: inner.map((l) => l.trim()).join(' ').trim(),
-                status: TIMELINE_STATUSES.includes(attrs.status) ? attrs.status : '',
-                highlight: attrs.highlight === 'true',
-                icon: decodeAttr(attrs.icon || ''),
-            })
-            continue
-        }
-        i++
-    }
-    return events
-}
-
-/** The options and criteria of a "comparação lado a lado". */
-function parseSceneComparison(lines) {
-    const options = []
-    const criteria = []
-    let i = 0
-    while (i < lines.length) {
-        const t = lines[i].trim()
-        let m = t.match(/^\{%\s*option(?:\s+(.*?))?\s*%\}$/)
-        if (m) {
-            const attrs = parseAttrs(m[1] || '')
-            options.push({
-                name: decodeAttr(attrs.name || ''),
-                detail: decodeAttr(attrs.detail || ''),
-                icon: decodeAttr(attrs.icon || ''),
-                highlight: attrs.highlight === 'true',
-            })
-            i++
-            continue
-        }
-        m = t.match(/^\{%\s*criterion(?:\s+(.*?))?\s*%\}$/)
-        if (m) {
-            const attrs = parseAttrs(m[1] || '')
-            const [inner, next] = consumeUntil(lines, i + 1, 'criterion')
-            i = next
-            criteria.push({
-                name: decodeAttr(attrs.name || ''),
-                icon: decodeAttr(attrs.icon || ''),
-                values: inner.map((line) => line.trim()).filter(Boolean).map((line) => {
-                    const mark = PREFIX_MARK[line[0]]
-
-                    return mark === undefined ? {text: line, mark: ''} : {text: line.slice(1).trim(), mark}
-                }),
-            })
-            continue
-        }
-        i++
-    }
-    // Each criterion holds exactly one value per option, padded or cut — the
-    // same repair the renderer makes, so the editor shows what the reader sees.
-    criteria.forEach((criterion) => {
-        criterion.values = options.map((_, k) => criterion.values[k] || {text: '', mark: ''})
-    })
-
-    return {options, criteria}
-}
-
-/** The outline of an "árvore" — `{% node %}` is self-closing, its depth in `level`. */
-function parseSceneNodes(lines) {
-    return lines
-        .map((line) => line.trim().match(/^\{%\s*node(?:\s+(.*?))?\s*%\}$/))
-        .filter(Boolean)
-        .map((m) => {
-            const attrs = parseAttrs(m[1] || '')
-
-            return {
-                label: decodeAttr(attrs.label || ''),
-                detail: decodeAttr(attrs.detail || ''),
-                level: Number(attrs.level) || 0,
-                highlight: attrs.highlight === 'true',
-                icon: decodeAttr(attrs.icon || ''),
-            }
-        })
-}
-
-/** The rows of an "antes → depois" — `{% change %}` is self-closing. */
-function parseSceneChanges(lines) {
-    return lines
-        .map((line) => line.trim().match(/^\{%\s*change(?:\s+(.*?))?\s*%\}$/))
-        .filter(Boolean)
-        .map((m) => {
-            const attrs = parseAttrs(m[1] || '')
-
-            return {
-                aspect: decodeAttr(attrs.aspect || ''),
-                before: decodeAttr(attrs.before || ''),
-                after: decodeAttr(attrs.after || ''),
-                highlight: attrs.highlight === 'true',
-                icon: decodeAttr(attrs.icon || ''),
-            }
-        })
 }
 
 function isListItem(line) {

@@ -85,7 +85,7 @@ cliente ainda confirma cada chamada, e o sim do lote é o que as torna legíveis
    `[texto](page:slug)` — os slugs que as criações devolveram, nunca inventados.
 5. `get_notebook` para conferir a árvore.
 
-Se uma escrita for recusada por erro num diagrama ou numa cena, a resposta lista cada
+Se uma escrita for recusada por erro num diagrama, a resposta lista cada
 problema: corrija e repita. Se for recusada por duplicidade ou perda de conteúdo, mostre à
 pessoa o que seria duplicado ou perdido e só repita com a confirmação dela.
 
@@ -123,14 +123,15 @@ Arquitetura AS-IS                       ← raiz
 | Cada fluxo crítico | `{% uml type="sequence" %}` — com `alt`/`opt` para erros, `loop` para retentativas, notas para timeouts |
 | Dados e LGPD | `{% uml type="class" %}` para o modelo de dados + tabela dado \| origem \| destino \| formato \| gatilho \| dado pessoal? \| evidência |
 | Infraestrutura | `{% uml type="deployment" %}` — grupos `node` para cada ambiente/plataforma |
-| Histórico (se houver git) | `{% scene type="timeline" %}` |
+| Histórico (se houver git) | lista em Markdown: `- **Jan/2026** — o que mudou` |
 
-**Mermaid não é renderizado pelo iSol** (vira código cru). Use só `{% uml %}` e `{% scene %}`.
+**Mermaid não é renderizado pelo iSol** (vira código cru). Use só `{% uml %}`.
 
 ## 5. Diagramas UML — `{% uml %}`
 
 Você decide O QUE aparece e ONDE; o iSol desenha na notação UML (formas, setas,
-tracejados), estático, com botão de tela cheia. O bloco ocupa linhas próprias:
+tracejados), com botão de tela cheia, e o anima ao aparecer: as peças entram na ordem
+de leitura (numa sequência, as mensagens na ordem em que acontecem). O bloco ocupa linhas próprias:
 
 ```
 {% uml type="sequence" title="Criação de pedido" %}
@@ -141,7 +142,7 @@ tracejados), estático, com botão de tela cheia. O bloco ocupa linhas próprias
 `type`: `sequence`, `class`, `component`, `deployment`, `usecase`, `activity`, `state`,
 `package`. `title` é opcional. Textos curtos (até 80 caracteres; notas até 240).
 O JSON é validado ao salvar; um erro recusa a escrita listando cada problema.
-**Nunca ponha um `{% uml %}` ou um `{% scene %}` dentro de um `{% hint %}`**: o editor do
+**Nunca ponha um `{% uml %}` dentro de um `{% hint %}`**: o editor do
 app mostra ali só o texto cru, e a escrita é recusada.
 
 ### Sequência (`type="sequence"`)
@@ -288,38 +289,7 @@ desenha as setas a partir deles.
 }
 ```
 
-## 6. Cenas animadas — `{% scene %}`
-
-Para o que não é UML. **Cada marcação fica sozinha na sua linha, e o corpo de `step`,
-`event` e `criterion` vai na linha de baixo** (na mesma linha da marcação ele é ignorado):
-
-```
-{% scene type="steps" caption="Como um pedido chega ao SAP" %}
-{% step title="Loja recebe o pedido" %}
-O checkout da VTEX chama a API de pedidos.
-{% endstep %}
-{% step title="Digibee publica no SAP" highlight="true" %}
-BAPI com até 3 tentativas.
-{% endstep %}
-{% endscene %}
-```
-
-- Etapas (2 a 8; título até 40, detalhe até 140): `type="steps"` com `{% step title="…" %}`.
-- Antes → depois (2 a 6): `{% scene type="before-after" from="Hoje" to="Depois" %}` com
-  `{% change aspect="…" before="…" after="…" %}` (uma linha, sem corpo).
-- Árvore (3 a 16 itens, 3 níveis): `type="tree"` com
-  `{% node level="0|1|2" label="…" detail="…" %}` (uma linha, sem corpo).
-- Comparação (2 a 4 opções, 2 a 6 critérios): `type="compare"` com um
-  `{% option name="…" detail="…" %}` por coluna e, por critério, `{% criterion name="…" %}`,
-  uma linha por opção começando por `+` (atende), `~` (parcial), `-` (não atende) ou `·`,
-  e `{% endcriterion %}`.
-- Linha do tempo (2 a 8): `type="timeline"` com
-  `{% event when="Jan/2026" title="…" status="done|current|planned" %}`, o detalhe na linha
-  de baixo e `{% endevent %}`.
-
-No máximo um `highlight="true"` por cena.
-
-## 7. Resposta final no chat
+## 6. Resposta final no chat
 
 **Não** repita as páginas no chat — elas estão no caderno. Responda com:
 1. o link do caderno e da página raiz;

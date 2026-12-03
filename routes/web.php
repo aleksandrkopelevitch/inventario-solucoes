@@ -29,7 +29,6 @@ use App\Http\Controllers\MediaController;
 use App\Http\Controllers\NotebookContextDocumentController;
 use App\Http\Controllers\NotebookController;
 use App\Http\Controllers\NotebookPageController;
-use App\Http\Controllers\NotebookPageSceneController;
 use App\Http\Controllers\NotebookPageUmlController;
 use App\Http\Controllers\NotebookPublicationController;
 use App\Http\Controllers\PipelineRunController;
@@ -624,15 +623,12 @@ Route::middleware('auth')->group(function () {
         Route::post('notebooks/{notebook}/{page}/secrets/{secret}', [NotebookPageController::class, 'revealSecret'])
             ->where('secret', '[a-z0-9]+')
             ->name('notebooks.pages.secrets');
-        // An animated scene proposed from the page's text (the "Fluxo em
-        // etapas" block). Answers with the scene and writes nothing — the
-        // editor puts it in the block and saves the page like any other edit.
-        Route::post('notebooks/{notebook}/{page}/scene', [NotebookPageSceneController::class, 'store'])->name('notebooks.pages.scene');
         // Whether the "Diagrama UML" block's diagram is one the page will
         // draw — the reader's own validator, asked while the author types.
         Route::post('notebooks/{notebook}/{page}/uml', [NotebookPageUmlController::class, 'check'])->name('notebooks.pages.uml');
         // "Gerar com IA" on that block: the model's proposal for its JSON,
-        // validated and repaired once. Writes nothing, like the scene's.
+        // validated and repaired once. Writes nothing — the editor puts it in
+        // the block and saves the page like any other edit.
         Route::post('notebooks/{notebook}/{page}/uml/draft', [NotebookPageUmlController::class, 'draft'])->name('notebooks.pages.uml.draft');
         // Documentation Assistant — a chat that helps write the page (job + polling per turn).
         Route::get('notebooks/{notebook}/{page}/chat', [NotebookPageController::class, 'chatPanel'])->name('notebooks.chat.panel');

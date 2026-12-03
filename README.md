@@ -6,11 +6,10 @@ as soluções (quem chama quem, lidos dos diagramas UML da documentação ou
 cadastrados à mão) com um mapa read-only do ecossistema derivado deles,
 documentação rica (estilo GitBook) em
 árvore de páginas — com um assistente de IA que gera rascunhos (diagramas UML
-incluídos), com **cenas
-animadas** montadas a partir do texto (fluxo em etapas, antes → depois, árvore,
-comparação lado a lado, linha do tempo), com **diagramas UML** escritos na própria
+incluídos), com **diagramas UML** escritos na própria
 página (sequência, classes, componentes, implantação, casos de uso, atividades,
-estados e pacotes, desenhados pelo app na notação UML, com tela cheia, o logo
+estados e pacotes, desenhados pelo app na notação UML e animados uma vez ao
+aparecer na tela, com tela cheia, o logo
 das soluções do catálogo e um "Gerar com IA" que monta ou altera o diagrama a
 partir da página) e com
 valores sensíveis atrás de cadeado —, uma **base de conhecimento** interna (`/docs`) com os cadernos
@@ -282,7 +281,7 @@ que um usuário pode fazer é um **nível por módulo** (`App\Enums\AccessModule
 | Módulo | Cobre |
 |---|---|
 | Soluções, Pessoas e Empresas | o catálogo |
-| Documentação | cadernos e páginas (diagramas UML e cenas incluídos) |
+| Documentação | cadernos e páginas (diagramas UML incluídos) |
 | Especialista em Integrações | `/flowspec`, o corpus de exemplos/diretrizes e os **Logs Digibee** (`/digibee-logs` e as ferramentas de log do MCP) |
 | Comitê de Arquitetura | `/submissions` |
 
@@ -397,8 +396,8 @@ Blade + JS vanilla organizado em módulos. Isso é uma decisão deliberada, não
 falta de ferramenta: o app é majoritariamente CRUD/catálogo (formulários,
 listas, filtros) com round-trip ao servidor por ação — cenário em que um SPA
 adicionaria hidratação, bundle e um segundo modelo mental sobre o Blade sem
-ganho. As telas de fato interativas (o mapa do ecossistema, os diagramas UML e
-as cenas) são canvas/SVG imperativo, que um framework tampouco simplificaria.
+ganho. As telas de fato interativas (o mapa do ecossistema e os diagramas UML)
+são canvas/SVG imperativo, que um framework tampouco simplificaria.
 Se um dia surgir reatividade local complexa, o caminho é **Alpine.js** (ilha
 declarativa) ou **Livewire** (componente server-driven) — ambos preservam este
 modelo —, nunca um rewrite em SPA.
@@ -1001,10 +1000,10 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
       marcador que perdeu o construto em vez de resolvê-lo — a proteção é do
       servidor, não do cliente.
 
-  **As figuras de uma página moram no texto dela**: um bloco `{% uml %}` ou uma
-  cena (`{% scene %}`). Até 2026-11-27 havia também a citação de um desenho do
-  catálogo (`{% diagram slug="…" %}`); os desenhos foram convertidos em blocos
-  UML e a citação saiu do dialeto.
+  **As figuras de uma página moram no texto dela**: um bloco `{% uml %}`. Até
+  2026-11-27 havia também a citação de um desenho do catálogo
+  (`{% diagram slug="…" %}`), convertida em blocos UML; até 2026-12-03, as cenas
+  animadas (`{% scene %}`), convertidas em Markdown.
 
   **Um link entre duas páginas é `[texto](page:{slug})`, resolvido por LEITOR.**
   É o único construto do dialeto que não é um `{% … %}`: é um link Markdown
@@ -1096,7 +1095,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   Uma página emprestada chega **mascarada** (`SecretText::mask()` — é a quinta
   superfície que entrega o texto de uma página a alguém, e a única em que a
   página lida não é a página editada) e com imagem, arquivo, embed, grade de
-  cards, cena e diagrama UML **arrancados**, não congelados (`BlockVault::strip()`): um marcador
+  cards e diagrama UML **arrancados**, não congelados (`BlockVault::strip()`): um marcador
   `[[BLOCK-n]]` quer dizer "mantenha este bloco", e esses blocos são de outra
   página. O que não cabe no orçamento é **sinalizado** (`meta.omitted_pages`),
   nunca descartado em silêncio — alguém escolheu aquilo à mão. Os dois limites
@@ -1138,7 +1137,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
     - `[[SECRET-<id>]]` (`SecretText`) congela valores protegidos, porque o modelo
       (e quem está editando) **não pode ler** aquilo.
     - `[[BLOCK-n]]` (`BlockVault`) congela imagem, arquivo, embed, grade de
-      cards, cena e diagrama UML, porque o modelo **não sabe escrever** um desses (o `/files/{id}`
+      cards e diagrama UML, porque o modelo **não sabe escrever** um desses (o `/files/{id}`
       depende de um id que só o upload conhece).
 
   O terceiro nasceu de um bug de prompt: o sistema proibia `<figure>` e ao mesmo
@@ -1166,7 +1165,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
 
   A **página inicial** é a primeira página de um caderno marcado como
   `notebooks.is_home` — escrita no editor como qualquer outra, com imagens,
-  avisos e cenas —, ao lado de um menu com **todos os cadernos publicados** e um
+  avisos e diagramas —, ao lado de um menu com **todos os cadernos publicados** e um
   campo **"Filtrar cadernos…"** que procura pelo nome do caderno e pelos
   sistemas que ele descreve (Enter abre o primeiro resultado). A home só vale
   enquanto estiver **publicada**; sem ela, `/docs` mostra os cadernos em cards.
@@ -1175,39 +1174,13 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   `database/data/knowledge-base-home/` (texto + SVGs animados), e o seeder nunca
   mexe numa home que já existe.
 
-- **Cenas animadas**: figuras animadas dentro de uma página, montadas a partir
-  do texto dela. No editor, `/` → **"Cena animada"** (uma entrada só no menu
-  de blocos) → o bloco abre um seletor com o tipo e a pergunta que ele
-  responde → opcionalmente **"Sobre o quê?"** → **"Gerar a partir da
-  página"**; ou tudo à mão. O ⋮ do bloco troca o tipo depois. Cinco tipos:
-
-  | cena | a pergunta | como é desenhada |
-  |---|---|---|
-  | Fluxo em etapas | **em que ordem** as coisas acontecem | cards numerados ligados por setas, um marcador lima percorrendo-as |
-  | Antes → depois | **o que muda**, aspecto por aspecto | duas colunas; o novo entra com um brilho lima, o antigo esmaece |
-  | Árvore | **o que contém o quê** | organograma (2–4 ramos) ou árvore indentada |
-  | Comparação lado a lado | **qual alternativa** atende cada critério | matriz de opções × critérios com ✓ ◐ ✗; a recomendada ganha a faixa lima no fim |
-  | Linha do tempo | **quando** cada coisa aconteceu ou vai acontecer | eixo sólido no passado e tracejado no futuro; "Agora" pulsa, o marco é um losango |
-
-  **O modelo escolhe as palavras; o código desenha.** O Gemini Flash
-  (`services.documentation_ai`) devolve só um JSON pequeno — quais etapas,
-  mudanças, itens, valores ou eventos, em que ordem, qual o principal —,
-  validado por um IR por tipo (`StepScene`, `BeforeAfterScene`, `TreeScene`,
-  `ComparisonScene`, `TimelineScene`), com uma rodada de reparo e uma saída
-  (`{"error": …}`) para a página que não descreve aquilo. Nunca uma
-  coordenada, uma cor ou um SVG: o `docs-scene.js` decide tudo isso, então a
-  figura nunca sai torta nem fora da marca, e um modelo rápido basta.
-  `App\Enums\SceneType` é a chave de tudo; um tipo novo é um caso novo ali, não
-  um endpoint novo.
-
-  Cada linha pode ter um **ícone** de um catálogo fechado
-  (`resources/data/scene-icons.json`, Heroicons — o mesmo arquivo que o servidor
-  valida, o prompt lista, o desenho importa e o seletor do editor oferece). Toda
-  figura tem um botão de **pausar** (pausada, mostra a figura completa e
-  parada; sob redução de movimento, nem anima). Sem JavaScript, a cena é o seu
-  texto — lista, tabela ou lista aninhada —, que também é o que a busca, os
-  leitores de tela e o MCP leem. O Assiste IA não pode reescrever uma cena
-  (`BlockVault` a congela inteira). Detalhes em `.claude/rules/doc-scenes.md`.
+- **Cenas animadas — removidas em 2026-12-03.** Eram um segundo gerador de
+  figuras (fluxo em etapas, antes → depois, árvore, comparação, linha do tempo),
+  com motor de desenho, IA e editor próprios, ao lado do diagrama UML. Ficou só
+  o UML, que ganhou a animação: ao aparecer na tela ele se monta uma vez, na
+  ordem de leitura. As cenas já gravadas viraram Markdown (lista numerada,
+  lista aninhada ou tabela) numa migration, e uma escrita via MCP que ainda
+  traga `{% scene %}` é recusada indicando o `{% uml %}`.
 
 - **Especialista em Integrações** (`/flowspec`): chat que gera o JSON de
   flowSpec Digibee a partir de um pedido em linguagem natural. Contexto **sem
@@ -1407,7 +1380,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   soluções (com os relacionamentos), pessoas, empresas e a documentação
   publicada (`App\Mcp\ToolRegistry`; uma delas, `get_code_documentation_guide`, é o
   roteiro para documentar um repositório num caderno e a sintaxe dos diagramas UML
-  e das cenas — quem lê o código é o cliente, o app recebe as páginas prontas), mais as quatro de **Logs Digibee** (abaixo), as
+  — quem lê o código é o cliente, o app recebe as páginas prontas), mais as quatro de **Logs Digibee** (abaixo), as
   únicas que saem do banco do app e leem uma plataforma ao vivo — por isso
   declaradas com `openWorldHint`. É a única rota do app fora do grupo `web`: sem
   sessão, sem CSRF, sem `auth`.

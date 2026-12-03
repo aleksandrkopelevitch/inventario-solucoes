@@ -436,7 +436,8 @@ public function query(Actor $actor): Builder
 - a person's additional contacts and linking a person to an account
 - diagrams, scenes and the context documents of the Assiste IA — scenes and
   the new inline UML diagrams became writable through the page BODY on
-  2026-11-24 (validated on write; `.claude/rules/doc-uml.md`); a topology
+  2026-11-24 (validated on write; `.claude/rules/doc-uml.md`); the scenes were
+  retired on 2026-12-03 and a new one is now refused; a topology
   `Diagram` (the canvas) still is not
 - partial edits of a page's body (`old_text`/`new_text`). Reconsider after
   phase 2 if the guards trip often on legitimate edits
@@ -652,5 +653,5 @@ finding they confirmed was fixed before the merge and is covered by a test
 **Still open** (§14): ChatGPT and Gemini, the shrink calibration,
 `base_version` required. **Out of scope** (§10): deleting, moving a page to
 another caderno, publishing, uploads (except a record's picture), a person's contacts, topology
-diagrams (inline UML diagrams and scenes ARE writable, in the body), partial body edits.
+diagrams (inline UML diagrams ARE writable, in the body; scenes were until their retirement on 2026-12-03), partial body edits.
 

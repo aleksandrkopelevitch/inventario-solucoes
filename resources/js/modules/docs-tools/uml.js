@@ -278,8 +278,7 @@ export default class UmlTool {
 
         this.setBusy(true)
         try {
-            // The page as it is NOW in the editor, as the scene block sends it:
-            // the paragraph just written is usually the one the diagram is for.
+            // The page as it is NOW in the editor: the paragraph just written is usually the one the diagram is for.
             const content = typeof window.__akDocsGetMarkdown === 'function' ? await window.__akDocsGetMarkdown() : null
             const response = await fetch(this.draftUrl, {
                 method: 'POST',
