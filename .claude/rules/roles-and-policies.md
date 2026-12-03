@@ -22,7 +22,7 @@ What a member may do is a LEVEL PER MODULE — `App\Enums\AccessModule` ×
 |---|---|---|
 | `Catalog` | solutions, people, companies | `SolutionPolicy`, `PersonPolicy`, `CompanyPolicy` |
 | `Documentation` | cadernos, pages | `NotebookPolicy`, `DocumentationPagePolicy` |
-| `Integrations` | Digibee through the MCP: the flowSpec context tools and the production log tools (the Especialista em Integrações screen it was named for was removed on 2026-12-03) | none: the MCP tools declare the module (`Tool::module()`) |
+| `Integrations` | the Digibee production log tools of the MCP (the Especialista em Integrações screen it was named for was removed on 2026-12-03; the flowSpec context tools are Documentation's) | none: the MCP tools declare the module (`Tool::module()`) |
 | `Committee` | the Comitê de Arquitetura | `SubmissionPolicy` (+ `SubmissionDiagramPolicy`, which delegates) |
 
 - **Three levels per module: `Nenhum` (None), `Leitor` (Reader), `Editor`.**

@@ -20,10 +20,10 @@ enum AccessModule: string
     case Documentation = 'documentation';
 
     /**
-     * Digibee through the MCP: the flowSpec context tools and the production
-     * log tools. It was the Especialista em Integrações (`/flowspec`) until
-     * that screen was removed on 2026-12-03; the value stays, so every level
-     * already granted keeps meaning the same people.
+     * The Digibee production log tools of the MCP. It was the Especialista em
+     * Integrações (`/flowspec`) until that screen was removed on 2026-12-03;
+     * the value stays, so every level already granted keeps meaning the same
+     * people. The flowSpec context tools are Documentation's.
      */
     case Integrations = 'integrations';
 
@@ -35,7 +35,7 @@ enum AccessModule: string
         return match ($this) {
             self::Catalog       => 'Soluções, Pessoas e Empresas',
             self::Documentation => 'Documentação',
-            self::Integrations  => 'Integrações Digibee',
+            self::Integrations  => 'Logs Digibee',
             self::Committee     => 'Comitê de Arquitetura',
         };
     }
@@ -66,7 +66,7 @@ enum AccessModule: string
         return match ($this) {
             self::Catalog       => 'Catálogo',
             self::Documentation => 'Documentação',
-            self::Integrations  => 'Integrações',
+            self::Integrations  => 'Logs Digibee',
             self::Committee     => 'Comitê',
         };
     }

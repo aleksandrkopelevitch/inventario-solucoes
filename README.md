@@ -282,7 +282,7 @@ que um usuário pode fazer é um **nível por módulo** (`App\Enums\AccessModule
 |---|---|
 | Soluções, Pessoas e Empresas | o catálogo |
 | Documentação | cadernos e páginas (diagramas UML incluídos) |
-| Integrações Digibee | as ferramentas Digibee do MCP: o contexto para escrever flowSpec e os logs de produção |
+| Logs Digibee | as ferramentas de log de produção da Digibee no MCP (o contexto para escrever flowSpec é da Documentação) |
 | Comitê de Arquitetura | `/submissions` |
 
 Cada módulo tem três níveis:
@@ -1178,7 +1178,8 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   lista aninhada ou tabela) numa migration, e uma escrita via MCP que ainda
   traga `{% scene %}` é recusada indicando o `{% uml %}`.
 
-- **Contexto Digibee para escrever flowSpec** (MCP, módulo Integrações Digibee):
+- **Contexto Digibee para escrever flowSpec** (MCP, módulo Documentação — toda
+  conta que lê a documentação recebe):
   o flowSpec é escrito pelo agente da própria pessoa (Claude e afins), e o iSol
   dá o contexto e valida. Quatro ferramentas: `get_digibee_flowspec_guide` (as
   regras de plataforma que o validador checa, as diretivas da casa, o catálogo
@@ -1189,7 +1190,8 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   técnicas") e `validate_digibee_flowspec` (normaliza o que é mecânico e aponta
   o resto). As **diretivas** e os **exemplos** vivem num caderno, "Digibee —
   Contexto para flowSpec" (seções "Diretivas" e "Exemplos"), editado como
-  qualquer documentação. Até 2026-12-03 havia aqui o **Especialista em
+  qualquer documentação; as ferramentas o acham pelo slug
+  (`digibee-contexto-para-flowspec`), então renomear não quebra nada. Até 2026-12-03 havia aqui o **Especialista em
   Integrações** (`/flowspec`), um chat que gerava o flowSpec e o escrevia,
   implantava e testava num pipeline; ele foi removido, e as diretivas e os
   exemplos dele foram para esse caderno.

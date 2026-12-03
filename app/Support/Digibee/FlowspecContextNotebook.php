@@ -18,13 +18,19 @@ use Illuminate\Support\Str;
  * content is prose a person edits (and an Editor's agent can edit through
  * `update_page`), and the documentation module already gives it an editor,
  * history and search. The `get_digibee_flowspec_*` tools read it directly
- * rather than through `ReadableNotebooks`: it is the Integrations module's
- * context, not the published knowledge base, so it does not have to be
+ * rather than through `ReadableNotebooks`: it is house context for writing
+ * a pipeline, not the published knowledge base, so it does not have to be
  * published to be served.
  *
- * Renaming a section, or the caderno itself, hides its pages from the tools —
- * the names are the contract, and `config('services.digibee.flowspec_context_notebook')`
- * is where the caderno's is kept.
+ * The caderno is found by its SLUG (`config('services.digibee.flowspec_context_notebook')`),
+ * which a rename keeps — it was renamed the day it was created, and finding it
+ * by name hid it from every tool. The two sections are still found by TITLE:
+ * renaming "Diretivas" or "Exemplos" hides their pages.
+ *
+ * The tools that read it belong to the Documentation module, so every account
+ * that reads the documentation gets them (the user's call, 2026-12-03) —
+ * without the Integrations module, which would also open the production log
+ * tools.
  */
 class FlowspecContextNotebook
 {
@@ -35,14 +41,17 @@ class FlowspecContextNotebook
     /** Inactive guidelines and examples the move kept, which no tool serves. */
     public const INACTIVE = 'Inativos';
 
-    public function name(): string
+    /** The name the caderno is CREATED with; it is found by slug afterwards. */
+    public const DEFAULT_NAME = 'Digibee — Contexto para flowSpec';
+
+    public function slug(): string
     {
         return (string) config('services.digibee.flowspec_context_notebook');
     }
 
     public function notebook(): ?Notebook
     {
-        return Notebook::query()->where('name', $this->name())->first();
+        return Notebook::query()->where('slug', $this->slug())->first();
     }
 
     /** @return Collection<int, DocumentationPage> */

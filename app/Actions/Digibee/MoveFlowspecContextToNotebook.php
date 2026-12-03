@@ -114,10 +114,8 @@ class MoveFlowspecContextToNotebook
 
     private function notebook(): Notebook
     {
-        $name = $this->context->name();
-
-        $notebook = Notebook::query()->where('name', $name)->first()
-            ?? Notebook::create(['name' => $name, 'slug' => Notebook::uniqueSlug($name, 'digibee-flowspec')]);
+        $notebook = $this->context->notebook()
+            ?? Notebook::create(['name' => FlowspecContextNotebook::DEFAULT_NAME, 'slug' => $this->context->slug()]);
 
         $solution = Solution::query()->whereFolded('name', 'digibee')->first();
 

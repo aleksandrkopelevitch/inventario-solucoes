@@ -33,9 +33,14 @@ class GetDigibeeFlowspecGuide implements Tool
         private readonly ConnectorReference $reference,
     ) {}
 
+    /**
+     * Documentation, not Integrations: every account that reads the
+     * documentation may write a flowSpec with its agent (the user's call,
+     * 2026-12-03), and Integrations would also open the production log tools.
+     */
     public function module(): ?AccessModule
     {
-        return AccessModule::Integrations;
+        return AccessModule::Documentation;
     }
 
     public function name(): string
@@ -74,7 +79,7 @@ class GetDigibeeFlowspecGuide implements Tool
 
         $guidelines = $this->context->guidelines();
         $sections[] = "## 3. Diretivas da casa\n\n" . ($guidelines->isEmpty()
-            ? "Nenhuma diretiva cadastrada (caderno \"{$this->context->name()}\", seção \"" . FlowspecContextNotebook::GUIDELINES . '").'
+            ? "Nenhuma diretiva cadastrada (caderno `{$this->context->slug()}`, seção \"" . FlowspecContextNotebook::GUIDELINES . '").'
             : $guidelines->map(fn (DocumentationPage $page) => "### {$page->title}\n\n" . trim((string) $page->documentation))->implode("\n\n"));
 
         $sections[] = "## 4. Catálogo de componentes permitidos\n\n```json\n"
