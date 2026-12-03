@@ -29,9 +29,14 @@ class GetDigibeeConnectorReference implements Tool
         private readonly TenantVocabulary $vocabulary,
     ) {}
 
+    /**
+     * Documentation, not Integrations: every account that reads the
+     * documentation may write a flowSpec with its agent (the user's call,
+     * 2026-12-03), and Integrations would also open the production log tools.
+     */
     public function module(): ?AccessModule
     {
-        return AccessModule::Integrations;
+        return AccessModule::Documentation;
     }
 
     public function name(): string

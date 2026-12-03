@@ -30,8 +30,11 @@ The Especialista em Integrações (`/flowspec`: a chat that generated a flowSpec
 then wrote it into a pipeline, deployed, tested and corrected it in rounds) was
 removed on 2026-12-03, by the user's decision, together with the "Logs Digibee"
 screen. A flowSpec is now written by the person's OWN agent (Claude and the
-like), and iSol is context only, through four MCP tools in the Integrations
-module (`App\Mcp\Tools\Digibee\`):
+like), and iSol is context only, through four MCP tools
+(`App\Mcp\Tools\Digibee\`) in the **Documentation** module — every account that
+reads the documentation may write a flowSpec with its agent (the user's call,
+2026-12-03). Not Integrations: that module also holds the production log
+tools, and opening it to everybody would open those too.
 
 - `get_digibee_flowspec_guide` — the platform rules
   (`resources/data/mcp/digibee-flowspec-guide.md`, the ten rules the old system
@@ -44,11 +47,13 @@ module (`App\Mcp\Tools\Digibee\`):
   `DigibeeFlowspecValidator`, exactly what the correction loop ran, with the
   normalized document handed back, since it carries the fixes.
 
-**The guidelines and the examples are a CADERNO**, "Digibee — Contexto para
-flowSpec" (`services.digibee.flowspec_context_notebook`), read by
-`App\Support\Digibee\FlowspecContextNotebook`: the children of its root pages
-"Diretivas" and "Exemplos", found by TITLE (renaming one hides it from the
-tools). `MoveFlowspecContextToNotebook` moved the two old tables there once, by
+**The guidelines and the examples are a CADERNO**, created as "Digibee —
+Contexto para flowSpec" and found by its SLUG
+(`services.digibee.flowspec_context_notebook`, `digibee-contexto-para-flowspec`)
+— it was renamed the day it was created, and the first version, which looked it
+up by name, went blind. `App\Support\Digibee\FlowspecContextNotebook` reads the
+children of its root pages "Diretivas" and "Exemplos", found by TITLE (renaming
+one of those still hides it). `MoveFlowspecContextToNotebook` moved the two old tables there once, by
 migration, before they were dropped; inactive rows went to "Inativos", which no
 tool serves. A caderno because the content is prose people edit, and an
 Editor's agent can edit it through `update_page`; the tools read it directly,

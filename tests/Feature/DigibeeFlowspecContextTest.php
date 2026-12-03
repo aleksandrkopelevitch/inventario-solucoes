@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Digibee\MoveFlowspecContextToNotebook;
+use App\Enums\AccessLevel;
 use App\Enums\AccessModule;
 use App\Mcp\Actor;
 use App\Mcp\ToolRegistry;
@@ -53,7 +54,7 @@ function legacyFlowspecTables(): void
 
 function contextNotebookWith(array $guidelines = [], array $examples = []): Notebook
 {
-    $notebook = Notebook::create(['name' => config('services.digibee.flowspec_context_notebook'), 'slug' => 'digibee-contexto']);
+    $notebook = Notebook::create(['name' => 'Contexto', 'slug' => config('services.digibee.flowspec_context_notebook')]);
     $pages = app(DocumentationPageService::class);
 
     foreach ([FlowspecContextNotebook::GUIDELINES => $guidelines, FlowspecContextNotebook::EXAMPLES => $examples] as $section => $children) {
@@ -101,12 +102,24 @@ it('makes no caderno when there was nothing to move', function () {
         ->and(Notebook::query()->count())->toBe(0);
 });
 
-it('offers the context tools to whoever reads Integrations, and only to them', function () {
+it('offers the context tools to every account that reads the documentation, without the log tools', function () {
     $names = fn (User $user) => array_map(fn ($tool) => $tool->name(), app(ToolRegistry::class)->all(Actor::fromUser($user)));
+    $closed = User::factory()->create();
+    $closed->setAccessLevel(AccessModule::Documentation, AccessLevel::None);
+    $closed->save();
 
-    expect($names(User::factory()->reader(AccessModule::Integrations)->create()))
+    // A brand-new account: Reader of the documentation, None in Integrations.
+    expect($names(User::factory()->create()))
         ->toContain('get_digibee_flowspec_guide', 'get_digibee_flowspec_example', 'get_digibee_connector_reference', 'validate_digibee_flowspec')
-        ->and($names(User::factory()->create()))->not->toContain('get_digibee_flowspec_guide');
+        ->not->toContain('search_digibee_logs')
+        ->and($names($closed))->not->toContain('get_digibee_flowspec_guide');
+});
+
+it('finds the caderno by its slug, so renaming it keeps the tools working', function () {
+    contextNotebookWith(['Nomeie pipelines em kebab-case' => 'Sempre `dominio-acao`.'])
+        ->update(['name' => 'Digibee • Documentação da plataforma']);
+
+    expect(digibeeContextMcp('get_digibee_flowspec_guide')['text'])->toContain('Sempre `dominio-acao`.');
 });
 
 it('hands over the rules, the house guidelines, the catalog and the example index', function () {

@@ -123,8 +123,10 @@ return [
 
         // The caderno that holds the house context for writing a flowSpec —
         // "Diretivas" and "Exemplos" (App\Support\Digibee\FlowspecContextNotebook).
-        // Found by name, like the docs caderno above.
-        'flowspec_context_notebook' => env('DIGIBEE_FLOWSPEC_CONTEXT_NOTEBOOK', 'Digibee — Contexto para flowSpec'),
+        // Found by SLUG, unlike the docs caderno above: people rename it (it was
+        // renamed the day it was created, which hid it from every tool), and a
+        // rename keeps the slug.
+        'flowspec_context_notebook' => env('DIGIBEE_FLOWSPEC_CONTEXT_NOTEBOOK', 'digibee-contexto-para-flowspec'),
 
         // digibeectl (Windows binary on a developer's machine, authenticated
         // against the real tenant) and where its export lands. The export is
