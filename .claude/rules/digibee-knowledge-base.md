@@ -316,7 +316,22 @@ that is documented, and Digibee's GitBook assistant says so when asked.
   does not retry them forever.
 
 It is a measuring instrument, not the feature: nothing reads these files, and
-the ingestion that replaces the session gets its own spec from them.
+the ingestion that replaces the session gets its own spec from them —
+`docs-and-specs/digibee-data-streaming.md`, written from the run of 2026-12-03
+(format, volume, what went wrong). Three of its findings matter beyond the
+spec:
+
+- **~3,760 executions and ~32,000 log lines a minute** on a weekday afternoon:
+  the 200 MB cap filled in two minutes. Anything reading this stream filters
+  per record BEFORE redacting or storing.
+- **The redactor missed `?apikey=` in a URL** (the platform echoes a caller's
+  `absoluteURI`). `LogRedactor` now masks a secret key in a query string too,
+  and `split-fiscal:rederive` ran over the stored rows by migration.
+- **The token stopped matching at 19:28 UTC from Digibee's side** (a rolling
+  change across its three collector replicas) and re-pasting it did not fix
+  it, while the stream's status read `down` even when every batch got a 200.
+  Neither the status nor a refusal-free log proves the stream is alive; only
+  batches arriving do.
 
 #### `digibee:mcp` — the same reads for a chat client, on stdio, local only
 

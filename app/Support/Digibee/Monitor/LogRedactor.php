@@ -44,6 +44,12 @@ final class LogRedactor
             '/(\\\\?"(?:' . self::PERSONAL_KEYS . ')\\\\?"\s*:\s*\\\\?")[^"\\\\]+(\\\\?")/i' => '$1[redacted]$2',
             '/(\\\\?"(?:' . self::PERSONAL_KEYS . ')\\\\?"\s*:\s*)\d{6,}/i'                  => '$1[redacted]',
             '/(<(' . self::SECRET_KEYS . ')>)[^<]+(<\/\2>)/i'                                => '$1[redacted]$3',
+            // A credential in a URL's query string: a pipeline's caller may
+            // authenticate with `?apikey=…`, and the platform echoes the whole
+            // `absoluteURI` back in the execution's request and response. Found
+            // in the Data Streaming capture of 2026-12-03, where the key rules
+            // above (which need a JSON key) let one through.
+            '/([?&](?:' . self::SECRET_KEYS . ')=)[^&#"\\\\\s]+/i' => '$1[redacted]',
             // Free text: a scheme followed by a credential, and bare JWTs.
             '/\b(Basic|Bearer)\s+[A-Za-z0-9._~+\/=-]{8,}/'                     => '$1 [redacted]',
             '/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/' => '[redacted-jwt]',
