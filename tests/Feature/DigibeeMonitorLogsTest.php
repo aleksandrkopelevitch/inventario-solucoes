@@ -366,6 +366,22 @@ it('masks the credentials and personal data seen in real production logs', funct
         ->toContain('"name":"Erica"');
 });
 
+it('masks a credential carried in a URL query string', function () {
+    // The shape the Data Streaming capture found: the platform echoes the
+    // caller's whole URL, `?apikey=` included, in the execution's response.
+    $response = ['absoluteURI' => 'http://{DIGIBEE_HOST}/pipeline/leomadeiras/v1/api-consulta?apikey=eiKlOaDOjSgAyzdO&debug=true'];
+    $redactor = new LogRedactor;
+
+    expect($redactor->json($response))
+        ->not->toContain('eiKlOaDOjSgAyzdO')
+        ->toContain('?apikey=[redacted]&debug=true');
+
+    // And as an escaped string inside a JSON string, one level deeper.
+    expect($redactor->json(['payload' => json_encode($response)]))->not->toContain('eiKlOaDOjSgAyzdO')
+        ->and($redactor->redact('GET /x?token=abc123def&access_token=zzz999yyy HTTP/1.1'))
+        ->toBe('GET /x?token=[redacted]&access_token=[redacted] HTTP/1.1');
+});
+
 it('masks keys inside JSON held in a JSON string, and numeric values', function () {
     // The shape of an execution payload: the response body is a JSON string.
     $payload = json_encode(['payload.response' => json_encode([
