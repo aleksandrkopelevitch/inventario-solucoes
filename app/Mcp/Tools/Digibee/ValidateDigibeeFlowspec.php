@@ -8,6 +8,7 @@ use App\Mcp\Actor;
 use App\Mcp\InvalidToolArguments;
 use App\Mcp\Tool;
 use App\Mcp\ToolResult;
+use App\Services\Flowspec\DigibeeFlowspecAdvisor;
 use App\Services\Flowspec\DigibeeFlowspecNormalizer;
 use App\Services\Flowspec\DigibeeFlowspecValidator;
 
@@ -19,6 +20,11 @@ use App\Services\Flowspec\DigibeeFlowspecValidator;
  * be delivered, since the fixes (fresh ids, positions, `step.` prefixes) are
  * applied to it.
  *
+ * Beside the errors it returns WARNINGS (`DigibeeFlowspecAdvisor`): defects
+ * the house paid for in test runs, which do not fail validation because they
+ * were never measured against the tenant's pipelines. The agent fixes each
+ * one or tells the person why it stays.
+ *
  * Reads nothing and writes nothing: the document arrives in the call and
  * leaves in the answer.
  */
@@ -27,6 +33,7 @@ class ValidateDigibeeFlowspec implements Tool
     public function __construct(
         private readonly DigibeeFlowspecNormalizer $normalizer,
         private readonly DigibeeFlowspecValidator $validator,
+        private readonly DigibeeFlowspecAdvisor $advisor,
     ) {}
 
     /**
@@ -57,7 +64,10 @@ class ValidateDigibeeFlowspec implements Tool
         choice, for-each, Double Braces, Object Store e credenciais literais. Antes de validar,
         conserta o que é mecânico (ids inválidos ou repetidos, posições ausentes, alias sem
         `step.`) e devolve o documento corrigido com a lista do que mudou — entregue o
-        documento corrigido. NÃO checa os nomes dentro de `params` (use
+        documento corrigido. Devolve também AVISOS: defeitos que a casa já viu em teste
+        (REST que lança exceção no status, Choice testando status que a saída de erro do REST
+        não tem, customError que não é JSON, log da entrada do trigger...). Aviso não reprova:
+        corrija cada um ou explique à pessoa por que ele fica. NÃO checa os nomes dentro de `params` (use
         get_digibee_connector_reference para isso).
 
         "target": "clipboard" (padrão) para um documento que será colado no canvas;
@@ -112,6 +122,7 @@ class ValidateDigibeeFlowspec implements Tool
             'valid'    => $result->passes(),
             'target'   => $target->value,
             'errors'   => $result->errors,
+            'warnings' => $this->advisor->warnings($normalized->document, $target),
             'fixes'    => $normalized->fixes,
             'document' => $normalized->fixes === [] ? null : $normalized->document,
             'note'     => $normalized->fixes === []

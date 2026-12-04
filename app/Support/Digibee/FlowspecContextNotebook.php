@@ -44,6 +44,15 @@ class FlowspecContextNotebook
 
     public const EXAMPLES = 'Exemplos';
 
+    /**
+     * Reference material read on demand (component templates, architecture
+     * patterns, BigQuery, known errors): what the `digibee-flowspec` skill
+     * kept in its `references/` folder, moved here on 2026-12-04. Too long
+     * to inline in every guide answer, so the guide lists the titles and
+     * `get_digibee_flowspec_reference` serves one.
+     */
+    public const REFERENCES = 'Referências';
+
     /** Inactive guidelines and examples the move kept, which no tool serves. */
     public const INACTIVE = 'Inativos';
 
@@ -95,12 +104,30 @@ class FlowspecContextNotebook
         return $this->section(self::EXAMPLES);
     }
 
+    /** @return Collection<int, DocumentationPage> */
+    public function references(): Collection
+    {
+        return $this->section(self::REFERENCES);
+    }
+
     /** One example by its page slug or its title, case and accents folded. */
     public function example(string $reference): ?DocumentationPage
     {
+        return $this->find($this->examples(), $reference);
+    }
+
+    /** One reference page by its slug or its title, case and accents folded. */
+    public function reference(string $reference): ?DocumentationPage
+    {
+        return $this->find($this->references(), $reference);
+    }
+
+    /** @param Collection<int, DocumentationPage> $pages */
+    private function find(Collection $pages, string $reference): ?DocumentationPage
+    {
         $wanted = Str::lower(Str::ascii(trim($reference)));
 
-        return $this->examples()->first(fn (DocumentationPage $page) => $page->slug === trim($reference)
+        return $pages->first(fn (DocumentationPage $page) => $page->slug === trim($reference)
             || Str::lower(Str::ascii($page->title)) === $wanted);
     }
 

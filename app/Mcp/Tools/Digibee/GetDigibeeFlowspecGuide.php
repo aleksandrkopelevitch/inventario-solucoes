@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 /**
  * The entry point for an agent writing a Digibee flowSpec: the platform rules
  * the validator enforces, the house guidelines, the component catalog, and an
- * index of what the other three `*_digibee_*` context tools can fetch.
+ * index of what the other four `*_digibee_*` context tools can fetch.
  *
  * It is what the Especialista em Integrações' system prompt used to be, now
  * that the agent writing the flowSpec is the person's own (removed
@@ -62,8 +62,9 @@ class GetDigibeeFlowspecGuide implements Tool
         dos exemplos reais disponíveis e o nome dos conectores com referência.
 
         Depois use get_digibee_connector_reference (parâmetros de cada conector),
-        get_digibee_flowspec_example (um pipeline real como modelo) e
-        validate_digibee_flowspec (antes de entregar). Não lê execuções nem logs: para isso
+        get_digibee_flowspec_example (um pipeline real como modelo),
+        get_digibee_flowspec_reference (modelos de componentes, padrões, BigQuery, erros
+        conhecidos) e validate_digibee_flowspec (antes de entregar). Não lê execuções nem logs: para isso
         são as ferramentas *_digibee_logs / *_digibee_execution*.
         TXT;
     }
@@ -90,14 +91,19 @@ class GetDigibeeFlowspecGuide implements Tool
             ? 'Nenhum exemplo cadastrado.'
             : $examples->map(fn (DocumentationPage $page) => "- `{$page->slug}` — {$page->title}: " . $this->summary($page))->implode("\n"));
 
+        $references = $this->context->references();
+        $sections[] = "## 6. Referências (get_digibee_flowspec_reference)\n\n" . ($references->isEmpty()
+            ? 'Nenhuma referência cadastrada.'
+            : $references->map(fn (DocumentationPage $page) => "- `{$page->slug}` — {$page->title}: " . $this->summary($page))->implode("\n"));
+
         $connectors = $this->reference->connectors();
-        $sections[] = "## 6. Conectores com referência (get_digibee_connector_reference)\n\n"
+        $sections[] = "## 7. Conectores com referência (get_digibee_connector_reference)\n\n"
             . ($connectors === [] ? 'Nenhuma referência gerada ainda.' : implode(', ', array_map(fn (string $c) => "`{$c}`", $connectors)) . '.');
 
         $docs = ImportDigibeeDocsNotebook::find()?->slug;
 
         if ($docs !== null) {
-            $sections[] = "## 7. Documentação da plataforma\n\nCaderno `{$docs}` — use search_documentation / get_documentation_page.";
+            $sections[] = "## 8. Documentação da plataforma\n\nCaderno `{$docs}` — use search_documentation / get_documentation_page.";
         }
 
         return ToolResult::text(implode("\n\n", $sections));

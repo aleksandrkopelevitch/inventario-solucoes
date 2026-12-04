@@ -30,7 +30,7 @@ The Especialista em Integrações (`/flowspec`: a chat that generated a flowSpec
 then wrote it into a pipeline, deployed, tested and corrected it in rounds) was
 removed on 2026-12-03, by the user's decision, together with the "Logs Digibee"
 screen. A flowSpec is now written by the person's OWN agent (Claude and the
-like), and iSol is context only, through four MCP tools
+like), and iSol is context only, through five MCP tools
 (`App\Mcp\Tools\Digibee\`) in the **Documentation** module — every account that
 reads the documentation may write a flowSpec with its agent (the user's call,
 2026-12-03). Not Integrations: that module also holds the production log
@@ -43,9 +43,13 @@ tools, and opening it to everybody would open those too.
   the connectors that have a reference.
 - `get_digibee_flowspec_example` — one real pipeline, whole.
 - `get_digibee_connector_reference` — the card + tenant-usage pair (below).
+- `get_digibee_flowspec_reference` — one page of the "Referências" section
+  (component templates, architecture patterns, BigQuery, known errors), served
+  on demand because it is too long to ride on every guide answer.
 - `validate_digibee_flowspec` — `DigibeeFlowspecNormalizer` then
   `DigibeeFlowspecValidator`, exactly what the correction loop ran, with the
-  normalized document handed back, since it carries the fixes.
+  normalized document handed back, since it carries the fixes — plus
+  `DigibeeFlowspecAdvisor`'s WARNINGS (below).
 
 **The guidelines and the examples live in a CADERNO PAGE**: the "flow-spec"
 page of the platform docs caderno (`digibee-documentacao-da-plataforma`), found
@@ -65,6 +69,29 @@ migration, before they were dropped; inactive rows went to "Inativos", which no
 tool serves. A caderno because the content is prose people edit, and an
 Editor's agent can edit it through `update_page`; the tools read it directly,
 not through `ReadableNotebooks`, so it serves without being published.
+
+**The team's Claude Desktop skill `digibee-flowspec` was folded in on
+2026-12-04** (the user's decision): its rules became pages of "Diretivas", its
+`references/` folder the "Referências" section, and the checks of its
+`validate_flowspec.py` that the validator did not already make became
+`App\Services\Flowspec\DigibeeFlowspecAdvisor`. The skill is reduced to a
+pointer at these tools, so there is one source. Two things decided there:
+
+- **The advisor WARNS, it never fails validation.** Its rules were learned from
+  defects in test runs (REST throwing on a status, a choice testing a status the
+  REST error output does not carry, a `customError` that does not parse, the
+  trigger envelope logged at the entry...), not measured against the tenant's
+  201 pipelines the way the validator's errors were — and twice a rule written
+  that way rejected pipelines that were already right. The skill's "maxRetry
+  must be a number" was left out because the tenant's own pipelines contradict
+  it, and `customError: "{{ message.$ }}"` (the commonest real one) is not
+  reported as unparseable.
+- **Field evidence beat the docs on the Script alias.** Digibee lists Script
+  among the connectors with an Alias, and the skill saw
+  `{{ step.<script-alias>.campo }}` resolve to null in a real run; the
+  guidelines and rule 7 of the guide now say to read `{{ message.output }}`
+  right after a Script and to carry data forward by Session Management
+  (PUT, then GET, which merges) rather than by alias in body/header/URL.
 
 What is still true of the corpus below: the component catalog is 34 names and
 15 step types, and `DigibeeFlowspecValidator` checks `params` in exactly two
