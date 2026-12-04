@@ -37,9 +37,9 @@ as eleven read-only tools (`App\Mcp\ToolRegistry` — one of them,
 `get_code_documentation_guide`, reads no record: it is the playbook and the
 `{% uml %}` syntax, see `.claude/rules/doc-uml.md`) — and, since 2026-11-17, lets a
 PERSON who is an Editor create and edit the catalog and the cadernos through
-fifteen write tools (§ Writing, below) — plus four flowSpec CONTEXT tools
+fifteen write tools (§ Writing, below) — plus five flowSpec CONTEXT tools
 since 2026-12-03 (`App\Mcp\Tools\Digibee\*`, Documentation module: rules,
-guidelines, examples, connector reference, validator — read-only, this app's
+guidelines, examples, references, connector reference, validator — read-only, this app's
 data; see `.claude/rules/digibee-knowledge-base.md`) and, since 2026-11-06, the
 four Digibee logs tools (Integrations module), which
 are the ONE exception to "this app's database and nothing beyond it": they

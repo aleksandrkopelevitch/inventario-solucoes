@@ -1188,7 +1188,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   conector aceita, pela documentação oficial, e como a Leo Madeiras escreve
   aquilo nos pipelines reais — ver "Base de conhecimento Digibee" em "Notas
   técnicas") e `validate_digibee_flowspec` (normaliza o que é mecânico e aponta
-  o resto). As **diretivas** e os **exemplos** vivem na página "flow-spec" do
+  o resto). As **diretivas**, os **exemplos** e as **referências** (modelos de componentes, padrões de arquitetura, BigQuery, erros conhecidos — servidas sob demanda por `get_digibee_flowspec_reference`) vivem na página "flow-spec" do
   caderno "Digibee — Documentação da plataforma" (subpáginas "Diretivas" e
   "Exemplos"), editada como qualquer documentação; as ferramentas acham o
   caderno e a página pelo slug (`digibee-documentacao-da-plataforma/flow-spec`,

@@ -9,6 +9,7 @@ use App\Models\McpToken;
 use App\Models\Notebook;
 use App\Models\User;
 use App\Services\DocumentationPageService;
+use App\Services\Flowspec\DigibeeFlowspecAdvisor;
 use App\Support\Digibee\FlowspecContextNotebook;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -53,13 +54,13 @@ function legacyFlowspecTables(): void
 }
 
 /** The production shape: the sections under the "flow-spec" page of the platform docs caderno. */
-function contextNotebookWith(array $guidelines = [], array $examples = []): Notebook
+function contextNotebookWith(array $guidelines = [], array $examples = [], array $references = []): Notebook
 {
     $notebook = Notebook::create(['name' => 'Digibee — Documentação da plataforma', 'slug' => config('services.digibee.flowspec_context.notebook')]);
     $pages = app(DocumentationPageService::class);
     $root = config('services.digibee.flowspec_context.page') === '' ? null : $pages->create($notebook, 'Flow Spec');
 
-    foreach ([FlowspecContextNotebook::GUIDELINES => $guidelines, FlowspecContextNotebook::EXAMPLES => $examples] as $section => $children) {
+    foreach ([FlowspecContextNotebook::GUIDELINES => $guidelines, FlowspecContextNotebook::EXAMPLES => $examples, FlowspecContextNotebook::REFERENCES => $references] as $section => $children) {
         $parent = $pages->create($notebook, $section, $root);
 
         foreach ($children as $title => $text) {
@@ -113,7 +114,7 @@ it('offers the context tools to every account that reads the documentation, with
 
     // A brand-new account: Reader of the documentation, None in Integrations.
     expect($names(User::factory()->create()))
-        ->toContain('get_digibee_flowspec_guide', 'get_digibee_flowspec_example', 'get_digibee_connector_reference', 'validate_digibee_flowspec')
+        ->toContain('get_digibee_flowspec_guide', 'get_digibee_flowspec_example', 'get_digibee_flowspec_reference', 'get_digibee_connector_reference', 'validate_digibee_flowspec')
         ->not->toContain('search_digibee_logs')
         ->and($names($closed))->not->toContain('get_digibee_flowspec_guide');
 });
@@ -191,4 +192,44 @@ it('validates a flowSpec, fixing what is mechanical and reporting the rest', fun
 
     $text = digibeeContextMcp('validate_digibee_flowspec', ['document' => '{isto não é json']);
     expect($text['isError'])->toBeTrue()->and($text['text'])->toContain('não é um JSON válido');
+});
+
+it('lists the references in the guide and serves one on demand', function () {
+    contextNotebookWith([], [], ['Erros conhecidos' => "Mensagem → causa → correção.\n\n| a | b |"]);
+
+    expect(digibeeContextMcp('get_digibee_flowspec_guide')['text'])->toContain('## 6. Referências', '`erros-conhecidos` — Erros conhecidos: Mensagem → causa → correção.')
+        ->and(digibeeContextMcp('get_digibee_flowspec_reference', ['reference' => 'erros conhecidos'])['text'])->toContain('| a | b |');
+
+    $miss = digibeeContextMcp('get_digibee_flowspec_reference', ['reference' => 'kafka']);
+    expect($miss['isError'])->toBeTrue()->and($miss['text'])->toContain('erros-conhecidos');
+});
+
+it('warns about the defects the house already paid for, without failing validation', function () {
+    $root = 'disconnected-root:' . fake()->uuid();
+    $rest = fake()->uuid();
+    $document = ['meta' => [], 'flowSpec' => [
+        $root => [
+            ['type' => 'connector', 'name' => 'log-connector', 'id' => fake()->uuid(), 'params' => ['message' => 'Entrada {{ message.$ }}', 'logLevel' => 'INFO']],
+            ['type' => 'connector', 'name' => 'rest-connector-v2', 'id' => $rest, 'params' => ['url' => '{{ global.url-base-scl }}/x', 'operation' => 'POST', 'stopOnClientError' => true, 'stopOnServerError' => false]],
+            ['type' => 'choice', 'name' => '', 'id' => fake()->uuid(), 'when' => [['target' => 'erro', 'jsonPath' => '$.[?(@.status == 404)]']], 'otherwise' => 'erro'],
+        ],
+        'erro' => [
+            ['type' => 'connector', 'name' => 'throw-error-connector', 'id' => fake()->uuid(), 'params' => ['customErrorEnabled' => true, 'customError' => 'Deu erro']],
+        ],
+    ]];
+
+    $data = json_decode(digibeeContextMcp('validate_digibee_flowspec', ['document' => $document])['text'], true);
+    $warnings = implode("\n", $data['warnings']);
+
+    expect($data['valid'])->toBeTrue()
+        ->and($warnings)->toContain('stopOnClientError', 'traz `code`, não `status`', '`customError` não é JSON válido', 'log de `{{ message.$ }}` na entrada');
+});
+
+it('does not warn about a customError that is a whole Double Braces expression', function () {
+    $root = 'disconnected-root:' . fake()->uuid();
+    $document = ['meta' => [], 'flowSpec' => [$root => [
+        ['type' => 'connector', 'name' => 'throw-error-connector', 'id' => fake()->uuid(), 'params' => ['customErrorEnabled' => true, 'customError' => '{"code": 502, "error": {{ message.body }}}']],
+    ]]];
+
+    expect(app(DigibeeFlowspecAdvisor::class)->warnings($document))->toBe([]);
 });

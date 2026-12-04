@@ -58,6 +58,7 @@ class ToolRegistry
         Tools\Digibee\GetDigibeeExecution::class,
         Tools\Digibee\GetDigibeeFlowspecGuide::class,
         Tools\Digibee\GetDigibeeFlowspecExample::class,
+        Tools\Digibee\GetDigibeeFlowspecReference::class,
         Tools\Digibee\GetDigibeeConnectorReference::class,
         Tools\Digibee\ValidateDigibeeFlowspec::class,
     ];
