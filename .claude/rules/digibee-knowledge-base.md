@@ -93,6 +93,15 @@ pointer at these tools, so there is one source. Two things decided there:
   right after a Script and to carry data forward by Session Management
   (PUT, then GET, which merges) rather than by alias in body/header/URL.
 
+**Every change that alters what an agent does gets a dated entry in the
+"Novidades" page** (slug `novidades`, first page of "Referências"): a new or
+rewritten guideline, a corrected example, a validator or advisor rule, a change
+to the guide's rules in `resources/data/mcp/digibee-flowspec-guide.md`. Nothing
+else records what changed — the content is caderno data, not git history — and
+the first time somebody asked a client "what is new in /digibee-flowspec", it
+could only guess from the current text. Being a reference page, it is listed by
+the guide and served by `get_digibee_flowspec_reference` with no code of its own.
+
 What is still true of the corpus below: the component catalog is 34 names and
 15 step types, and `DigibeeFlowspecValidator` checks `params` in exactly two
 places — a track branch's `onProcess`/`onException`, and the Object Store
