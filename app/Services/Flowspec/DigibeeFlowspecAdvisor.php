@@ -26,12 +26,14 @@ use Illuminate\Support\Arr;
  * branch references, literal credentials, Double Braces scopes) is not
  * repeated here; nor is the skill's "maxRetry must be a number", which the
  * tenant's own pipelines contradict.
+ *
+ * It must never throw: it runs on every validation, on documents the
+ * validator may be about to reject, so every value it reads from the document
+ * goes through text() rather than a cast.
  */
 class DigibeeFlowspecAdvisor
 {
     private const SUBFLOW_CONNECTORS = ['block-execution-connector', 'do-while-connector', 'retry-connector', 'for-each-connector'];
-
-    private const CANONICAL_2XX = '$.[?(@.status>=200&&@.status<=299)]';
 
     private const REST_REQUEST_PARAMS = ['url', 'headers', 'body', 'queryParams'];
 
@@ -53,8 +55,8 @@ class DigibeeFlowspecAdvisor
 
         foreach ($spec->branches as $branch => $steps) {
             foreach ($steps as $index => $step) {
-                $label = '"' . ($step['stepName'] ?? $step['id'] ?? '?') . "\" ({$branch})";
-                $name = (string) ($step['name'] ?? '');
+                $label = $this->label($step, (string) $branch);
+                $name = $this->text($step['name'] ?? null);
                 $params = is_array($step['params'] ?? null) ? $step['params'] : [];
                 $next = $steps[$index + 1] ?? null;
 
@@ -90,7 +92,7 @@ class DigibeeFlowspecAdvisor
                     }
                 }
 
-                if (($step['type'] ?? null) === 'capsule' && str_contains((string) ($step['name'] ?? ''), 'add-item-to-session-array')) {
+                if (($step['type'] ?? null) === 'capsule' && str_contains($name, 'add-item-to-session-array')) {
                     $warnings[] = "{$label}: a cápsula add-item-to-session-array relê e regrava o array inteiro a cada item — custo quadrático em loop; grave por página.";
                 }
 
@@ -130,16 +132,14 @@ class DigibeeFlowspecAdvisor
         }
 
         foreach (self::REST_REQUEST_PARAMS as $key) {
-            if (preg_match('/\{\{\s*step\./', (string) ($params[$key] ?? ''))) {
+            if (preg_match('/\{\{\s*step\./', $this->text($params[$key] ?? null))) {
                 $warnings[] = "{$label}: `{{ step.* }}` em `{$key}` — prefira `{{ message.* }}` reidratado por Session Management (o alias não resolve em todo conector).";
             }
         }
 
         if (($next['type'] ?? null) === 'choice') {
             foreach ((array) ($next['when'] ?? []) as $condition) {
-                $path = str_replace(' ', '', (string) ($condition['jsonPath'] ?? ''));
-
-                if (str_contains($path, '@.status') && $path !== self::CANONICAL_2XX) {
+                if ($this->testsStatusOutside2xx($this->text($condition['jsonPath'] ?? null))) {
                     $warnings[] = "{$label}: o Choice logo depois testa um status fora da faixa 2xx, mas a saída de ERRO do REST V2 traz `code`, não `status`. Normalize antes com um JSLT (`\"status\": if (.status != null) .status else .code`).";
 
                     break;
@@ -151,7 +151,7 @@ class DigibeeFlowspecAdvisor
             $warnings[] = "{$label}: REST V2 sem step seguinte para avaliar a resposta.";
         }
 
-        if (str_contains((string) ($params['headers'] ?? ''), 'x-www-form-urlencoded')) {
+        if (str_contains($this->text($params['headers'] ?? null), 'x-www-form-urlencoded')) {
             if (($params['rawMode'] ?? null) !== true) {
                 $warnings[] = "{$label}: form-urlencoded sem `rawMode: true` — o formato comprovado é rawMode com o body em string (`grant_type=client_credentials`).";
             } elseif (in_array($step['description'] ?? null, [null, ''], true)) {
@@ -159,9 +159,56 @@ class DigibeeFlowspecAdvisor
             }
         }
 
-        if (($params['rawMode'] ?? null) === true && ! str_contains((string) Arr::get($next ?? [], 'params.jsltExpr', ''), 'from-json')) {
+        if (($params['rawMode'] ?? null) === true && ! str_contains($this->text(Arr::get($next ?? [], 'params.jsltExpr')), 'from-json')) {
             $warnings[] = "{$label}: com `rawMode: true` a resposta chega como STRING em `body`; o step seguinte deveria ser um JSLT com `from-json(.body, fallback)`.";
         }
+    }
+
+    /**
+     * Whether a Choice condition straight after a REST V2 can match a status
+     * outside 2xx — the defect, since the REST error output carries `code`
+     * and no `status`, so only a test confined to 2xx (which the success
+     * output answers) works there. `== 200`, `>= 200 && < 300` and the
+     * house's `>= 200 && <= 299` all are: each `||` alternative that names
+     * `@.status` is read as the interval its comparisons allow. A mention
+     * this cannot bound (`!=`, `=~`, `in`, a bare existence test) still
+     * counts as the defect, as every non-canonical spelling did before.
+     */
+    private function testsStatusOutside2xx(string $jsonPath): bool
+    {
+        foreach (explode('||', $jsonPath) as $alternative) {
+            $mentions = preg_match_all('/@\.status\b/', $alternative);
+            preg_match_all('/@\.status\b\s*(==|>=|<=|>|<)\s*[\'"]?(\d+)/', $alternative, $comparisons, PREG_SET_ORDER);
+
+            if ($mentions === 0) {
+                continue;
+            }
+
+            if (count($comparisons) < $mentions) {
+                return true;
+            }
+
+            [$low, $high] = [PHP_INT_MIN, PHP_INT_MAX];
+
+            foreach ($comparisons as [, $operator, $number]) {
+                $low = match ($operator) {
+                    '==', '>=' => max($low, (int) $number),
+                    '>'        => max($low, (int) $number + 1),
+                    default    => $low,
+                };
+                $high = match ($operator) {
+                    '==', '<=' => min($high, (int) $number),
+                    '<'        => min($high, (int) $number - 1),
+                    default    => $high,
+                };
+            }
+
+            if ($low < 200 || $high > 299) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -179,7 +226,7 @@ class DigibeeFlowspecAdvisor
         // `{{ message.$ }}` alone neutralizes to `null`, which parses: it is
         // the commonest real customError (it renders the object at runtime),
         // so only a parse FAILURE is reported, never a non-object.
-        $decoded = json_decode($this->neutralized((string) ($params['customError'] ?? '')), true);
+        $decoded = json_decode($this->neutralized($this->text($params['customError'] ?? null)), true);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             $warnings[] = "{$label}: `customError` não é JSON válido — a Digibee faz parse dele e falha com `Could not parse double braces parameter customError` (inclusive dentro de subfluxo).";
@@ -198,7 +245,7 @@ class DigibeeFlowspecAdvisor
      */
     private function subflow(FlowspecDocument $spec, string $name, array $params, string $label, array &$warnings): void
     {
-        $process = $spec->branches[(string) ($params['onProcess'] ?? '')] ?? [];
+        $process = $spec->branches[$this->text($params['onProcess'] ?? null)] ?? [];
 
         if ($name === 'retry-connector' && array_filter($process, fn (array $step) => ($step['name'] ?? null) === 'rest-connector-v2') !== []) {
             $warnings[] = "{$label}: Retry Connector envolvendo REST V2 — em teste ele reexecutou num 404 sem respeitar a espera; use o retry nativo do REST (`retry`, `maxRetry`, `waitNextRetry`, `advanced: true`).";
@@ -225,17 +272,19 @@ class DigibeeFlowspecAdvisor
     private function expressions(array $step, array $params, string $name, string $label, array &$warnings): void
     {
         $text = (string) json_encode($step, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $jslt = (string) ($params['jsltExpr'] ?? '');
+        $jslt = $this->text($params['jsltExpr'] ?? null);
 
         if (preg_match('/\{\{[^}]*isEmpty\(/', $text)) {
             $warnings[] = "{$label}: `isEmpty()` não é suportado em Double Braces; use `size() == 0` no JSLT ou jsonPath no Choice.";
         }
 
-        if (preg_match('/\bboolean\s*\(/', $jslt)) {
+        // A JSLT name may contain `-` and `:`, which `\b` treats as a
+        // boundary: `is-boolean(` (a real, correct function) would match.
+        if (preg_match('/(?<![\w:-])boolean\s*\(/', $jslt)) {
             $warnings[] = "{$label}: `boolean()` no JSLT devolve true para qualquer string não vazia (`boolean(\"false\")` é true); compare com `== \"true\"`.";
         }
 
-        if (preg_match('/\bpad-(left|right)\s*\(/', $jslt)) {
+        if (preg_match('/(?<![\w:-])pad-(left|right)\s*\(/', $jslt)) {
             $warnings[] = "{$label}: `pad-left`/`pad-right` não existem no JSLT; use concatenação + slice.";
         }
 
@@ -247,7 +296,7 @@ class DigibeeFlowspecAdvisor
             $warnings[] = "{$label}: consulta BigQuery sem `location` — o job falha ou nasce na região errada (os datasets da casa estão em `us-east1`).";
         }
 
-        if ($name === 'log-connector' && preg_match('/^\s*\{\{[^}]*\}\}\s*$/', (string) ($params['message'] ?? ''))) {
+        if ($name === 'log-connector' && preg_match('/^\s*\{\{[^}]*\}\}\s*$/', $this->text($params['message'] ?? null))) {
             $warnings[] = "{$label}: log só com Double Braces — se a expressão der null o conector falha; inclua texto literal.";
         }
     }
@@ -271,17 +320,17 @@ class DigibeeFlowspecAdvisor
             // Only the steps that still see the envelope: logs pass the
             // message through, and the first anything else replaces it.
             foreach ($steps as $step) {
-                $label = '"' . ($step['stepName'] ?? $step['id'] ?? '?') . '" (entrada)';
+                $label = $this->label($step, 'entrada');
 
                 if (($step['name'] ?? null) === 'log-connector') {
-                    if (str_contains((string) Arr::get($step, 'params.message', ''), 'message.$')) {
+                    if (str_contains($this->text(Arr::get($step, 'params.message')), 'message.$')) {
                         $warnings[] = "{$label}: log de `{{ message.$ }}` na entrada — publicada, a pipeline recebe o envelope do trigger com os headers e a apikey no `absoluteURI`; logue o que o primeiro JSLT extraiu.";
                     }
 
                     continue;
                 }
 
-                if (($step['name'] ?? null) === 'jslt-connector' && ! str_contains((string) Arr::get($step, 'params.jsltExpr', ''), '.body')) {
+                if (($step['name'] ?? null) === 'jslt-connector' && ! str_contains($this->text(Arr::get($step, 'params.jsltExpr')), '.body')) {
                     $warnings[] = "{$label}: o primeiro JSLT não lê `.body` — publicada, a pipeline recebe o payload em `message.body`; leia dos dois jeitos (`let req = if (is-object(.body)) .body else .`).";
                 }
 
@@ -314,14 +363,37 @@ class DigibeeFlowspecAdvisor
             foreach ($spec->branches[$branch] as $step) {
                 if (($step['type'] ?? null) === 'choice') {
                     foreach ((array) ($step['when'] ?? []) as $condition) {
-                        $stack[] = (string) ($condition['target'] ?? '');
+                        $stack[] = $this->text($condition['target'] ?? null);
                     }
-                    $stack[] = (string) ($step['otherwise'] ?? '');
+                    $stack[] = $this->text($step['otherwise'] ?? null);
                 }
             }
         }
 
         return $seen;
+    }
+
+    /** @param array<string, mixed> $step */
+    private function label(array $step, string $where): string
+    {
+        return '"' . $this->text($step['stepName'] ?? $step['id'] ?? '?') . "\" ({$where})";
+    }
+
+    /**
+     * A document value as text. An agent sometimes writes a string field as
+     * JSON (`headers` or `customError` as an object): encoded, it is still
+     * searched, where a cast raises "Array to string conversion", which the
+     * request turns into an exception and the whole validation into an
+     * internal error.
+     */
+    private function text(mixed $value): string
+    {
+        return match (true) {
+            is_string($value) => $value,
+            $value === null   => '',
+            is_scalar($value) => (string) $value,
+            default           => (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+        };
     }
 
     /** Double Braces replaced by `null`, so the JSON around them can be parsed. */

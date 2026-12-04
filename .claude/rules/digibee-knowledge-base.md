@@ -86,6 +86,17 @@ pointer at these tools, so there is one source. Two things decided there:
   must be a number" was left out because the tenant's own pipelines contradict
   it, and `customError: "{{ message.$ }}"` (the commonest real one) is not
   reported as unparseable.
+- **The advisor must never throw, and a warning must be one the agent can
+  trust.** It runs on every validation, including documents the validator is
+  about to reject, so it reads every document value through its `text()` (an
+  object is JSON-encoded and still searched) rather than casting: a `headers`
+  written as an object once turned the whole `validate_digibee_flowspec` answer
+  into an internal error. And a false warning gets "fixed": the agent changes
+  a correct pipeline to silence it. Three were found in review on 2026-12-04
+  — `is-boolean()` taken for `boolean()`, and every 2xx test after a REST
+  except the house's exact spelling (`== 200`, `< 300`) reported as testing a
+  status outside 2xx — so a check matches the defect, not a lookalike, and gets
+  a dataset of the near misses in `DigibeeFlowspecContextTest`.
 - **Field evidence beat the docs on the Script alias.** Digibee lists Script
   among the connectors with an Alias, and the skill saw
   `{{ step.<script-alias>.campo }}` resolve to null in a real run; the
