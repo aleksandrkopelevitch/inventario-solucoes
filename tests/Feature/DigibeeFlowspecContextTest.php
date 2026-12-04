@@ -233,3 +233,63 @@ it('does not warn about a customError that is a whole Double Braces expression',
 
     expect(app(DigibeeFlowspecAdvisor::class)->warnings($document))->toBe([]);
 });
+
+it('reads a param written as an object instead of failing the whole validation', function () {
+    $root = 'disconnected-root:' . fake()->uuid();
+    $document = ['meta' => [], 'flowSpec' => [
+        $root => [
+            ['type' => 'connector', 'name' => 'rest-connector-v2', 'id' => fake()->uuid(), 'params' => ['url' => 'https://x', 'operation' => 'POST', 'headers' => ['Content-Type' => 'application/x-www-form-urlencoded'], 'stopOnClientError' => false, 'stopOnServerError' => false]],
+            ['type' => 'connector', 'name' => 'throw-error-connector', 'id' => fake()->uuid(), 'params' => ['customErrorEnabled' => true, 'customError' => ['code' => 502, 'error' => '{{ message.body }}']]],
+        ],
+    ]];
+
+    $answer = digibeeContextMcp('validate_digibee_flowspec', ['document' => $document]);
+    $warnings = implode("\n", json_decode($answer['text'], true)['warnings']);
+
+    // The object is still read: the form-urlencoded in it is seen, and the
+    // customError parses and has its numeric code.
+    expect($answer['isError'])->toBeFalse()
+        ->and($warnings)->toContain('form-urlencoded sem `rawMode: true`')
+        ->not->toContain('customError');
+});
+
+it('tells the JSLT functions that lie apart from the real ones sharing their name', function (string $call, bool $warned) {
+    $root = 'disconnected-root:' . fake()->uuid();
+    $document = ['meta' => [], 'flowSpec' => [$root => [
+        ['type' => 'connector', 'name' => 'jslt-connector', 'id' => fake()->uuid(), 'params' => ['payload' => '{{ message.$ }}', 'jsltExpr' => "let req = if (is-object(.body)) .body else .\n{ \"x\": {$call} }"]],
+    ]]];
+
+    expect(app(DigibeeFlowspecAdvisor::class)->warnings($document))->toHaveCount($warned ? 1 : 0);
+})->with([
+    'boolean()'             => ['boolean($req.flag)', true],
+    'is-boolean()'          => ['is-boolean($req.flag)', false],
+    'pad-left()'            => ['pad-left($req.n, 5, "0")', true],
+    'a function of its own' => ['my-pad-left($req.n)', false],
+]);
+
+it('accepts any 2xx test right after a REST, and only that', function (string $jsonPath, bool $warned) {
+    $root = 'disconnected-root:' . fake()->uuid();
+    $document = ['meta' => [], 'flowSpec' => [$root => [
+        ['type' => 'connector', 'name' => 'rest-connector-v2', 'id' => fake()->uuid(), 'params' => ['url' => 'https://x', 'operation' => 'GET', 'stopOnClientError' => false, 'stopOnServerError' => false]],
+        ['type' => 'choice', 'name' => '', 'id' => fake()->uuid(), 'when' => [['target' => 'ok', 'jsonPath' => $jsonPath]], 'otherwise' => 'ok'],
+    ]]];
+
+    $warnings = app(DigibeeFlowspecAdvisor::class)->warnings($document);
+
+    expect($warnings)->toHaveCount($warned ? 1 : 0);
+
+    if ($warned) {
+        expect($warnings[0])->toContain('traz `code`, não `status`');
+    }
+})->with([
+    'the house spelling'  => ['$.[?(@.status >= 200 && @.status <= 299)]', false],
+    'an open upper bound' => ['$.[?(@.status>=200 && @.status<300)]', false],
+    'one status'          => ['$.[?(@.status == 201)]', false],
+    'either of two'       => ['$.[?(@.status == 200 || @.status == 204)]', false],
+    'a non-status field'  => ['$.[?(@.statusCode == 404)]', false],
+    'a 404'               => ['$.[?(@.status == 404)]', true],
+    'everything from 400' => ['$.[?(@.status >= 400)]', true],
+    'a 2xx or a 404'      => ['$.[?(@.status == 200 || @.status == 404)]', true],
+    'a negation'          => ['$.[?(@.status != 200)]', true],
+    'a regex'             => ['$.[?(@.status =~ /4.*/)]', true],
+]);
