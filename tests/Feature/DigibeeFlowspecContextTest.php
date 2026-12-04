@@ -52,13 +52,15 @@ function legacyFlowspecTables(): void
     });
 }
 
+/** The production shape: the sections under the "flow-spec" page of the platform docs caderno. */
 function contextNotebookWith(array $guidelines = [], array $examples = []): Notebook
 {
-    $notebook = Notebook::create(['name' => 'Contexto', 'slug' => config('services.digibee.flowspec_context_notebook')]);
+    $notebook = Notebook::create(['name' => 'Digibee — Documentação da plataforma', 'slug' => config('services.digibee.flowspec_context.notebook')]);
     $pages = app(DocumentationPageService::class);
+    $root = config('services.digibee.flowspec_context.page') === '' ? null : $pages->create($notebook, 'Flow Spec');
 
     foreach ([FlowspecContextNotebook::GUIDELINES => $guidelines, FlowspecContextNotebook::EXAMPLES => $examples] as $section => $children) {
-        $parent = $pages->create($notebook, $section);
+        $parent = $pages->create($notebook, $section, $root);
 
         foreach ($children as $title => $text) {
             $page = $pages->create($notebook, $title, $parent);
@@ -92,7 +94,8 @@ it('moves every guideline and example into the caderno, keeping the inactive one
 
     expect($counts)->toBe(['guidelines' => 1, 'examples' => 1, 'inactive' => 1])
         ->and($again)->toBe($counts)
-        ->and($context->notebook()->pages()->count())->toBe(6)
+        ->and($context->root()->slug)->toBe('flow-spec')
+        ->and($context->notebook()->pages()->count())->toBe(7)
         ->and($context->guidelines()->pluck('title')->all())->toBe(['Nomeie pipelines em kebab-case'])
         ->and($example->documentation)->toContain('Baixa um arquivo do SFTP.', '`sftp-connector`', '"disconnected-root:1"', '```json');
 });
@@ -115,11 +118,25 @@ it('offers the context tools to every account that reads the documentation, with
         ->and($names($closed))->not->toContain('get_digibee_flowspec_guide');
 });
 
-it('finds the caderno by its slug, so renaming it keeps the tools working', function () {
-    contextNotebookWith(['Nomeie pipelines em kebab-case' => 'Sempre `dominio-acao`.'])
-        ->update(['name' => 'Digibee • Documentação da plataforma']);
+it('finds the caderno and its page by slug, so renaming them keeps the tools working', function () {
+    $notebook = contextNotebookWith(['Nomeie pipelines em kebab-case' => 'Sempre `dominio-acao`.']);
+    $notebook->update(['name' => 'Outro nome']);
+    $notebook->pages()->where('slug', 'flow-spec')->sole()->update(['title' => 'flowSpec']);
 
     expect(digibeeContextMcp('get_digibee_flowspec_guide')['text'])->toContain('Sempre `dominio-acao`.');
+});
+
+it('ignores sections outside the configured page, and reads root sections when no page is configured', function () {
+    $notebook = Notebook::create(['name' => 'Docs', 'slug' => config('services.digibee.flowspec_context.notebook')]);
+    $pages = app(DocumentationPageService::class);
+    $pages->create($notebook, 'Nomeie pipelines', $pages->create($notebook, FlowspecContextNotebook::GUIDELINES));
+    $context = app(FlowspecContextNotebook::class);
+
+    expect($context->guidelines())->toBeEmpty();
+
+    config(['services.digibee.flowspec_context.page' => '']);
+
+    expect($context->guidelines()->pluck('title')->all())->toBe(['Nomeie pipelines']);
 });
 
 it('hands over the rules, the house guidelines, the catalog and the example index', function () {

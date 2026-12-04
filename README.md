@@ -1188,13 +1188,16 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   conector aceita, pela documentação oficial, e como a Leo Madeiras escreve
   aquilo nos pipelines reais — ver "Base de conhecimento Digibee" em "Notas
   técnicas") e `validate_digibee_flowspec` (normaliza o que é mecânico e aponta
-  o resto). As **diretivas** e os **exemplos** vivem num caderno, "Digibee —
-  Contexto para flowSpec" (seções "Diretivas" e "Exemplos"), editado como
-  qualquer documentação; as ferramentas o acham pelo slug
-  (`digibee-contexto-para-flowspec`), então renomear não quebra nada. Até 2026-12-03 havia aqui o **Especialista em
+  o resto). As **diretivas** e os **exemplos** vivem na página "flow-spec" do
+  caderno "Digibee — Documentação da plataforma" (subpáginas "Diretivas" e
+  "Exemplos"), editada como qualquer documentação; as ferramentas acham o
+  caderno e a página pelo slug (`digibee-documentacao-da-plataforma/flow-spec`,
+  configurável em `DIGIBEE_FLOWSPEC_CONTEXT_NOTEBOOK` / `_PAGE`), então
+  renomear não quebra nada, e a importação diária do manual não apaga páginas
+  que não fez. Até 2026-12-03 havia aqui o **Especialista em
   Integrações** (`/flowspec`), um chat que gerava o flowSpec e o escrevia,
   implantava e testava num pipeline; ele foi removido, e as diretivas e os
-  exemplos dele foram para esse caderno.
+  exemplos dele foram para essa página.
 - **Cadernos** (`/notebooks`): o catálogo. Um card por caderno com quanto dele
   está escrito e as soluções que ele documenta (chips clicáveis); busca por
   caderno, por título de página **ou** por nome de solução vinculada — é o que
@@ -1508,7 +1511,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   máquina vira `<endpoint>`, e um pipeline com credencial literal é pulado
   inteiro (6 dos 182 hoje). `flowspec-catalog-audit.php` continua na raiz como a
   auditoria de nomes que sempre foi. Um connector novo ainda ganha muito com um
-  exemplo curado à mão no caderno "Digibee — Contexto para flowSpec" (seção
+  exemplo curado à mão no caderno "Digibee — Documentação da plataforma", página "flow-spec" (seção
   "Exemplos") — o card ensina o formato dos parâmetros, o exemplo ensina o
   padrão de uso.
 - **`digibee-connection-monitor.flowspec.json` (raiz do repo) é uma pipeline

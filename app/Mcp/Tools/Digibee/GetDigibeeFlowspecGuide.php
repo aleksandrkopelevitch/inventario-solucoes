@@ -79,7 +79,7 @@ class GetDigibeeFlowspecGuide implements Tool
 
         $guidelines = $this->context->guidelines();
         $sections[] = "## 3. Diretivas da casa\n\n" . ($guidelines->isEmpty()
-            ? "Nenhuma diretiva cadastrada (caderno `{$this->context->slug()}`, seção \"" . FlowspecContextNotebook::GUIDELINES . '").'
+            ? "Nenhuma diretiva cadastrada (em `{$this->context->location()}`, seção \"" . FlowspecContextNotebook::GUIDELINES . '").'
             : $guidelines->map(fn (DocumentationPage $page) => "### {$page->title}\n\n" . trim((string) $page->documentation))->implode("\n\n"));
 
         $sections[] = "## 4. Catálogo de componentes permitidos\n\n```json\n"

@@ -47,13 +47,16 @@ tools, and opening it to everybody would open those too.
   `DigibeeFlowspecValidator`, exactly what the correction loop ran, with the
   normalized document handed back, since it carries the fixes.
 
-**The guidelines and the examples are a CADERNO**, created as "Digibee —
-Contexto para flowSpec" and found by its SLUG
-(`services.digibee.flowspec_context_notebook`, `digibee-contexto-para-flowspec`)
-— it was renamed the day it was created, and the first version, which looked it
-up by name, went blind. `App\Support\Digibee\FlowspecContextNotebook` reads the
-children of its root pages "Diretivas" and "Exemplos", found by TITLE (renaming
-one of those still hides it). `MoveFlowspecContextToNotebook` moved the two old tables there once, by
+**The guidelines and the examples live in a CADERNO PAGE**: the "flow-spec"
+page of the platform docs caderno (`digibee-documentacao-da-plataforma`), found
+by both slugs (`services.digibee.flowspec_context.notebook` / `.page`; an empty
+page means root sections). They began the same day as a caderno of their own,
+which a rename hid from the first, by-name lookup, and which the user then
+folded into the docs caderno. `App\Support\Digibee\FlowspecContextNotebook`
+reads the children of that page's sections "Diretivas" and "Exemplos", found by
+TITLE (renaming one still hides it). Sharing the docs caderno is safe because
+`ImportDigibeeDocsNotebook` matches by title within parent and never deletes a
+page it did not make. `MoveFlowspecContextToNotebook` moved the two old tables there once, by
 migration, before they were dropped; inactive rows went to "Inativos", which no
 tool serves. A caderno because the content is prose people edit, and an
 Editor's agent can edit it through `update_page`; the tools read it directly,
