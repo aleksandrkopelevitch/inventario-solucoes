@@ -116,10 +116,14 @@ return [
         // opening 581 sockets at once against somebody else's docs site.
         'docs_batch' => env('DIGIBEE_DOCS_BATCH', 12),
 
-        // The caderno `digibee:docs:import` writes into. Named, not id'd, for
-        // the same reason ImportGitbookSpace resolves one by name: a re-import
-        // has to land in the caderno the last one made.
-        'docs_notebook' => env('DIGIBEE_DOCS_NOTEBOOK', 'Digibee — Documentação da plataforma'),
+        // The caderno `digibee:docs:import` writes into: a re-import has to land
+        // in the caderno the last one made.
+        // Found by SLUG first: people rename it (it became "Digibee • Documentação
+        // e Contexto FlowSpec" on 2026-12-03), and a by-name lookup would have
+        // made the next weekly import build a second 581-page copy. The name
+        // is what a first import creates it with, and the fallback lookup.
+        'docs_notebook'      => env('DIGIBEE_DOCS_NOTEBOOK', 'Digibee — Documentação da plataforma'),
+        'docs_notebook_slug' => env('DIGIBEE_DOCS_NOTEBOOK_SLUG', 'digibee-documentacao-da-plataforma'),
 
         // Where the house context for writing a flowSpec lives — the sections
         // "Diretivas" and "Exemplos" (App\Support\Digibee\FlowspecContextNotebook):
@@ -128,7 +132,7 @@ return [
         // is the "flow-spec" page of the platform docs caderno; an empty `page`
         // means the sections are root pages of the caderno.
         'flowspec_context' => [
-            'notebook' => env('DIGIBEE_FLOWSPEC_CONTEXT_NOTEBOOK', 'digibee-documentacao-da-plataforma'),
+            'notebook' => env('DIGIBEE_FLOWSPEC_CONTEXT_NOTEBOOK', env('DIGIBEE_DOCS_NOTEBOOK_SLUG', 'digibee-documentacao-da-plataforma')),
             'page'     => env('DIGIBEE_FLOWSPEC_CONTEXT_PAGE', 'flow-spec'),
         ],
 

@@ -2,12 +2,12 @@
 
 namespace App\Mcp\Tools\Digibee;
 
+use App\Actions\Digibee\ImportDigibeeDocsNotebook;
 use App\Enums\AccessModule;
 use App\Mcp\Actor;
 use App\Mcp\Tool;
 use App\Mcp\ToolResult;
 use App\Models\DocumentationPage;
-use App\Models\Notebook;
 use App\Support\Digibee\ConnectorReference;
 use App\Support\Digibee\FlowspecContextNotebook;
 use Illuminate\Support\Str;
@@ -94,7 +94,7 @@ class GetDigibeeFlowspecGuide implements Tool
         $sections[] = "## 6. Conectores com referência (get_digibee_connector_reference)\n\n"
             . ($connectors === [] ? 'Nenhuma referência gerada ainda.' : implode(', ', array_map(fn (string $c) => "`{$c}`", $connectors)) . '.');
 
-        $docs = Notebook::query()->where('name', (string) config('services.digibee.docs_notebook'))->value('slug');
+        $docs = ImportDigibeeDocsNotebook::find()?->slug;
 
         if ($docs !== null) {
             $sections[] = "## 7. Documentação da plataforma\n\nCaderno `{$docs}` — use search_documentation / get_documentation_page.";

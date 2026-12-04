@@ -56,7 +56,11 @@ folded into the docs caderno. `App\Support\Digibee\FlowspecContextNotebook`
 reads the children of that page's sections "Diretivas" and "Exemplos", found by
 TITLE (renaming one still hides it). Sharing the docs caderno is safe because
 `ImportDigibeeDocsNotebook` matches by title within parent and never deletes a
-page it did not make. `MoveFlowspecContextToNotebook` moved the two old tables there once, by
+page it did not make. The import finds that caderno by SLUG too
+(`services.digibee.docs_notebook_slug`; the name is only a fallback and what a
+first import creates it with): it was renamed "Digibee • Documentação e Contexto
+FlowSpec", and the by-name lookup it had would have built a second 581-page copy
+on the next weekly run. `MoveFlowspecContextToNotebook` moved the two old tables there once, by
 migration, before they were dropped; inactive rows went to "Inativos", which no
 tool serves. A caderno because the content is prose people edit, and an
 Editor's agent can edit it through `update_page`; the tools read it directly,
