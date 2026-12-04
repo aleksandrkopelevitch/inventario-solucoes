@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Moves the Especialista em Integrações' guidelines and examples out of their
- * tables and into the context caderno (`FlowspecContextNotebook`), once, from
+ * tables and into the context caderno page (`FlowspecContextNotebook`), once, from
  * the migration that runs before those tables are dropped.
  *
  * It reads the tables with the query builder, never through models: the
@@ -46,8 +46,9 @@ class MoveFlowspecContextToNotebook
         }
 
         $notebook = $this->notebook();
+        $root = $this->root($notebook);
         $sections = [];
-        $section = fn (string $title) => $sections[$title] ??= $this->page($notebook, $title, null, null);
+        $section = fn (string $title) => $sections[$title] ??= $this->page($notebook, $title, $root, null);
 
         foreach ($guidelines as $guideline) {
             $active = (bool) $guideline->is_active;
@@ -112,10 +113,28 @@ class MoveFlowspecContextToNotebook
         return $page;
     }
 
+    /** The root page the sections hang from, made when the configured one is missing. */
+    private function root(Notebook $notebook): ?DocumentationPage
+    {
+        if ($this->context->pageSlug() === '') {
+            return null;
+        }
+
+        return $this->context->root($notebook) ?? tap(
+            $this->pages->create($notebook, FlowspecContextNotebook::ROOT_TITLE),
+            fn (DocumentationPage $page) => $page->forceFill(['slug' => $this->context->pageSlug()])->save(),
+        );
+    }
+
+    /**
+     * The caderno, made when missing with the docs caderno's name — the
+     * context lives in the platform docs caderno since 2026-12-03, and
+     * `digibee:docs:import` finds that one by name.
+     */
     private function notebook(): Notebook
     {
         $notebook = $this->context->notebook()
-            ?? Notebook::create(['name' => FlowspecContextNotebook::DEFAULT_NAME, 'slug' => $this->context->slug()]);
+            ?? Notebook::create(['name' => (string) config('services.digibee.docs_notebook'), 'slug' => $this->context->slug()]);
 
         $solution = Solution::query()->whereFolded('name', 'digibee')->first();
 

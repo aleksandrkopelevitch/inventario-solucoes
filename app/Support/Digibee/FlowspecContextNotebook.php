@@ -8,9 +8,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * The caderno that holds the house context for writing a flowSpec: the
- * guidelines ("Diretivas") and the example pipelines ("Exemplos"), one page
- * each, under two root sections found by TITLE.
+ * Where the house context for writing a flowSpec lives: the guidelines
+ * ("Diretivas") and the example pipelines ("Exemplos"), one page each, under
+ * two section pages found by TITLE beneath a ROOT page found by slug.
  *
  * It replaced the Especialista em Integrações' two tables on 2026-12-03, when
  * flowSpecs stopped being generated inside iSol and started being written by
@@ -18,14 +18,20 @@ use Illuminate\Support\Str;
  * content is prose a person edits (and an Editor's agent can edit through
  * `update_page`), and the documentation module already gives it an editor,
  * history and search. The `get_digibee_flowspec_*` tools read it directly
- * rather than through `ReadableNotebooks`: it is house context for writing
- * a pipeline, not the published knowledge base, so it does not have to be
- * published to be served.
+ * rather than through `ReadableNotebooks`, so it serves without being
+ * published.
  *
- * The caderno is found by its SLUG (`config('services.digibee.flowspec_context_notebook')`),
- * which a rename keeps — it was renamed the day it was created, and finding it
- * by name hid it from every tool. The two sections are still found by TITLE:
- * renaming "Diretivas" or "Exemplos" hides their pages.
+ * Location: the caderno by its SLUG and, inside it, the page by its slug
+ * (`services.digibee.flowspec_context.*`). The same day it was created as a
+ * caderno of its own, the user moved it under the "flow-spec" page of the
+ * Digibee platform docs caderno — a rename had already hidden it from a
+ * name-based lookup, so both halves are slugs, which renames and moves within
+ * the caderno keep. An empty page slug means the sections are root pages of
+ * the caderno. The sections themselves are still found by TITLE: renaming
+ * "Diretivas" or "Exemplos" hides their pages.
+ *
+ * Sharing the docs caderno is safe: `ImportDigibeeDocsNotebook` matches its
+ * pages by title within parent and never deletes the ones it did not make.
  *
  * The tools that read it belong to the Documentation module, so every account
  * that reads the documentation gets them (the user's call, 2026-12-03) —
@@ -41,17 +47,40 @@ class FlowspecContextNotebook
     /** Inactive guidelines and examples the move kept, which no tool serves. */
     public const INACTIVE = 'Inativos';
 
-    /** The name the caderno is CREATED with; it is found by slug afterwards. */
-    public const DEFAULT_NAME = 'Digibee — Contexto para flowSpec';
+    /** The title the root page is CREATED with; it is found by slug afterwards. */
+    public const ROOT_TITLE = 'Flow Spec';
 
     public function slug(): string
     {
-        return (string) config('services.digibee.flowspec_context_notebook');
+        return (string) config('services.digibee.flowspec_context.notebook');
+    }
+
+    public function pageSlug(): string
+    {
+        return (string) config('services.digibee.flowspec_context.page');
+    }
+
+    /** Where to look, as a person would type it: `caderno/pagina`. */
+    public function location(): string
+    {
+        return trim($this->slug() . '/' . $this->pageSlug(), '/');
     }
 
     public function notebook(): ?Notebook
     {
         return Notebook::query()->where('slug', $this->slug())->first();
+    }
+
+    /** The page the sections hang from; null when they are root pages, or when it is missing. */
+    public function root(?Notebook $notebook = null): ?DocumentationPage
+    {
+        $notebook ??= $this->notebook();
+
+        if ($notebook === null || $this->pageSlug() === '') {
+            return null;
+        }
+
+        return $notebook->pages()->where('slug', $this->pageSlug())->first();
     }
 
     /** @return Collection<int, DocumentationPage> */
@@ -79,7 +108,18 @@ class FlowspecContextNotebook
     private function section(string $title): Collection
     {
         $notebook = $this->notebook();
-        $section = $notebook?->pages()->whereNull('parent_id')->where('title', $title)->first();
+
+        if ($notebook === null) {
+            return collect();
+        }
+
+        $root = $this->root($notebook);
+
+        if ($root === null && $this->pageSlug() !== '') {
+            return collect();
+        }
+
+        $section = $notebook->pages()->where('parent_id', $root?->id)->where('title', $title)->first();
 
         if ($section === null) {
             return collect();

@@ -121,12 +121,16 @@ return [
         // has to land in the caderno the last one made.
         'docs_notebook' => env('DIGIBEE_DOCS_NOTEBOOK', 'Digibee — Documentação da plataforma'),
 
-        // The caderno that holds the house context for writing a flowSpec —
-        // "Diretivas" and "Exemplos" (App\Support\Digibee\FlowspecContextNotebook).
-        // Found by SLUG, unlike the docs caderno above: people rename it (it was
-        // renamed the day it was created, which hid it from every tool), and a
-        // rename keeps the slug.
-        'flowspec_context_notebook' => env('DIGIBEE_FLOWSPEC_CONTEXT_NOTEBOOK', 'digibee-contexto-para-flowspec'),
+        // Where the house context for writing a flowSpec lives — the sections
+        // "Diretivas" and "Exemplos" (App\Support\Digibee\FlowspecContextNotebook):
+        // a caderno and a page in it, both by SLUG, which renames keep (a rename
+        // of its first caderno hid it from a by-name lookup). Since 2026-12-03 it
+        // is the "flow-spec" page of the platform docs caderno; an empty `page`
+        // means the sections are root pages of the caderno.
+        'flowspec_context' => [
+            'notebook' => env('DIGIBEE_FLOWSPEC_CONTEXT_NOTEBOOK', 'digibee-documentacao-da-plataforma'),
+            'page'     => env('DIGIBEE_FLOWSPEC_CONTEXT_PAGE', 'flow-spec'),
+        ],
 
         // digibeectl (Windows binary on a developer's machine, authenticated
         // against the real tenant) and where its export lands. The export is
