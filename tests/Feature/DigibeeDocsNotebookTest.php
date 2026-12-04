@@ -77,6 +77,23 @@ it('updates in place on a re-import instead of duplicating the corpus', function
         ->and(Notebook::count())->toBe(1);
 });
 
+it('finds the caderno by slug after a rename, and leaves pages it did not make alone', function () {
+    syncCorpus([
+        'documentation/connectors-and-triggers/connectors/logic/choice.md' => 'Choice',
+    ]);
+
+    $notebook = app(ImportDigibeeDocsNotebook::class)->handle()['notebook'];
+    $notebook->update(['name' => 'Digibee • Documentação e Contexto FlowSpec']);
+    $ours = app(DocumentationPageService::class)->create($notebook, 'Flow Spec');
+
+    $second = app(ImportDigibeeDocsNotebook::class)->handle();
+
+    expect($notebook->slug)->toBe('digibee-documentacao-da-plataforma')
+        ->and($second['created'])->toBe(0)
+        ->and(Notebook::count())->toBe(1)
+        ->and($ours->fresh())->not->toBeNull();
+});
+
 it('matches by title within its parent, so a title the corpus repeats stays two pages', function () {
     // Real corpus: 17 titles repeat (every Release Notes month is "August"),
     // and none of them collide under the same parent — so the pair is the key,

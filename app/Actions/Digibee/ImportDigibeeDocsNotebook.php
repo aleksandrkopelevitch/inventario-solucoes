@@ -217,16 +217,29 @@ class ImportDigibeeDocsNotebook
     }
 
     /**
-     * The caderno, reused by name so a re-import updates instead of duplicating,
-     * and linked to the Digibee solution when the catalog has one.
+     * The caderno, reused so a re-import updates instead of duplicating, and
+     * linked to the Digibee solution when the catalog has one.
+     *
+     * Found by SLUG, which a rename keeps; by name only as a fallback for a
+     * caderno made before the slug was configured. It used to be found by name
+     * alone, and on 2026-12-03 it was renamed (it now also holds the flowSpec
+     * context, under "flow-spec") — the next weekly run would have created a
+     * second copy of all 581 pages beside it.
      */
+    public static function find(): ?Notebook
+    {
+        return Notebook::query()->where('slug', (string) config('services.digibee.docs_notebook_slug'))->first()
+            ?? Notebook::query()->where('name', (string) config('services.digibee.docs_notebook'))->first();
+    }
+
     private function notebook(): Notebook
     {
         $name = (string) config('services.digibee.docs_notebook');
-        $notebook = Notebook::where('name', $name)->first();
+        $notebook = self::find();
 
         if ($notebook === null) {
-            $notebook = Notebook::create(['name' => $name, 'slug' => Notebook::uniqueSlug($name, 'digibee')]);
+            $slug = (string) config('services.digibee.docs_notebook_slug');
+            $notebook = Notebook::create(['name' => $name, 'slug' => $slug !== '' ? $slug : Notebook::uniqueSlug($name, 'digibee')]);
         }
 
         $solution = Solution::query()->whereFolded('name', 'digibee')->first();
