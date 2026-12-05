@@ -226,6 +226,14 @@ keeps the `authorization` + `apikey` headers of the first Monitor call;
   execution payloads carry consumer `Authorization: Basic` headers and customer
   CPF/CNPJ, e-mail and phone — including as JSON *inside a JSON string*, with
   escaped quotes, which is what the first version of the key rules missed.
+  **A key is read as WORDS** (`LogRedactor::isSecretKey()`): an exact list of
+  spellings let `accessToken`, `clientSecret`, `api-key`,
+  `Ocp-Apim-Subscription-Key`, numeric passwords, a Java map's `apikey=` and a
+  form body's leading `client_secret=` through until 2026-12-05 (found in
+  review, not in an incident), and the stored rows and files were re-redacted
+  by migration. `access` + `key` is deliberately NOT a secret: Split Fiscal's
+  `invoiceAccessKey` is the public NF-e key its references are built from. The
+  "leaves alone" dataset in `DigibeeMonitorLogsTest` is what holds that line.
 
 The executions route filters and pages **on the platform**, with the tab's own
 keys (captured 2026-11-04): `filters.pipelineName` + `searchType: "EXACT"` (the

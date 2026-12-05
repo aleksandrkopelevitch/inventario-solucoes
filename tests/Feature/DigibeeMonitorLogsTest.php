@@ -405,6 +405,45 @@ it('masks keys inside JSON held in a JSON string, and numeric values', function 
         ->toContain('CONCEITO CASA');
 });
 
+it('masks a secret whatever the key\'s spelling', function (string $text) {
+    expect((new LogRedactor)->redact($text))->not->toContain('S3CR3Tvalue42');
+})->with([
+    'camelCase token'          => '{"accessToken":"S3CR3Tvalue42"}',
+    'camelCase secret'         => '{"clientSecret":"S3CR3Tvalue42"}',
+    'one-word token'           => '{"accesstoken":"S3CR3Tvalue42"}',
+    'hyphenated api key'       => '{"api-key":"S3CR3Tvalue42"}',
+    'acronym api key'          => '{"XApiKey":"S3CR3Tvalue42"}',
+    'subscription key'         => '{"Ocp-Apim-Subscription-Key":"S3CR3Tvalue42"}',
+    'private key'              => '{"privateKey":"S3CR3Tvalue42"}',
+    'a cookie'                 => '{"Set-Cookie":"session=S3CR3Tvalue42"}',
+    'a value with a quote'     => '{"password":"ab\"S3CR3Tvalue42"}',
+    'one level deeper'         => json_encode(['body' => json_encode(['accessToken' => 'S3CR3Tvalue42'])]),
+    'an XML element'           => '<ns:Password type="x">S3CR3Tvalue42</ns:Password>',
+    'a Java map'               => 'headers={apikey=S3CR3Tvalue42, Content-Type=application/json}',
+    'a form body'              => 'client_secret=S3CR3Tvalue42&grant_type=client_credentials',
+    'a header line'            => "apikey: S3CR3Tvalue42\nAccept: */*",
+    'headers inside a string'  => json_encode(['text' => "Accept: */*\nx-api-key: S3CR3Tvalue42"]),
+    'a form body in a string'  => json_encode(['body' => 'grant_type=client_credentials&client_secret=S3CR3Tvalue42']),
+    'a short Basic credential' => 'Authorization: Basic S3CR3Tvalue42',
+]);
+
+it('masks a numeric secret and keeps the JSON parseable', function () {
+    $redacted = (new LogRedactor)->redact('{"password":12345678,"cpf":20335613802,"order":5512}');
+
+    expect(json_decode($redacted, true))->toBe(['password' => '[redacted]', 'cpf' => '[redacted]', 'order' => 5512]);
+});
+
+it('leaves alone what only looks like a secret', function (string $text) {
+    expect((new LogRedactor)->redact($text))->toBe($text);
+})->with([
+    // The NF-e access key is public, and Split Fiscal builds references from it.
+    'an NF-e access key'   => '{"invoiceAccessKey":"35201234567890123456789012345678901234567890"}',
+    'a word with "secret"' => '{"secretaria":"Fazenda"}',
+    'a bare "key"'         => '{"key":"pedido-123","X-Consumer-ID":"07f2"}',
+    'a URL with a port'    => 'GET https://host:8080/x?debug=true&page=2',
+    'a sentence'           => 'Erro: pedido 5512 não encontrado',
+]);
+
 it('stays linear on the long blobs production payloads carry', function () {
     // One unbroken run with no `@` — the shape a rule restarting from every
     // character turns quadratic on (base64 would not do: its `/` breaks the

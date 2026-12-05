@@ -1,17 +1,11 @@
 <?php
 
-use App\Enums\UserRole;
 use App\Models\Solution;
 use App\Models\User;
 use Database\Seeders\AttributeOptionSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 
 uses(LazilyRefreshDatabase::class);
-
-function admin(): User
-{
-    return User::factory()->create(['role' => UserRole::Admin->value]);
-}
 
 it('renders the catalog page', function () {
     $this->actingAs(User::factory()->create())

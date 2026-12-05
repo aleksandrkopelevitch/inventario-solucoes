@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Models\Notebook;
 use App\Models\Solution;
+use App\Models\User;
 use Tests\TestCase;
 
 /*
@@ -31,6 +33,13 @@ pest()->extend(TestCase::class)->in('Feature');
  * solutions to one call to get the shape the module exists for, one body of
  * text describing all of them.
  */
+/** An admin account. Shared here because three files call it, and a helper
+ * declared in one test file exists only when that file loaded first. */
+function admin(): User
+{
+    return User::factory()->create(['role' => UserRole::Admin->value]);
+}
+
 function notebookFor(Solution ...$solutions): Notebook
 {
     $notebook = Notebook::factory()->create();
