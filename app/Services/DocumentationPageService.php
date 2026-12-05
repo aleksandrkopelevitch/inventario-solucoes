@@ -22,8 +22,8 @@ use Illuminate\Support\Str;
  * `position` orders a page among its SIBLINGS, so the notebook's `pages()`
  * relation — a flat `orderBy('position')` over roots and children alike — is
  * NOT reading order. Anything that shows the tree to a human walks `tree()`
- * instead; anything that only asks "is there content in here?" (coverage, the
- * flowSpec picker, slug uniqueness) can keep using the flat relation, since
+ * instead; anything that only asks "is there content in here?" (coverage,
+ * slug uniqueness) can keep using the flat relation, since
  * depth doesn't change the answer.
  */
 class DocumentationPageService

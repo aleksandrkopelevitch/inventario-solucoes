@@ -308,7 +308,7 @@ document.addEventListener('click', (e) => {
     const address = addressOf(trigger)
 
     // No endpoint means no way to ask (a lock rendered outside a reader that
-    // knows its page — the flowSpec chat renders `.html-content` too), and no
+    // knows its page), and no
     // address means there is nothing to ask for. Inert either way: the value
     // is still not on the page.
     if (!host || address === null) return

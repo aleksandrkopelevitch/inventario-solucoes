@@ -19,7 +19,7 @@ call:
 - **The arrows come from the DOCUMENTATION** (since 2026-11-26): the direct
   pairs `SolutionRelationshipService::pairs()` folds out of the UML diagrams in
   caderno pages (`.claude/rules/solution-relationships.md`), no longer from the
-  topology drawings, which are being removed. `EcosystemMapService::globalMap()`
+  topology drawings, removed on 2026-11-27. `EcosystemMapService::globalMap()`
   returns `nodes`, `edges`, `hostings`; `edges[].evidence` (name "Caderno ›
   Página — diagrama", url to `#uml-figure-n`) is what the card an arrow opens
   lists under "Onde está documentado", as links only for whoever may open the

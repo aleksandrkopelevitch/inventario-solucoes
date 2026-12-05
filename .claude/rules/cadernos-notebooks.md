@@ -265,7 +265,7 @@ first page. Anything that shows the tree to a human walks
 `DocumentationPageService::tree()` (one query, recursion in memory, each row
 carrying its `depth` and which gestures it can perform); anything that opens a
 caderno uses `firstPage()`. What only asks "is there content in here?"
-(coverage, the flowSpec picker, slug uniqueness) can keep using the flat
+(coverage, slug uniqueness) can keep using the flat
 relation, because depth doesn't change that answer.
 
 Three more rules that are easy to half-implement:

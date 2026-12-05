@@ -1,7 +1,7 @@
 {{-- The design system on one page: every SHARED component (resources/views/
      components/forms and components/ui) with its tag, so a new screen starts
      from what exists instead of a copy of some other screen. Domain
-     components (x-companies.*, x-flowspec.*, …) are screens' own parts and are
+     components (x-companies.*, x-documentation.*, …) are screens' own parts and are
      not listed.
 
      Inert on purpose: anything that posts somewhere points at this page's own

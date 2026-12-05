@@ -25,8 +25,8 @@
     is the only such case in the app.
 
     `text-xs font-semibold uppercase tracking-wide text-muted` is the app's
-    standard small structural label — the same string as the flowSpec/
-    Documentação thread headers, the Person detail-header section labels and the
+    standard small structural label — the same string as the Documentação
+    thread headers, the Person detail-header section labels and the
     Requisitos mínimos heading.
 --}}
 <th scope="col" {{ $attributes->merge(['class' => 'px-3 py-2.5 text-left']) }}>

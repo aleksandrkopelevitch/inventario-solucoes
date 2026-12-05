@@ -75,8 +75,8 @@ Three things this depends on:
   string literal is still open: it then reports "Invalid parameter number" on a
   statement whose placeholders and bindings match perfectly.
 - **Client-side filters fold too** (`resources/js/modules/fold.js` — the
-  flowSpec document picker, the caderno switcher, the spreadsheet, the ecosystem
-  map). A list
+  caderno switcher, the spreadsheet, the ecosystem map, the assistant's
+  context-page picker and the editor's link and card pickers). A list
   narrowed in the browser must answer a query the same way the database does,
   or the same word finds different things on two screens.
 

@@ -32,9 +32,8 @@
     </div>
 
     {{-- Composer — ONE rounded box holding this turn's context, the message and
-         a toolbar, the same shape as x-flowspec.composer (the Especialista em
-         Integrações), because it answers the same gesture. It replaced two
-         labelled rows of chips stacked above the textarea: attaching was two
+         a toolbar. It replaced two labelled rows of chips stacked above the
+         textarea: attaching was two
          separate "+" buttons in two separate sections, and on a docked panel
          320px wide those rows pushed the textarea to the floor.
 
@@ -61,8 +60,7 @@
             {{-- Both kinds of context, in one wrapping row. Hidden while empty
                  (docs-chat.js::paintContextRow, which counts [data-ak-ctx-pill]
                  — `:empty` can't see through the slot's `display: contents`).
-                 They are told apart by TONE, the same way the flowSpec composer
-                 does it: raised/neutral for material somebody brought, accent
+                 They are told apart by TONE: raised/neutral for material somebody brought, accent
                  for documentation already in the inventory. --}}
             <div data-ak-docs-chat-context class="hidden flex-wrap items-center gap-1.5 px-3 pt-3">
                 {{-- Updatable slot: refreshed by context.store/destroy. --}}
