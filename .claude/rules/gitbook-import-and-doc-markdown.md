@@ -238,11 +238,12 @@ Three details that make that work, each easy to break:
 
 It is worth knowing this module exists for three reasons beyond GitBook:
 
-- **It is the first (and only) external HTTP client** — see the macro above.
-- **It is the first `app/Console/Commands/`.** `ImportGitbookCommand` is the
-  only artisan command in the app; `routes/console.php` still holds only
-  Laravel's `inspire` stub.
-- **It is the first `app/Exceptions/`.** `GitbookApiException` is
+- **It was the first external HTTP client** — see the macro above. There are
+  others now (`Http::digibeeDocs()`, the Digibee monitor client).
+- **It was the first `app/Console/Commands/`.** `ImportGitbookCommand` was
+  the only artisan command for a while; there are many now, and
+  `routes/console.php` carries the schedule.
+- **It was the first `app/Exceptions/`.** `GitbookApiException` is
   self-contained (it authors its own operator-facing message — see
   `.claude/rules/errors-and-json-responses.md`) and is CAUGHT by the command rather than left to bubble — a stack
   trace tells an operator nothing the message doesn't. That is the exception to

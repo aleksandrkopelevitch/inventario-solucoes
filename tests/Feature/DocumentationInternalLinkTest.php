@@ -151,8 +151,9 @@ it('resolves internal links on the authenticated read-only reader', function () 
     ]);
     DocumentationPage::factory()->for($notebook)->create(['slug' => 'para', 'documentation' => 'Conteúdo.']);
 
-    // A VIEWER, deliberately: it is the only role that gets the rendered HTML
-    // from the server (an editor gets Editor.js and the raw Markdown).
+    // A READER of the documentation (a member's default), deliberately: only a
+    // reader gets the rendered HTML from the server (an editor gets Editor.js
+    // and the raw Markdown).
     $viewer = User::factory()->create(['role' => UserRole::Member->value]);
 
     $this->actingAs($viewer)

@@ -134,8 +134,8 @@ Five things to keep:
   figure is captured first, and `capture()` walks a copy in which every
   captured block is already a marker — that is what stops the image inside a
   figure being frozen on its own.
-- **`{% cards %}` is the only MULTI-LINE construct in there, and it is frozen
-  whole.** Every logo in a grid is a `/files/{id}` only an upload knows and
+- **`{% cards %}` is frozen WHOLE, like `{% uml %}`, the other multi-line
+  construct in there.** Every logo in a grid is a `/files/{id}` only an upload knows and
   every destination a `notebook:`/`page:` slug only the picker does, so the
   trade is the right way round: the model loses the ability to reword one
   card's blurb and gains no opportunity to invent four attributes.

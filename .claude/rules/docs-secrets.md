@@ -172,7 +172,7 @@ different screen:
 - **The reveal popover is appended to `document.body`.** In the editor the lock
   is a marker inside Editor.js, which decides a block changed by watching its
   DOM — a field injected beside it reads as an edit and autosave writes the page
-  seconds later (the trap `docs-tools/diagram.js` needs `data-mutation-free`
+  seconds later (the trap `docs-tools/uml.js` needs `data-mutation-free`
   for).
 - **A protected value lives inside `<code>` more often than not, and that is
   where the round trip broke.** `nodeToMd`'s `CODE` branch serialized with
