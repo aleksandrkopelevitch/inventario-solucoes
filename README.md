@@ -1067,7 +1067,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
 
 - **Assiste IA (rascunho por LLM, em formato de chat)**: em qualquer página de
   documentação, um painel lateral é uma
-  **conversa** — espelhando o composer do Especialista em Integrações — e não
+  **conversa**, e não
   um formulário de um tiro só. Cada turno recebe o histórico, o Markdown atual
   do editor e duas espécies de contexto marcadas:
 
@@ -1176,19 +1176,20 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
 - **Contexto Digibee para escrever flowSpec** (MCP, módulo Documentação — toda
   conta que lê a documentação recebe):
   o flowSpec é escrito pelo agente da própria pessoa (Claude e afins), e o iSol
-  dá o contexto e valida. Quatro ferramentas: `get_digibee_flowspec_guide` (as
+  dá o contexto e valida. Cinco ferramentas: `get_digibee_flowspec_guide` (as
   regras de plataforma que o validador checa, as diretivas da casa, o catálogo
   de componentes e a lista de exemplos), `get_digibee_flowspec_example` (um
   pipeline real inteiro), `get_digibee_connector_reference` (o que cada
   conector aceita, pela documentação oficial, e como a Leo Madeiras escreve
   aquilo nos pipelines reais — ver "Base de conhecimento Digibee" em "Notas
-  técnicas") e `validate_digibee_flowspec` (normaliza o que é mecânico e aponta
+  técnicas"), `get_digibee_flowspec_reference` (uma página das referências,
+  abaixo) e `validate_digibee_flowspec` (normaliza o que é mecânico e aponta
   o resto). As **diretivas**, os **exemplos** e as **referências** (modelos de componentes, padrões de arquitetura, BigQuery, erros conhecidos — servidas sob demanda por `get_digibee_flowspec_reference`) vivem na página "flow-spec" do
   caderno "Digibee — Documentação da plataforma" (subpáginas "Diretivas" e
   "Exemplos"), editada como qualquer documentação; as ferramentas acham o
   caderno e a página pelo slug (`digibee-documentacao-da-plataforma/flow-spec`,
   configurável em `DIGIBEE_FLOWSPEC_CONTEXT_NOTEBOOK` / `_PAGE`), então
-  renomear não quebra nada, e a importação diária do manual não apaga páginas
+  renomear não quebra nada, e a importação semanal do manual não apaga páginas
   que não fez. Até 2026-12-03 havia aqui o **Especialista em
   Integrações** (`/flowspec`), um chat que gerava o flowSpec e o escrevia,
   implantava e testava num pipeline; ele foi removido, e as diretivas e os
@@ -1384,11 +1385,13 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
 - **Um valor protegido tem UMA porta.** O `GitbookRenderer` não tem flag de
   "mostra mesmo assim": o texto puro sai por `RevealPageSecret` e por mais nada,
   o que dá a essa feature um comportamento só para auditar em vez de um público
-  para raciocinar. Quem mascara o resto são quatro pontos que já entregavam o
-  texto de uma página a alguém, e cada um deles foi um vazamento real até ser
-  mascarado: o `<textarea>` do "Copiar Markdown" (autenticado e público), o
-  prompt do Assiste IA e o do Especialista em Integrações (removido em
-  2026-12-03). O índice de busca não
+  para raciocinar. Todo outro ponto que entrega o texto de uma página a alguém
+  mascara: o `<textarea>` do "Copiar Markdown" (autenticado e público), o
+  prompt do Assiste IA e as páginas de contexto que ele recebe, o prompt do
+  "Gerar com IA" dos diagramas UML, o `get_documentation_page` do MCP e o
+  registro "Alterações via MCP". Os primeiros foram vazamentos reais até serem
+  mascarados, assim como o prompt do Especialista em Integrações, até ele ser
+  removido em 2026-12-03. O índice de busca não
   precisou de nada — ele indexa o HTML RENDERIZADO, então indexa cadeados.
 - **Um bloco de código com cadeado não é colorido.** O `docs-highlight.js`
   reconstrói o bloco a partir do `textContent`, então o `<button>` do cadeado
@@ -1415,8 +1418,8 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   `AGENTS.md` § Queue & Jobs.
 - **Base de conhecimento Digibee: duas fontes, e uma não substitui a outra.**
   `digibee_component_catalog.json` é um arquivo estático e versionado — de
-  propósito: é o que faz a geração ser reprodutível e testável, então nunca deve
-  ser buscado ao vivo durante uma geração. Mas ele só tem **nomes**, e o
+  propósito: é o que torna o guia e a validação reprodutíveis e testáveis, então
+  nunca é buscado ao vivo. Mas ele só tem **nomes**, e o
   validador não checa `params` fora dos tracks e do upsert do Object Store: um
   parâmetro inventado passa na validação e só quebra quando alguém cola o
   resultado no canvas. Duas fontes fecham isso, e elas respondem perguntas
@@ -1480,7 +1483,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   quando há pelo menos um endpoint fora da faixa 200-299 — nunca um
   disparo por endpoint. Segredo (URL do webhook Teams, destinatários,
   conta SMTP) vive em global vars/Accounts do próprio Digibee, nunca no
-  JSON, mesma disciplina do `CredentialScrubber` do F8. O corpo enviado ao
+  JSON, mesma disciplina do `CredentialScrubber`. O corpo enviado ao
   Teams é o genérico `{title, text}`, consumido por um Workflow do Power
   Automate (gatilho "Quando uma solicitação HTTP do Teams webhook é
   recebida", schema gerado a partir desse payload de amostra, seguido de uma
@@ -1501,7 +1504,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   produção real do sistema (`sap-user`, `svl-auth`, `bigquery-auth`,
   `viasoft-auth`, `sap-s4-scl`), mesma exceção de não-renomeação do
   `dgb-internal-object-store-account`. Passa limpo pelo
-  `DigibeeFlowspecValidator` do F8 (mesma validação do corpus), mas isso
+  `DigibeeFlowspecValidator` (mesma validação do corpus), mas isso
   não substitui testar de verdade dentro do Studio — o agendamento
   (Schedule trigger) é configurado lá, fora deste arquivo. Checklist
   completo de setup (o que criar na Studio, valores, Power Automate) em
@@ -1539,7 +1542,7 @@ coberta *através* de um caderno),
 polling, montagem do prompt e os três cofres: literal opaco, valor protegido e
 os blocos que o modelo não pode escrever nem perder), `DocumentationRequirementsTest` (checklist de
 requisitos), `DigibeeFlowspecContextTest` (o contexto Digibee pelo MCP: a
-migração das diretivas e exemplos para o caderno, as quatro ferramentas e o
+migração das diretivas e exemplos para o caderno, as cinco ferramentas e o
 validador), `ColorRefactorTest`,
 `PageCrawlSmokeTest` (crawl de todas as páginas seedadas),
 `UserInvitationTest` (convite de usuário por admin, fluxo de definir senha **e**
