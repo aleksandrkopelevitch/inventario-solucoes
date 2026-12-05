@@ -8,7 +8,6 @@ use App\Models\DocumentationPage;
 use App\Models\Notebook;
 use App\Models\Person;
 use App\Models\Solution;
-use App\Models\Submission;
 use App\Models\User;
 use Database\Seeders\AttributeOptionSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -243,55 +242,14 @@ it('gives a new account Reader in the catalog and the documentation, None elsewh
     expect($user->canView(AccessModule::Catalog))->toBeTrue()
         ->and($user->canView(AccessModule::Documentation))->toBeTrue()
         ->and($user->canEdit(AccessModule::Catalog))->toBeFalse()
-        ->and($user->canView(AccessModule::Integrations))->toBeFalse()
-        ->and($user->canView(AccessModule::Committee))->toBeFalse();
+        ->and($user->canView(AccessModule::Integrations))->toBeFalse();
 
     $this->actingAs($user)->get(route('solutions.index'))->assertOk();
     $this->actingAs($user)->get(route('notebooks.index'))->assertOk();
-    $this->actingAs($user)->get(route('submissions.index'))->assertForbidden();
 });
 
 it('lets every account read the map', function () {
     $this->actingAs(viewerUser())->get(route('solutions.map'))->assertOk();
-});
-
-/*
-|--------------------------------------------------------------------------
-| Comitê de Arquitetura
-|--------------------------------------------------------------------------
-*/
-
-it('lets only a committee Editor open a submission', function () {
-    $this->actingAs(viewerUser())->get(route('submissions.create'))->assertForbidden();
-    $this->actingAs(editorOf(AccessModule::Catalog))->get(route('submissions.create'))->assertForbidden();
-
-    $this->actingAs(editorOf(AccessModule::Committee))->get(route('submissions.create'))->assertOk();
-});
-
-it('lets a committee Editor change only the submissions they created', function () {
-    $author = editorOf(AccessModule::Committee);
-    $mine = Submission::factory()->create(['created_by_id' => $author->id]);
-    $theirs = Submission::factory()->create();
-
-    expect($author->can('update', $mine))->toBeTrue()
-        ->and($author->can('update', $theirs))->toBeFalse()
-        ->and(User::factory()->admin()->create()->can('update', $theirs))->toBeTrue();
-});
-
-it('stops an author who is no longer a committee Editor from changing their own', function () {
-    $author = User::factory()->reader()->create();
-    $submission = Submission::factory()->create(['created_by_id' => $author->id]);
-
-    expect($author->can('view', $submission))->toBeTrue()
-        ->and($author->can('update', $submission))->toBeFalse();
-});
-
-it('keeps deleting a submission with the admin, even for its author', function () {
-    $author = editorOf(AccessModule::Committee);
-    $submission = Submission::factory()->create(['created_by_id' => $author->id]);
-
-    $this->actingAs($author)->deleteJson(route('submissions.destroy', $submission))->assertForbidden();
-    $this->assertModelExists($submission);
 });
 
 /*
@@ -304,16 +262,16 @@ it('lets an admin set a member\'s level in one module', function () {
     $member = viewerUser();
 
     $this->actingAs(User::factory()->admin()->create())
-        ->patchJson(route('users.access.update', $member), ['committee' => 'editor'])
+        ->patchJson(route('users.access.update', $member), ['integrations' => 'editor'])
         ->assertOk()
         ->assertJson(['type' => 'success']);
 
-    expect($member->fresh()->canEdit(AccessModule::Committee))->toBeTrue()
+    expect($member->fresh()->canEdit(AccessModule::Integrations))->toBeTrue()
         ->and($member->fresh()->canEdit(AccessModule::Catalog))->toBeFalse();
 
-    // Back to the module's default (None for the Comitê): nothing stored.
+    // Back to the module's default (None for Integrations): nothing stored.
     $this->actingAs(User::factory()->admin()->create())
-        ->patchJson(route('users.access.update', $member), ['committee' => 'none'])
+        ->patchJson(route('users.access.update', $member), ['integrations' => 'none'])
         ->assertOk();
 
     expect($member->fresh()->access)->toBeNull();
@@ -341,12 +299,12 @@ it('refuses an unknown module or level, and levels on an admin', function () {
 });
 
 it('shows each member\'s levels on the accounts roster', function () {
-    editorOf(AccessModule::Committee);
+    editorOf(AccessModule::Integrations);
 
     $this->actingAs(User::factory()->admin()->create())
         ->get(route('people.accounts'))
         ->assertOk()
-        ->assertSee('Comitê')
+        ->assertSee('Logs Digibee')
         ->assertSee('Leitor')
         ->assertSee('Editor')
         // JSON-encoded, the way the inline editor carries it.
@@ -401,14 +359,13 @@ it('lets an admin close a module to a member', function () {
 });
 
 it('removes a closed module from the sidebar and leaves the others', function () {
-    $html = $this->actingAs(closedTo(AccessModule::Catalog, AccessModule::Committee))
+    $html = $this->actingAs(closedTo(AccessModule::Catalog))
         ->get(route('profile.show'))
         ->assertOk()
         ->getContent();
 
     expect($html)->not->toContain(route('solutions.index'))
         ->and($html)->not->toContain(route('people.index'))
-        ->and($html)->not->toContain(route('submissions.index'))
         ->and($html)->toContain(route('notebooks.index'))
         ->and($html)->toContain(route('mcp.connect'))
         // The map belongs to no module.

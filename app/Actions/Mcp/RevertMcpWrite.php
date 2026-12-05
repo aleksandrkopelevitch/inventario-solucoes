@@ -12,7 +12,6 @@ use App\Models\Notebook;
 use App\Models\Person;
 use App\Models\Solution;
 use App\Models\SolutionRelationship;
-use App\Models\Submission;
 use App\Models\UmlSolutionLink;
 use App\Models\User;
 use App\Services\DocumentationPageService;
@@ -96,8 +95,7 @@ class RevertMcpWrite
      * "Untouched" is `updated_at`, which every save moves — the description
      * somebody added in the app, a logo, a rename. "Bare" is every relation a
      * record of that kind can gather, including the ones the catalog screens
-     * never show (a committee submission about the solution, a topology
-     * approved for it).
+     * never show (a relationship documented in a UML diagram).
      */
     private function createBlocker(Model $subject, McpWrite $write): ?string
     {
@@ -111,14 +109,12 @@ class RevertMcpWrite
                 $subject->notebooks()->exists() ? 'cadernos' : null,
                 SolutionRelationship::query()->involving($subject)->exists() ? 'interconexões cadastradas' : null,
                 UmlSolutionLink::query()->where(fn ($q) => $q->where('from_solution_id', $subject->getKey())->orWhere('to_solution_id', $subject->getKey()))->exists() ? 'relacionamentos documentados' : null,
-                Submission::query()->where('solution_id', $subject->getKey())->exists() ? 'submissões ao comitê' : null,
                 $subject->logo_path ? 'um logo' : null,
             ],
             $subject instanceof Person => [
                 $subject->solutions()->exists() ? 'soluções vinculadas' : null,
                 $subject->contacts()->exists() ? 'contatos' : null,
                 $subject->user_id !== null ? 'uma conta de acesso' : null,
-                Submission::query()->where('requester_person_id', $subject->getKey())->exists() ? 'submissões ao comitê' : null,
                 $subject->photo_path ? 'uma foto' : null,
             ],
             $subject instanceof Company => [

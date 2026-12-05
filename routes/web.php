@@ -31,13 +31,6 @@ use App\Http\Controllers\PublicSolutionSpreadsheetController;
 use App\Http\Controllers\PublicSplitFiscalController;
 use App\Http\Controllers\SolutionMapController;
 use App\Http\Controllers\SplitFiscalController;
-use App\Http\Controllers\SubmissionChatController;
-use App\Http\Controllers\SubmissionController;
-use App\Http\Controllers\SubmissionDecisionController;
-use App\Http\Controllers\SubmissionDiagramController;
-use App\Http\Controllers\SubmissionExportController;
-use App\Http\Controllers\SubmissionSectionController;
-use App\Http\Controllers\SubmissionSourceController;
 use App\Http\Controllers\UserController;
 use App\Models\Solution;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -374,70 +367,6 @@ Route::middleware('auth')->group(function () {
 
     Route::get('map', [SolutionMapController::class, 'index'])->name('solutions.map');
     Route::get('map/data', [SolutionMapController::class, 'data'])->name('solutions.map.data');
-
-    /*
-    |--------------------------------------------------------------------------
-    | CATI — submissions to the IT Architecture Committee
-    |--------------------------------------------------------------------------
-    |
-    | `submissions/create` MUST stay above `submissions/{submission}`, or the
-    | binding tries to resolve a submission whose slug is "create".
-    |
-    */
-    Route::get('submissions', [SubmissionController::class, 'index'])->name('submissions.index');
-    Route::get('submissions/create', [SubmissionController::class, 'create'])->name('submissions.create');
-    Route::post('submissions', [SubmissionController::class, 'store'])->name('submissions.store');
-
-    Route::get('submissions/{submission}', [SubmissionController::class, 'show'])->name('submissions.show');
-    // No standalone edit page/panel: every field is edited in place on the
-    // detail header (submissions.field.update) — creation only ever asks for
-    // name + solution (see StoreSubmissionRequest).
-    Route::patch('submissions/{submission}/field', [SubmissionController::class, 'updateField'])->name('submissions.field.update');
-    Route::delete('submissions/{submission}', [SubmissionController::class, 'destroy'])->name('submissions.destroy');
-
-    Route::get('submissions/{submission}/export/markdown', [SubmissionExportController::class, 'markdown'])->name('submissions.export.markdown');
-    Route::get('submissions/{submission}/export/ticket', [SubmissionExportController::class, 'ticket'])->name('submissions.export.ticket');
-    Route::get('submissions/{submission}/export/deck', [SubmissionExportController::class, 'deck'])->name('submissions.export.deck');
-
-    Route::post('submissions/{submission}/sources', [SubmissionSourceController::class, 'store'])->name('submissions.sources.store');
-    Route::post('submissions/{submission}/decision', [SubmissionDecisionController::class, 'store'])->name('submissions.decision.store');
-    Route::post('submissions/{submission}/pre-review', [SubmissionDecisionController::class, 'preReview'])->name('submissions.pre-review.store');
-    Route::get('submissions/{submission}/pre-review/status', [SubmissionDecisionController::class, 'preReviewStatus'])->name('submissions.pre-review.status');
-    Route::post('submissions/{submission}/conditions/{index}', [SubmissionDecisionController::class, 'toggleCondition'])
-        ->whereNumber('index')
-        ->name('submissions.conditions.toggle');
-    Route::post('submissions/{submission}/slides/condense', [SubmissionSectionController::class, 'condense'])->name('submissions.slides.condense');
-    Route::post('submissions/{submission}/chat/messages', [SubmissionChatController::class, 'store'])->name('submissions.chat.messages.store');
-
-    // Scoped: without it, DELETE submissions/{a}/sources/{source} would delete
-    // material belonging to submission {b}, and the chat endpoints would answer
-    // for a chat that isn't this submission's.
-    Route::scopeBindings()->group(function () {
-        Route::patch('submissions/{submission}/sections/{section}', [SubmissionSectionController::class, 'update'])->name('submissions.sections.update');
-        Route::post('submissions/{submission}/sections/{section}/confirm', [SubmissionSectionController::class, 'confirm'])->name('submissions.sections.confirm');
-
-        Route::get('submissions/{submission}/sources/{source}', [SubmissionSourceController::class, 'show'])->name('submissions.sources.show');
-        Route::delete('submissions/{submission}/sources/{source}', [SubmissionSourceController::class, 'destroy'])->name('submissions.sources.destroy');
-
-        Route::get('submissions/{submission}/chat/{chat}/status', [SubmissionChatController::class, 'status'])->name('submissions.chat.status');
-
-        /*
-         | The submission's four pictures. `{diagram}` resolves through
-         | Submission::diagrams(), so a slot belonging to another submission
-         | 404s instead of being written through the wrong parent.
-         */
-        Route::prefix('submissions/{submission}/diagrams/{diagram}')->name('submissions.diagrams.')->group(function () {
-            Route::get('picture', [SubmissionDiagramController::class, 'showPicture'])->name('picture.show');
-            Route::post('upload', [SubmissionDiagramController::class, 'storeUpload'])->name('upload.store');
-            Route::delete('upload', [SubmissionDiagramController::class, 'destroyUpload'])->name('upload.destroy');
-        });
-    });
-
-    // NOT scoped: a message is two hops from a submission (submission → chat →
-    // message), and scopeBindings() would resolve `{message}` through a
-    // `Submission::messages()` relation that doesn't and shouldn't exist.
-    // SubmissionChatController::apply() checks the ownership explicitly instead.
-    Route::post('submissions/{submission}/chat/messages/{message}/apply', [SubmissionChatController::class, 'apply'])->name('submissions.chat.messages.apply');
 
     // Documentation Hub — the cross-cutting view of what's documented and
     // what's missing. Reads cadernos; `/notebooks` is where they're edited.

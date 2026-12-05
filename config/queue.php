@@ -40,8 +40,8 @@ return [
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table'      => env('DB_QUEUE_TABLE', 'jobs'),
             'queue'      => env('DB_QUEUE', 'default'),
-            // Greater than the longest job $timeout (600s:
-            // CondenseSubmissionForSlides) — see AGENTS.md § Queue & Jobs.
+            // Greater than the longest job $timeout (420s:
+            // GenerateDocumentationChatReply) — see AGENTS.md § Queue & Jobs.
             'retry_after'  => (int) env('DB_QUEUE_RETRY_AFTER', 900),
             'after_commit' => false,
         ],
@@ -72,7 +72,7 @@ return [
             'queue'      => env('REDIS_QUEUE', 'default'),
             // Same 900 as the database connection above, and for the same
             // reason: Laravel's stock 90 is below the longest job $timeout
-            // (600s), so redis would hand a still-running job back out after
+            // (420s), so redis would hand a still-running job back out after
             // 90s. The duplicate then hits WithoutOverlapping, gets released
             // every 30s, and burns ~20 of the job's 25 $tries while the
             // original is still working — a job that failed without erroring.

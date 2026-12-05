@@ -1,10 +1,8 @@
 /**
- * What the three chat composers share — the documentation assistant
- * (docs-chat.js), the Especialista em Integrações (flowspec-chat.js) and the
- * committee interview (cati-chat.js). Each used to carry its own copy of all of
- * this; what stays in each module is only what really differs: where a paste
- * or a file goes (a caderno's documents, a conversation's context, a
- * submission's material) and the screen's own extras.
+ * The chat composer's plumbing — Enter to send, auto-grow, error reading, the
+ * slot POST and drag-and-drop. It was shared by three chats; the
+ * documentation assistant (docs-chat.js) is the one left, and a new chat
+ * starts from here rather than from a copy.
  *
  * A helper, not a registered module: nothing here binds to the page on import
  * except what a caller asks for (sendOnEnter, bindFileDrop).
@@ -112,30 +110,6 @@ export async function postForSlots(url, body, fallback = 'Não foi possível ane
 
         return false
     }
-}
-
-/**
- * One at a time, awaited, stopping at the first refusal. Never a request per
- * file fired at once: each answer repaints a slot from the state before its
- * siblings landed, and a limit checked per request (a context budget) is
- * measured against a state none of them changed yet. Never one request for
- * all of them either: `post_max_size` is far below what the per-file `max`
- * allows. And once the server says no, the rest would each earn the same Toast.
- */
-export async function eachUntilRefused(items, attachOne) {
-    for (const item of Array.from(items)) {
-        if (!(await attachOne(item))) return false
-    }
-
-    return true
-}
-
-/** First non-blank line of a paste, so four pasted blocks are tellable apart. */
-export function labelForPaste(text) {
-    const first = (text.split('\n').find((line) => line.trim() !== '') || '').trim()
-    if (!first) return 'Texto colado'
-
-    return first.length > 60 ? `${first.slice(0, 57)}…` : first
 }
 
 /* ------------------------------------------------------------------ */

@@ -52,15 +52,15 @@ other end of it. That is why the picker (`notebooks.context-pages`) spans every
 caderno while the LINK picker does not: reading a page once is not the same
 promise as addressing it forever.
 
-**Both live behind ONE [+] in the composer** — the same box
-`x-flowspec.composer` and `x-submissions.composer` are: a rounded frame holding
-this turn's context pills, the textarea and a toolbar. All three carry the same
-`[+]`, a round ghost button rather than a paper-clip, since it is one gesture and
-should not be three buttons. The menu has exactly two items because there are
-exactly two doors; a long paste is the third and needs no item, since it becomes
-a document on its own.
+**Both live behind ONE [+] in the composer**: a rounded frame holding this
+turn's context pills, the textarea and a toolbar. The `[+]` is a round ghost
+button rather than a paper-clip, since it is one gesture and should not be two
+buttons. (The Especialista's and the committee's composers were the same box,
+until those modules were removed.) The menu has exactly two items because there
+are exactly two doors; a long paste is the third and needs no item, since it
+becomes a document on its own.
 
-Four things there are load-bearing:
+Three things there are load-bearing:
 
 - **The pills sit inside the BOX but outside `#docs-chat-message-form`.** Each
   document pill carries its own `<form>` for the remove button, and a nested form
@@ -73,14 +73,7 @@ Four things there are load-bearing:
   one, so attaching a link left the menu standing over the chip it had just
   created — the only feedback the attach had worked. The file item only appeared
   to work: it clicks a hidden input that sits in the form rather than the menu, so
-  that synthetic click bubbled out and tripped the outside-click listener. CATI's
-  link item closes it only on SUCCESS, since a refused url has to keep the field
-  on screen to be corrected.
-- **Two pieces of copy PICTURE the `[+]` in prose** (`x-submissions.sources`'
-  empty state and the flowSpec index hero) and have to move with it. What the box
-  does NOT unify is the send button's label: flowSpec's new-chat screen says
-  "Gerar flowSpec", so that button stays label-only while the two chat ones carry
-  a paper-airplane.
+  that synthetic click bubbled out and tripped the outside-click listener.
 
 Five rules, and four of them are the module's existing rules seen from a new
 screen:
@@ -237,8 +230,8 @@ prompt shows — current content, this turn's message, history, inlined context
 documents — and puts the real bytes back in the reply, in the conversational
 half as well as in the draft. The model can still MOVE a value (that is
 copying a nine-character marker) and can still be told which is which (the
-legend names each marker's kind, length and first 8 characters — the same
-disclosure `SensitiveTextScanner` already makes), but it cannot retype one.
+legend names each marker's kind, length and first 8 characters), but it
+cannot retype one.
 
 Four things that are easy to undo:
 

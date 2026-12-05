@@ -27,16 +27,12 @@ enum AccessModule: string
      */
     case Integrations = 'integrations';
 
-    /** The Comitê de Arquitetura (`/submissions`). */
-    case Committee = 'committee';
-
     public function label(): string
     {
         return match ($this) {
             self::Catalog       => 'Soluções, Pessoas e Empresas',
             self::Documentation => 'Documentação',
             self::Integrations  => 'Logs Digibee',
-            self::Committee     => 'Comitê de Arquitetura',
         };
     }
 
@@ -45,9 +41,8 @@ enum AccessModule: string
      * person's page or provisioned by Entra SSO — and what a module nobody set
      * on an account answers.
      *
-     * The catalog and the documentation are read by default; Integrations
-     * and the Comitê are opened by an admin, one account at a time (the user's
-     * call, 2026-10-06). Changing one of these changes what every account that
+     * The catalog and the documentation are read by default; Integrations is
+     * opened by an admin, one account at a time (the user's call, 2026-10-06). Changing one of these changes what every account that
      * was never set there may do — so existing accounts are written down
      * explicitly by the migration that introduced the levels, never left to
      * follow this.
@@ -55,8 +50,8 @@ enum AccessModule: string
     public function defaultLevel(): AccessLevel
     {
         return match ($this) {
-            self::Catalog, self::Documentation  => AccessLevel::Reader,
-            self::Integrations, self::Committee => AccessLevel::None,
+            self::Catalog, self::Documentation => AccessLevel::Reader,
+            self::Integrations                 => AccessLevel::None,
         };
     }
 
@@ -67,7 +62,6 @@ enum AccessModule: string
             self::Catalog       => 'Catálogo',
             self::Documentation => 'Documentação',
             self::Integrations  => 'Logs Digibee',
-            self::Committee     => 'Comitê',
         };
     }
 }

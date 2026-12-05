@@ -27,8 +27,8 @@ use Illuminate\Support\Str;
  * What is NOT here is a hard delete. Revoking has to stop somebody logging in,
  * which a soft delete does (Laravel's user provider applies the default scope,
  * so the next request on an existing session fails to resolve the account and
- * logs it out) while leaving their submissions and chats owned by a row that
- * still exists. Erasing an account for real is a different job with a different
+ * logs it out) while leaving the pages and chats they authored owned by a row
+ * that still exists. Erasing an account for real is a different job with a different
  * blast radius.
  */
 final class GrantPersonAccess
@@ -55,7 +55,7 @@ final class GrantPersonAccess
         if ($user) {
             // A soft-deleted account for this email is the normal case when
             // access was revoked and is being granted again — restoring it
-            // keeps whatever that person authored (submissions, chats) attached
+            // keeps whatever that person authored (pages, chats) attached
             // to them instead of orphaning it behind a second account. The
             // unique index on `email` would refuse the insert anyway.
             $user->restore();

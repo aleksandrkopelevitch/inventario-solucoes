@@ -9,9 +9,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * The lighter WEB rendition of every raster image in a model's `docs`
- * collection — a documentation page's embedded images. (The committee's
- * canvas used it too for its pasted pictures, until the canvas was removed on
- * 2026-11-27.)
+ * collection — a documentation page's embedded images.
  *
  * At most 1600px wide — twice the 768px reading column, so it stays sharp on
  * a high-density screen — re-encoded as WebP. The original is never touched;

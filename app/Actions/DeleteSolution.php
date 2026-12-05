@@ -17,9 +17,7 @@ use App\Models\Solution;
  *
  * An Action of its own, though it is one line today, because both the solution
  * page and the revert of an MCP create delete through it: whatever a delete
- * has to sweep next belongs here once, not in two callers. (Until 2026-11-27
- * it rewrote the committee's AS IS / TO BE canvases, whose nodes named a
- * solution with no foreign key; those are uploaded pictures now.)
+ * has to sweep next belongs here once, not in two callers.
  */
 class DeleteSolution
 {

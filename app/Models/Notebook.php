@@ -56,8 +56,8 @@ class Notebook extends Model implements HasMedia
     /**
      * A free slug for a caderno called `$name`, `-2`, `-3`… on collision.
      *
-     * The ONE generator: the create form, the GitBook import, the Digibee docs
-     * import and the committee's promotion each had a loop of their own, and
+     * The ONE generator: the create form, the GitBook import and the Digibee
+     * docs import each had a loop of their own, and
      * only the form's knew about the reserved words — an imported space
      * named "Search" became a caderno nobody could open.
      */

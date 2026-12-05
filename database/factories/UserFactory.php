@@ -44,8 +44,8 @@ class UserFactory extends Factory
 
     /**
      * A Reader in `$modules` — every module when none is named. Explicit,
-     * because a new account's defaults leave the Especialista and the Comitê
-     * at None (`AccessModule::defaultLevel()`).
+     * because a new account's defaults leave Integrations at None
+     * (`AccessModule::defaultLevel()`).
      */
     public function reader(AccessModule ...$modules): static
     {

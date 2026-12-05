@@ -20,9 +20,8 @@ use App\Support\Media\GuardedMediaDownloader;
  * `FileIsTooBig`, wherever the file came from. It is not the guard that protects
  * the app from someone uploading something absurd — that job belongs to the
  * FormRequests, and every path that accepts a file has its own explicit rule
- * (documentation media at `max:102400`; caderno context documents, CATI sources
- * and flowSpec attachments at `max:20480`; chain images at 10240; C4/diagram
- * uploads at 8192). Raising this ceiling therefore loosens nothing a person can
+ * (documentation media at `max:102400`; caderno context documents at
+ * `max:20480`). Raising this ceiling therefore loosens nothing a person can
  * reach through the UI — but it must stay ABOVE the largest of those rules, or
  * an upload the request accepted dies inside Spatie as a 500.
  *

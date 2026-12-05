@@ -17,9 +17,10 @@
  *
  * Three things the copies got wrong and this does not:
  *
- * - **One loop per URL, not one per module.** The committee screen renders two
- *   markers at once (a chat reply and a pre-review), and a module-level timer
- *   bound to whichever came first left the other waiting behind it.
+ * - **One loop per URL, not one per module.** A screen with two markers at once
+ *   (the committee's chat reply and pre-review, until that screen was removed)
+ *   had a module-level timer bound to whichever came first, leaving the other
+ *   waiting behind it.
  * - **A tick never overlaps the next.** A `setTimeout` chained after each
  *   response, rather than `setInterval` around an async fetch: a slow answer
  *   could land after a newer one and swap stale markup back in.

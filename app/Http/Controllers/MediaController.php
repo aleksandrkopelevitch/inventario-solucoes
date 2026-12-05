@@ -25,9 +25,7 @@ class MediaController extends Controller
 
         // Documentation media, closed to an account whose Documentation level
         // is None. (`/docs` and the magic link serve published media through
-        // routes of their own.) Until 2026-11-27 the committee's canvas kept
-        // its pasted pictures in a collection of this name too, and was
-        // authorized by its submission here.
+        // routes of their own.)
         $this->authorize('viewAny', Notebook::class);
 
         return DocumentationMediaResponse::for($media, $request);

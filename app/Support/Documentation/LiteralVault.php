@@ -129,9 +129,7 @@ final class LiteralVault
     /**
      * The markers, described well enough for the model to tell two tokens
      * apart and to be told "troque o de produção" — never well enough to
-     * reconstruct one. Eight characters is the same disclosure
-     * App\Support\Context\SensitiveTextScanner already makes when it reports a
-     * finding.
+     * reconstruct one: the kind, the length and the first eight characters.
      */
     public function legend(): string
     {

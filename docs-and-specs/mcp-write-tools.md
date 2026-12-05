@@ -611,7 +611,7 @@ What the code does where it differs from, or adds to, the sections above.
 - **Reverts are stricter than §4.2.** A revert also re-validates the old value
   with the app's rules (a deleted vendor, a retired attribute value) and skips
   instead of failing. A create is deleted only if `updated_at` did not move
-  since and nothing points at it (including committee submissions, approved
+  since and nothing points at it (including approved
   topologies, logos, attached files). A bulk revert catches and reports a row
   that fails unexpectedly instead of aborting halfway.
 - **A link keeps `is_primary`** in the logged set, so reverting an unlink

@@ -8,13 +8,13 @@ namespace App\Enums;
  * What an ordinary account may do is no longer one tier for the whole app: it
  * is a level PER MODULE (`AccessModule` × `AccessLevel`, stored on
  * `users.access`), because somebody who curates the catalog is not necessarily
- * somebody who should be writing committee submissions. Every account reads
+ * somebody who should be writing documentation. Every account reads
  * every module; a module's `Editor` level is what adds creating and changing.
  *
  * What stays with the admin, whatever the levels say:
  *
  * - DELETING any record — solutions, people, companies, cadernos, pages,
- *   diagrams, submissions, the flowSpec corpus. Changing a record's contents
+ *   diagrams. Changing a record's contents
  *   (a diagram's blocks, a person's contacts, a link between two records) is
  *   editing and belongs to the module's Editor.
  * - Accounts: inviting, granting, linking a person to an account, and the

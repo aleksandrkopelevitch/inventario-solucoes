@@ -31,8 +31,8 @@ it('carries every old tier over to the module levels that match it', function ()
     foreach (AccessModule::cases() as $module) {
         expect($user('admin')->canEdit($module))->toBeTrue()
             ->and($user('writer')->canEdit($module))->toBeTrue()
-            // Including the Especialista and the Comitê, which are None for a
-            // NEW account — the defaults must not reach back to existing ones.
+            // Including Integrations, which is None for a NEW account — the
+            // defaults must not reach back to existing ones.
             ->and($user('viewer')->canView($module))->toBeTrue()
             ->and($user('viewer')->canEdit($module))->toBeFalse()
             // The knowledge-base-only tier: closed to every module, `/docs` still open.

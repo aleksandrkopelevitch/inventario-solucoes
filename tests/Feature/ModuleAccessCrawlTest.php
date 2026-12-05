@@ -10,10 +10,6 @@ use App\Models\DocumentationPage;
 use App\Models\Notebook;
 use App\Models\Person;
 use App\Models\Solution;
-use App\Models\Submission;
-use App\Models\SubmissionChat;
-use App\Models\SubmissionDiagram;
-use App\Models\SubmissionSource;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Routing\Route;
@@ -61,7 +57,6 @@ function routeModules(): array
     foreach (['notebooks.', 'documentation.', 'files.'] as $prefix) {
         $map[$prefix] = AccessModule::Documentation;
     }
-    $map['submissions.'] = AccessModule::Committee;
 
     return $map;
 }
@@ -83,34 +78,25 @@ function crawlFixtures(): array
     $notebook = Notebook::factory()->create();
     $page = DocumentationPage::factory()->for($notebook)->create(['documentation' => '# Texto']);
     $media = $page->addMediaFromString('bytes')->usingFileName('a.png')->toMediaCollection(Documentable::DOCS_COLLECTION);
-    $submission = Submission::factory()->create();
 
     return [
-        'company'    => Company::factory()->create(),
-        'person'     => Person::factory()->create(),
-        'solution'   => Solution::factory()->create(),
-        'notebook'   => $notebook,
-        'page'       => $page,
-        'media'      => $media,
-        'submission' => $submission,
-        'subchat'    => SubmissionChat::factory()->for($submission)->create(),
-        'docchat'    => DocumentationChat::factory()->create(),
-        'subdiagram' => SubmissionDiagram::factory()->for($submission)->create(),
-        'source'     => SubmissionSource::factory()->for($submission)->create(),
-        'group'      => 'x',
+        'company'  => Company::factory()->create(),
+        'person'   => Person::factory()->create(),
+        'solution' => Solution::factory()->create(),
+        'notebook' => $notebook,
+        'page'     => $page,
+        'media'    => $media,
+        'chat'     => DocumentationChat::factory()->create(),
+        'group'    => 'x',
     ];
 }
 
-/** Parameters for `$route`, resolved from the fixtures by name and module. */
+/** Parameters for `$route`, resolved from the fixtures by name. */
 function crawlParameters(Route $route, array $fx): array
 {
     $params = [];
     foreach ($route->parameterNames() as $name) {
-        $params[$name] = match ($name) {
-            'chat'    => str_starts_with($route->getName(), 'submissions.') ? $fx['subchat'] : $fx['docchat'],
-            'diagram' => $fx['subdiagram'],
-            default   => $fx[$name] ?? 'x',
-        };
+        $params[$name] = $fx[$name] ?? 'x';
     }
 
     return $params;

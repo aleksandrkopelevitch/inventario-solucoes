@@ -55,7 +55,6 @@ it('provisions a first-time signer with the new-account defaults: catalog and do
         ->and($user->canView(AccessModule::Catalog))->toBeTrue()
         ->and($user->canView(AccessModule::Documentation))->toBeTrue()
         ->and($user->canView(AccessModule::Integrations))->toBeFalse()
-        ->and($user->canView(AccessModule::Committee))->toBeFalse()
         ->and($user->email)->toBe('ana.souza@leomadeiras.com.br')
         ->and($user->name)->toBe('Ana Souza')
         ->and($user->entra_id)->not->toBeEmpty();

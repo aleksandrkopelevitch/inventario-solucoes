@@ -44,8 +44,8 @@ directly (2026-09-01), the answer is no, for two reasons specific to this app
 rather than to Laravel. First, **105 of 108 catalog rows have no e-mail at all**:
 merging puts vendor contacts into the authentication table, makes
 `email`/`password` nullable so 97% of rows can hold neither, and turns "delete a
-contact" into "delete an identity that authored submissions" (nine FK columns
-point at `users`). Second, **the authority split falls exactly on the table
+contact" into "delete an identity that authored pages and chats" (several FK
+columns point at `users`). Second, **the authority split falls exactly on the table
 boundary** — `people` is writable by an EDITOR, an account only by an admin — so
 one merged row would be written by two authority levels, with `role`, `email`
 and `password` guarded by field lists instead of by a policy.
@@ -104,7 +104,7 @@ The refusal is the same one the role carries — nobody revokes their own accoun
 
 **Revoking soft-deletes the account and unlinks it.** That stops the person
 logging in (Laravel's user provider applies the default scope, so an existing
-session stops resolving) while their submissions and chats keep pointing at a row
+session stops resolving) while their pages and chats keep pointing at a row
 that exists. Granting again RESTORES the same row rather than creating a second
 account beside it — `GrantPersonAccess::grant()` looks with `onlyTrashed()`,
 which is also what keeps the unique index on `email` from refusing the insert.

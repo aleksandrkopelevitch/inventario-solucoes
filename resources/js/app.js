@@ -23,7 +23,6 @@ import * as docsSwitcher from './modules/docs-switcher.js'
 import * as docsSecret from './modules/docs-secret.js'
 import * as copyField from './modules/copy-field.js'
 import * as markerPoll from './modules/marker-poll.js'
-import * as catiChat from './modules/cati-chat.js'
 import * as mobileNav from './modules/mobile-nav.js'
 import * as railScroll from './modules/rail-scroll.js'
 import * as digibeeSessionImport from './modules/digibee-session-import.js'
@@ -80,7 +79,6 @@ window.globalModules = {
     "docsUml"           : docsUml,
     "copyField"         : copyField,
     "markerPoll"        : markerPoll,
-    "catiChat"          : catiChat,
     "mobileNav"         : mobileNav,
     "solutionsSheet"    : solutionsSheet,
     "railScroll"        : railScroll,

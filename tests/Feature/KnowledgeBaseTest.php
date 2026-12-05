@@ -137,15 +137,13 @@ it('404s a page that belongs to another caderno', function () {
 // Every account reads every module now (App\Enums\AccessModule) — the tier
 // that reached `/docs` and nothing else is gone: a brand-new account reads the
 // catalog and the documentation by default (AccessModule::defaultLevel()), and
-// the Comitê waits for an admin.
+// the Digibee logs wait for an admin.
 it('lets a brand-new account read the catalog and the documentation as well as /docs', function () {
     $reader = reader();
 
     foreach (['solutions.index', 'people.index', 'companies.index', 'notebooks.index', 'solutions.map', 'profile.show'] as $route) {
         $this->actingAs($reader)->get(route($route))->assertOk();
     }
-
-    $this->actingAs($reader)->get(route('submissions.index'))->assertForbidden();
 });
 
 it('lands a password login on the app home', function () {
