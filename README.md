@@ -1185,7 +1185,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   técnicas"), `get_digibee_flowspec_reference` (uma página das referências,
   abaixo) e `validate_digibee_flowspec` (normaliza o que é mecânico e aponta
   o resto). As **diretivas**, os **exemplos** e as **referências** (modelos de componentes, padrões de arquitetura, BigQuery, erros conhecidos — servidas sob demanda por `get_digibee_flowspec_reference`) vivem na página "flow-spec" do
-  caderno "Digibee — Documentação da plataforma" (subpáginas "Diretivas" e
+  caderno "Digibee • Documentação e Contexto FlowSpec" (subpáginas "Diretivas" e
   "Exemplos"), editada como qualquer documentação; as ferramentas acham o
   caderno e a página pelo slug (`digibee-documentacao-da-plataforma/flow-spec`,
   configurável em `DIGIBEE_FLOWSPEC_CONTEXT_NOTEBOOK` / `_PAGE`), então
@@ -1468,7 +1468,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   máquina vira `<endpoint>`, e um pipeline com credencial literal é pulado
   inteiro (6 dos 182 hoje). `flowspec-catalog-audit.php` continua na raiz como a
   auditoria de nomes que sempre foi. Um connector novo ainda ganha muito com um
-  exemplo curado à mão no caderno "Digibee — Documentação da plataforma", página "flow-spec" (seção
+  exemplo curado à mão no caderno "Digibee • Documentação e Contexto FlowSpec", página "flow-spec" (seção
   "Exemplos") — o card ensina o formato dos parâmetros, o exemplo ensina o
   padrão de uso.
 - **`digibee-connection-monitor.flowspec.json` (raiz do repo) é uma pipeline
