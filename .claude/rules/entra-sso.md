@@ -46,13 +46,13 @@ Four more things, each of which was a way in that had to be closed:
   make "remover acesso" mean nothing at all for anybody who still has a mailbox.
 - **The ROLE is never derived from a claim.** A first-time signer is a member
   with the new-account defaults (`AccessModule::defaultLevel()`: Reader of the
-  catalog and the documentation, None in the Especialista and the Comitê), and an account we already hold
+  catalog and the documentation, None in Integrations), and an account we already hold
   keeps whatever it has — an admin who signs in through SSO stays an admin, a
   member made an Editor last week is not demoted by their next sign-in. A permission this app derived from somebody else's
   directory is a permission this app does not control. Matching is by `entra_id`
   (the `oid`, which survives a rename) and by e-mail exactly ONCE, on the visit
   that links the two — without that one match, an editor invited last year
-  arrives as a brand-new account with their submissions stranded on the old row.
+  arrives as a brand-new account with their pages and chats stranded on the old row.
   "Once" is enforced since 2026-11-02: an account that already carries an
   `entra_id` is never rebound by e-mail (`EntraSignInRejected::
   boundToAnotherIdentity()`). Before, a recycled mailbox — a new `oid`, the

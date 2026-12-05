@@ -13,9 +13,7 @@ a home caderno's page beside a filterable rail of every caderno, with a ⌘K
 palette that searches one caderno or all of them at once),
 the **relationships** between solutions (on each solution's page and on a
 read-only map of the ecosystem, derived from those UML diagrams plus the
-interconnections people record by hand), the **Comitê de
-Arquitetura** module (`/submissions` — a proposal prepared, interviewed,
-rendered as a deck and deliberated), the **Digibee context** a chat client
+interconnections people record by hand), the **Digibee context** a chat client
 reads through the MCP to write a flowSpec itself (platform rules, the house
 guidelines and example pipelines kept in a caderno, the connector reference,
 and the validator — the in-app Especialista em Integrações that generated,
@@ -74,7 +72,6 @@ if a rule you expect is not here, it is in one of these:
 | `docs-secrets.md` | `{% secret %}`, the reveal action, the throttle |
 | `documentation-assistant.md` | the Assiste IA chat, its vaults and its prompt contract |
 | `doc-uml.md` | UML diagrams in a page (`{% uml %}`): the author places, `docs-uml.js` draws and animates once; one validator for the reader and the MCP; fullscreen; the code-documentation guide; why the scenes were retired |
-| `cati-submissions.md` | the committee module: stages, the checklist, the interview, the deck |
 | `digibee-knowledge-base.md` | the two Digibee corpora, the flowSpec context the MCP serves (caderno, connector reference, validator), redaction, `digibeectl` boundaries, reading logs (`digibee:logs`, the local MCP, the server's "Sessão Digibee" bookmarklet) |
 | `mcp-server.md` | the MCP server, its bearer token, what a token may read, and the write tools (`mcp:write`, the write log, the revert) |
 | `eloquent-strict-and-search.md` | strict mode's blind spot, `whereFolded()` |
@@ -227,7 +224,7 @@ Route::get('/proposals/{proposal}/analyses/{analysis}', ...)
 
 - Every model must define `$fillable` — no `$guarded = []` shortcuts
 - Every controller action that mutates data must call `$this->authorize()` or use a Policy
-- Validate all input via Form Request classes — no inline `$request->validate()` in controllers. **This one has no exception**, and the loophole to refuse is the plausible-sounding "it is one rule over a single file": the committee's diagram upload is exactly that, and it has `StoreSubmissionDiagramUploadRequest` (which is also where the reasoning lives — SVG accepted, deliberately not the app's shared image rule). A second endpoint doing the same thing inline is drift, not a judgement call:
+- Validate all input via Form Request classes — no inline `$request->validate()` in controllers. **This one has no exception**, and the loophole to refuse is the plausible-sounding "it is one rule over a single file": a caderno's context-document upload is exactly that, and it has `StoreContextDocumentRequest` (which is also where the reasoning lives — a file or a long paste, one endpoint). A second endpoint doing the same thing inline is drift, not a judgement call:
 
 ```php
 class StoreProposalRequest extends FormRequest
@@ -286,8 +283,8 @@ public function backoff(): array
   shows a **user-visible Toast** (don't poll forever in silence if the queue
   worker is down) and dispatches `ak:poll-gave-up` for a screen with something
   to undo. It replaced four hand-written copies (the three chats and the
-  pipeline lifecycle), one of which kept the committee's chat reply waiting
-  behind its pre-review. Reference job: `App\Jobs\GenerateDocumentationChatReply`. The status endpoint must stay cheap while the job is
+  pipeline lifecycle), one of which kept a chat reply waiting behind another
+  job's marker on the same screen. Reference job: `App\Jobs\GenerateDocumentationChatReply`. The status endpoint must stay cheap while the job is
   still pending: build/render the actual updatable slot only once the result
   is ready — computing it on every poll tick (every 2–3s, for a job that can
   take minutes) wastes a full query+render cycle on data the client discards.
@@ -338,7 +335,7 @@ Http::gitbook()->get('/spaces/' . $id . '/content/pages');
 ```
 
   Note the LLM calls are not here: every AI feature (the documentation
-  and CATI chats) goes through the `laravel/ai` package, keyed
+  assistant and its UML drafts) goes through the `laravel/ai` package, keyed
   off `config/services.php` (`services.documentation_ai.*` and friends), never
   through `Http::`.
 
@@ -473,7 +470,7 @@ Use custom form components instead of raw HTML — **never write a raw `<button>
 - **The form components themselves** (`components/forms/*.blade.php`) — they are the primitives the rule points at; `chips` and `image-upload` build their own controls for the same reason.
 - **A control that is accessibly a button but is not one of the app's buttons**: a link-styled action (`text-accent hover:underline`, driven by `data-ak-ajax` over a hidden bodyless form), a disclosure or dropdown trigger, a sortable `<th>`, a row that jumps to a section, the fake search field that opens the palette, a `data-close` ×. Giving one of those `<x-forms.button>` chrome would be the mistake, not the fix.
 
-The line is whether the thing READS as a button — and when it does, use the component even for an icon: `components/notebooks/index.blade.php` uses `<x-forms.button variant="ghost">` for the pencil precisely so the trash beside it would not become a second exception. Standing exceptions, all of the second kind — under `resources/views/components/`: `docs/notebook-switcher`, `documentation/pages-nav`, `documentation/search-panel`, `layouts/public-docs`, `notebooks/share-panel`, `people/access`, `people/accounts`, `solutions/notebooks`, `submissions/progress`, `ui/public-link`, `ui/sortable-th`; plus `resources/views/profile/edit.blade.php`.
+The line is whether the thing READS as a button — and when it does, use the component even for an icon: `components/notebooks/index.blade.php` uses `<x-forms.button variant="ghost">` for the pencil precisely so the trash beside it would not become a second exception. Standing exceptions, all of the second kind — under `resources/views/components/`: `docs/notebook-switcher`, `documentation/pages-nav`, `documentation/search-panel`, `layouts/public-docs`, `notebooks/share-panel`, `people/access`, `people/accounts`, `solutions/notebooks`, `ui/public-link`, `ui/sortable-th`; plus `resources/views/profile/edit.blade.php`.
 
 The components:
 `<x-forms.input>`, `<x-forms.select>`, `<x-forms.textarea>`, `<x-forms.button>`, `<x-forms.label>`, `<x-forms.file>`, `<x-forms.checkbox>`, `<x-forms.radio-group>`, `<x-forms.radio>`, `<x-forms.field>` (label+hint+error wrapper), `<x-forms.toggle>` (boolean switch), `<x-forms.image-upload>`, `<x-forms.chips>` (multi-select with role)

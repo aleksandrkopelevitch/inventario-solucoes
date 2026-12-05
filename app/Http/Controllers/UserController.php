@@ -79,18 +79,10 @@ class UserController extends Controller
             $user->setAccessLevel(AccessModule::from($module), $level);
         }
 
-        // forceFill: deliberately outside `$fillable` (User::isCommitteeLeader()).
-        if ($request->has('committee_leader')) {
-            $user->forceFill(['committee_leader' => $request->boolean('committee_leader')]);
-        }
-
         $user->save();
 
         $changed = collect($request->levels())
             ->map(fn ($level, $module) => AccessModule::from($module)->shortLabel() . ': ' . $level->label())
-            ->when($request->has('committee_leader'), fn ($parts) => $parts->push(
-                $request->boolean('committee_leader') ? 'líder do comitê' : 'não lidera o comitê',
-            ))
             ->implode(', ');
 
         return response()->json([
@@ -110,8 +102,8 @@ class UserController extends Controller
      * It answers from the ROSTER because an account does not need a Person — the
      * orphans had nowhere else to be revoked from. A soft delete is what "revoke"
      * means here: the person stops being able to log in (the auth provider's
-     * default scope stops resolving their session) while the submissions and
-     * chats they authored keep pointing at a row that exists. Erasing an account
+     * default scope stops resolving their session) while the pages and chats
+     * they authored keep pointing at a row that exists. Erasing an account
      * for real is a different job with a different blast radius.
      */
     public function destroy(RevokeUserAccessRequest $request, User $user, GrantPersonAccess $access): JsonResponse

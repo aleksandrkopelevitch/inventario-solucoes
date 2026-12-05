@@ -16,18 +16,17 @@ valores sensíveis atrás de cadeado —, uma **base de conhecimento** interna (
 publicados, um hub que reúne a cobertura dessa documentação,
 o **contexto Digibee** que um agente lê pelo MCP para escrever um flowSpec
 ele mesmo (regras de plataforma, diretivas e exemplos da casa, referência de
-conectores e o validador), a busca nos **logs de produção da Digibee** pelo
-MCP e o módulo do **Comitê de Arquitetura**,
-onde uma proposta é preparada, entrevistada, vira deck e volta para o catálogo
-depois de deliberada.
+conectores e o validador) e a busca nos **logs de produção da Digibee** pelo
+MCP. O processo do **Comitê de Arquitetura** (CATI) foi um módulo do app até
+2026-12-05; hoje ele está descrito no caderno "CATI — Contexto" (não
+publicado).
 
 Quem fala com quem é a **documentação** que diz: um participante ou elemento de
 um bloco `{% uml %}` vinculado a uma solução do catálogo (`"solution": "<slug>"`)
 vira um relacionamento, com o sentido da chamada e a página onde está
 documentado. Até 2026-11-27 isso vinha de um editor gráfico de topologia
 (`/diagrams`); os 11 desenhos que existiam foram convertidos em blocos UML nos
-cadernos correspondentes e o editor foi removido, junto com o canvas do AS IS /
-TO BE do Comitê (hoje imagens enviadas). Detalhes em
+cadernos correspondentes e o editor foi removido. Detalhes em
 `docs-and-specs/done/solution-relationships-from-uml.md`.
 
 A documentação em si mora em **Cadernos** (`Notebook`, à la *Space* do GitBook),
@@ -283,20 +282,18 @@ que um usuário pode fazer é um **nível por módulo** (`App\Enums\AccessModule
 | Soluções, Pessoas e Empresas | o catálogo |
 | Documentação | cadernos e páginas (diagramas UML incluídos) |
 | Logs Digibee | as ferramentas de log de produção da Digibee no MCP (o contexto para escrever flowSpec é da Documentação) |
-| Comitê de Arquitetura | `/submissions` |
 
 Cada módulo tem três níveis:
 
 - **Nenhum** — o módulo não existe para a conta: some do menu, das telas de
   outros módulos, dos endpoints e das ferramentas MCP.
 - **Leitor** lê, filtra e exporta tudo do módulo.
-- **Editor** cria e altera dentro do módulo. No Comitê, só as submissões que
-  criou; no Especialista, só as próprias conversas (o Leitor lê as de todos).
+- **Editor** cria e altera dentro do módulo.
 
 **Toda conta nova** (convite, acesso concedido ou login pela Microsoft) nasce
 **Leitor** em Soluções/Pessoas/Empresas e em Documentação, e
-**Nenhum** no Especialista e no Comitê — um administrador abre esses dois por
-pessoa (`AccessModule::defaultLevel()`). As contas que já existiam antes dos
+**Nenhum** em Logs Digibee — um administrador abre esse módulo por pessoa
+(`AccessModule::defaultLevel()`). As contas que já existiam antes dos
 níveis por módulo mantiveram exatamente o acesso que tinham.
 
 O **Administrador** é Editor em tudo e faz o que não é conteúdo: **excluir**
@@ -660,7 +657,6 @@ são controles de formulário e sim as peças da leitura/edição in place:
 | `x-ui.no-results` | lista que os FILTROS esvaziaram (não vazia de verdade): dica + "Limpar filtros" |
 | `x-ui.page-header` | eyebrow + título + subtítulo de uma página, dentro de `x-ui.hero-panel` (slots `count`, `description`, `actions`) |
 | `x-ui.panel-header` | título + ✕ de um painel lateral |
-| `x-ui.status-badge` | a pílula de qualquer enum de status com `label()` e `badgeClass()` |
 | `x-ui.solution-chips`, `x-ui.solution-picker` | soluções como chips com link; escolher um conjunto de soluções e salvar |
 | `x-ui.copy-field`, `x-ui.public-link` | valor somente leitura + copiar; o link mágico (gerar, copiar, revogar) |
 | `x-ui.typing-dots` | o "gerando…" dos chats |
@@ -1099,10 +1095,9 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   página disputam o mesmo prompt, e uma página desgovernada não pode empurrar
   para fora o PDF que alguém anexou.
 
-  **As duas portas ficam atrás de um só `[+]`** no composer, e as três caixas de
-  conversa do app (Assiste IA, Comitê de Arquitetura e Especialista em
-  Integrações) são a mesma caixa com o mesmo botão — um redondo e fantasma,
-  nunca um clipe de papel, já que é um gesto e não deveria virar três botões.
+  **As duas portas ficam atrás de um só `[+]`** no composer — um botão redondo
+  e fantasma, nunca um clipe de papel, já que é um gesto e não deveria virar
+  dois botões.
   Elas chegaram como duas seções rotuladas empilhadas sobre o textarea, e num
   painel de 320px aquilo empurrava a caixa de mensagem para o chão. O menu tem
   exatamente dois itens porque existem exatamente duas portas: colar um texto
@@ -1252,47 +1247,6 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   mas vazio". Contadores agregados em `DocumentationCoverageService`. Substitui
   o antigo painel de cobertura por 3 toggles booleanos
   (`has_macro_architecture` e afins — aposentados).
-- **Comitê de Arquitetura** (`/submissions`): o módulo das submissões ao CATI —
-  preparar a proposta, entrevistar quem a traz, gerar o deck e registrar a
-  deliberação. A página de uma submissão são quatro abas — **Preparação**,
-  **Documento**, **Diagramas** e **Comitê** —, e todas ficam alcançáveis em
-  qualquer estágio (`SubmissionStages`): o estágio diz onde a submissão está,
-  não o que se pode abrir.
-
-  O documento tem **11 seções** (`SubmissionSectionKey`, de "Resumo da
-  proposta" a "Alternativas avaliadas"), cada uma com estado próprio, e um
-  **checklist determinístico** (`SubmissionRequirements`) que separa o que
-  falta de verdade do que só não foi escrito ainda. O material que sustenta a
-  proposta é anexado no composer — upload, link, texto colado ou uma citação do
-  próprio inventário (`SubmissionSourceKind`) — e a **entrevista** é um chat
-  (`SubmissionChatService`): ele pergunta o que falta, e uma resposta aplicada
-  escreve a seção em vez de virar mais uma mensagem.
-
-  A submissão tem **arquitetura própria**: quatro imagens enviadas
-  (`SubmissionDiagramKind` — AS IS, TO BE, C4 Contexto e C4 Contêineres), feitas
-  na ferramenta que a pessoa já usa. Até 2026-11-27 o AS IS e o TO BE eram
-  desenhados num canvas do app, com um comparativo AS IS × TO BE; o desenho
-  salvo de cada um virou a imagem enviada. Nada de uma proposta escreve no
-  catálogo, porque proposta pode ser reprovada.
-
-  As saídas são três: o documento em Markdown, o texto pronto do chamado no Leo
-  Resolve e o **deck `.pptx`** (`resources/cati/cati-template.pptx` +
-  `scripts/render_deck.py`, um sidecar em python-pptx). Diagrama entra no deck
-  como **imagem**, nunca como forma nativa — forma nativa criaria um
-  segundo lugar onde o desenho se edita, e alguém empurrando uma caixa no
-  PowerPoint durante a reunião é exatamente a deriva que este módulo existe
-  para eliminar.
-
-  Do lado do comitê: conformidade determinística (`ConformanceChecks`), uma
-  **prévia adversarial** por LLM (`PreReviewService`) e a deliberação com
-  ressalvas rastreáveis. A conformidade e as perguntas do comitê leem os
-  **Relacionamentos** da solução, e o deck ganha um slide "Relacionamentos
-  documentados" (Solução · Sentido · Via · Origem). Aprovar publica a prosa da
-  proposta e a imagem do TO BE no caderno da solução, e **não escreve
-  topologia**: quem fala com quem passa a valer quando alguém documenta isso
-  nos diagramas UML (ou cadastra à mão). As quatro fases e o raciocínio de
-  cada uma estão em `docs/cati-fase-{1,2,3,4}.md`.
-
 - **Servidor MCP** (`POST /mcp`): deixa o Claude, o ChatGPT e o Gemini
   consultarem o inventário como ferramentas — onze tools somente leitura sobre
   soluções (com os relacionamentos), pessoas, empresas e a documentação
@@ -1453,7 +1407,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   `execute-filters.js`/`execute-search.js` sobre `ajax.js` (contrato Promise
   baseado em `fetch`, não `XMLHttpRequest`) — ver `AGENTS.md` § `ajax.js`.
 - **Toda superfície de IA reflete o job por polling, nunca broadcasting**
-  (Assiste IA, a entrevista e a prévia adversarial do CATI).
+  (o Assiste IA).
   O front dispara a geração, recebe uma URL de
   status e faz polling até o registro sair de `pending` (com teto de tentativas
   + Toast de desistência). O endpoint de status fica barato enquanto pende:
@@ -1610,15 +1564,13 @@ blocos arrancados e o que não coube no orçamento),
 a indexação aos poucos e o `documentation:search-warm`),
 `AuditDocumentationSecretsCommandTest` (o que o bug de numeração dos valores
 protegidos deixou de rastro), `GitbookImportTest`
-(a importação, o snapshot datado e a poda que só ele faz) e a família
-`Cati*Test` (o Comitê de Arquitetura: modelo, ingestão de material, checklist,
-entrevista, deck, as quatro imagens, conformidade, prévia adversarial e o slide
-de relacionamentos).
+(a importação, o snapshot datado e a poda que só ele faz).
 
 Do que é mais novo: `SolutionDeleteTest` (o que sobrevive à exclusão e o que a
-confirmação conta), `TopologyDiagramRemovalTest`/`CatiCanvasRemovalTest` (as
-migrações que aposentaram os desenhos: a trava das citações, a mídia apagada e
-o PNG do canvas virando a imagem enviada),
+confirmação conta), `TopologyDiagramRemovalTest` (a migração que aposentou os
+desenhos: a trava das citações e a mídia apagada), `CatiRemovalMigrationTest`
+(a remoção do Comitê de Arquitetura: diretivas e exemplos indo para o caderno
+"CATI — Contexto", os arquivos e o nível de acesso apagados),
 `AttributeOptionCacheTest` (o memo: contagem de queries, rename visível na
 mesma requisição, e que `forgetScopedInstances()` o derruba),
 `McpServerTest`/`McpToolsTest`/`McpTokenAdminTest`/`McpOAuthTest` (o servidor

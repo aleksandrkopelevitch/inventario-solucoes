@@ -114,10 +114,8 @@
                 <x-ui.heroicon name="cloud" class="size-6 text-muted" />
                 <x-ui.heroicon name="nao-existe" class="size-6 text-muted" />
                 <span class="inline-flex items-center gap-2 text-sm text-muted"><x-ui.typing-dots /> gerando…</span>
-                <x-ui.status-badge :status="\App\Enums\SubmissionStatus::cases()[0]" />
-                <x-ui.status-badge :status="\App\Enums\SubmissionStatus::cases()[1]" size="md" />
             </div>
-            <p class="font-mono text-[11px] text-faint">x-ui.logo (tile quadrado, tom por categoria) · x-ui.avatar (redondo) · x-ui.heroicon (nome vindo do banco; um nome inválido não quebra) · x-ui.typing-dots · x-ui.status-badge (qualquer enum com label() e badgeClass())</p>
+            <p class="font-mono text-[11px] text-faint">x-ui.logo (tile quadrado, tom por categoria) · x-ui.avatar (redondo) · x-ui.heroicon (nome vindo do banco; um nome inválido não quebra) · x-ui.typing-dots</p>
 
             <x-ui.hero-panel compact>
                 <p class="text-sm text-[color:var(--color-glow-ink)]">x-ui.hero-panel compact — o cabeçalho de identidade de um detalhe.</p>

@@ -249,82 +249,9 @@ return [
     /*
     | Documentation "AI assist" — populates the current page via LLM based on
     | a prompt + Solution context documents (App\Services\Documentation).
-    | Env-driven like `cati`; the API key is read by config/ai.php
-    | from the laravel/ai package (provider gemini => GEMINI_API_KEY).
+    | Env-driven; the API key is read by config/ai.php from the laravel/ai
+    | package (provider gemini => GEMINI_API_KEY).
     */
-    /*
-    |--------------------------------------------------------------------------
-    | CATI submissions — the adaptive interview
-    |--------------------------------------------------------------------------
-    |
-    | Same env-driven pattern as `documentation_ai`; the API key
-    | is read by config/ai.php from the laravel/ai package (provider gemini =>
-    | GEMINI_API_KEY).
-    |
-    */
-    'cati' => [
-        'provider' => env('CATI_AI_PROVIDER', 'gemini'),
-        'model'    => env('CATI_AI_MODEL', 'gemini-3.6-flash'),
-        'timeout'  => env('CATI_AI_TIMEOUT', 180),
-
-        // 2-3 past submissions: more dilutes the signal instead of adding to
-        // it — the same conclusion the flowSpec corpus reached.
-        'max_examples' => env('CATI_MAX_EXAMPLES', 3),
-
-        // Correction loop for the slide-condensation pass: a section that comes
-        // back too long is asked again, naming what was wrong. Only that pass
-        // uses it — the interview has nothing to validate against.
-        'max_attempts' => env('CATI_MAX_ATTEMPTS', 3),
-
-        // Ceiling on the gathered material folded into one turn. A single old
-        // deck is ~10k chars, so this holds several without crowding out the
-        // checklist and the conversation history.
-        'doc_budget_chars' => env('CATI_DOC_BUDGET_CHARS', 60000),
-
-        // Ceiling on the conversation history folded into one turn.
-        //
-        // Everything else in this prompt is already bounded — material by
-        // `doc_budget_chars`, examples by `max_examples`, guidelines by
-        // curation — and the history was the one part that grew forever while
-        // being re-sent on EVERY turn. A long interview is the normal case
-        // here, not the edge one, so the failure mode was a provider error
-        // arriving halfway through a submission somebody had been filling in
-        // all afternoon.
-        //
-        // Trimmed oldest-first and always reported to the model
-        // (SubmissionChatPromptBuilder::historySection) — a conversation that
-        // silently forgot its own beginning reads as the assistant losing
-        // track.
-        'history_budget_chars' => env('CATI_HISTORY_BUDGET_CHARS', 40000),
-
-        // Aggregate byte ceiling for native attachments (PDF/image) in one
-        // request, mirroring documentation_ai.
-        'max_attachment_bytes' => env('CATI_MAX_ATTACHMENT_BYTES', 20971520),
-
-        // Past this many characters, a paste into the interview's composer
-        // becomes a `text` material source instead of the message itself —
-        // the Claude client's behaviour. Mirrored in cati-chat.js (served
-        // from here, so the two can't drift), and deliberately the same
-        // default as the flowSpec composer: it is the same gesture.
-        'paste_threshold_chars' => env('CATI_PASTE_THRESHOLD_CHARS', 2000),
-
-        // Ceiling for ONE pasted text source. Well above the prose `message`
-        // cap of 8000 because the whole point is that a pasted document is
-        // not prose — a previous CATI deck reads out at ~10k characters, and
-        // `doc_budget_chars` is what actually decides how much of it reaches
-        // a prompt.
-        'max_pasted_chars' => env('CATI_MAX_PASTED_CHARS', 200000),
-
-        // Deck rendering (Fase 2). The renderer is a Python script driven over
-        // Symfony Process — python-pptx opens the real corporate template and
-        // uses its layouts, which is what keeps a generated deck from looking
-        // "almost" corporate. See docs/cati-fase-2.md for the venv setup.
-        'python'        => env('CATI_PYTHON', base_path('.venv-cati/bin/python')),
-        'deck_script'   => env('CATI_DECK_SCRIPT', base_path('scripts/render_deck.py')),
-        'deck_template' => env('CATI_DECK_TEMPLATE', resource_path('cati/cati-template.pptx')),
-        'deck_timeout'  => env('CATI_DECK_TIMEOUT', 120),
-    ],
-
     'documentation_ai' => [
         'provider' => env('DOCS_AI_PROVIDER', 'gemini'),
         'model'    => env('DOCS_AI_MODEL', 'gemini-3.6-flash'),

@@ -13,9 +13,9 @@ it('has two roles, member and admin', function () {
         ->and(UserRole::Member->isAdmin())->toBeFalse();
 });
 
-it('has four modules and three levels, labelled in Portuguese', function () {
+it('has three modules and three levels, labelled in Portuguese', function () {
     expect(array_map(fn (AccessModule $m) => $m->value, AccessModule::cases()))
-        ->toBe(['catalog', 'documentation', 'integrations', 'committee'])
+        ->toBe(['catalog', 'documentation', 'integrations'])
         ->and(AccessLevel::None->label())->toBe('Nenhum')
         ->and(AccessLevel::Reader->label())->toBe('Leitor')
         ->and(AccessLevel::Editor->label())->toBe('Editor');
@@ -26,8 +26,7 @@ it('gives a member each module\'s default unless told otherwise', function () {
 
     expect($user->accessLevel(AccessModule::Catalog))->toBe(AccessLevel::Reader)
         ->and($user->accessLevel(AccessModule::Documentation))->toBe(AccessLevel::Reader)
-        ->and($user->accessLevel(AccessModule::Integrations))->toBe(AccessLevel::None)
-        ->and($user->accessLevel(AccessModule::Committee))->toBe(AccessLevel::None);
+        ->and($user->accessLevel(AccessModule::Integrations))->toBe(AccessLevel::None);
 });
 
 it('makes a member an Editor only in the modules granted', function () {
@@ -35,7 +34,7 @@ it('makes a member an Editor only in the modules granted', function () {
 
     expect($user->canEdit(AccessModule::Catalog))->toBeTrue()
         ->and($user->canEdit(AccessModule::Documentation))->toBeFalse()
-        ->and($user->canEdit(AccessModule::Committee))->toBeFalse();
+        ->and($user->canEdit(AccessModule::Integrations))->toBeFalse();
 });
 
 it('makes an admin an Editor everywhere, whatever is stored', function () {
@@ -49,10 +48,10 @@ it('makes an admin an Editor everywhere, whatever is stored', function () {
 it('stores a module\'s default as an absent key, so the column only records differences', function () {
     $user = new User(['role' => UserRole::Member]);
 
-    $user->setAccessLevel(AccessModule::Committee, AccessLevel::Reader);
-    expect($user->access)->toBe(['committee' => 'reader']);
+    $user->setAccessLevel(AccessModule::Integrations, AccessLevel::Reader);
+    expect($user->access)->toBe(['integrations' => 'reader']);
 
-    $user->setAccessLevel(AccessModule::Committee, AccessLevel::None);
+    $user->setAccessLevel(AccessModule::Integrations, AccessLevel::None);
     $user->setAccessLevel(AccessModule::Catalog, AccessLevel::Reader);
     expect($user->access)->toBeNull();
 });

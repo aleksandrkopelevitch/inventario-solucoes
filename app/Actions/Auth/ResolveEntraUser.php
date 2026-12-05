@@ -25,7 +25,7 @@ use Laravel\Socialite\Contracts\User as SocialiteUser;
  *    year from arriving as a brand-new account with their own history detached.
  * 3. **Otherwise, provision them** as a member with the new-account
  *    defaults (`AccessModule::defaultLevel()`): Reader of the catalog and the
- *    documentation, None in the Especialista and the Comitê.
+ *    documentation, None in Integrations.
  *
  * What it never does is RESTORE a revoked account. That is the one case where
  * "recognise them and let them in" is exactly wrong — see

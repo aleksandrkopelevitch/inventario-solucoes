@@ -56,7 +56,8 @@ that belongs on it:
   `init()`.** A module whose only hook arrives later (a side panel's content)
   still loads — `initAllModules()` runs after every swap — but a click in the
   few hundred milliseconds before the import resolves is lost, which is why
-  the chats that are mostly delegation (flowSpec, CATI) stayed static.
+  the chats that were mostly delegation (flowSpec, CATI, both since removed)
+  stayed static.
 - **A static import from a static module pulls the whole thing back.**
   `docs-chat.js` imports `flushSave`/`setEditorLocked` from the editor, so
   making the editor lazy only worked once the chat was lazy too. `grep` for
@@ -169,15 +170,15 @@ submit — like the trash-icon delete button next to the "Salvar" button in
 
 ## The chat composers share `chat-composer.js`
 
-The documentation assistant and the committee interview (and the Especialista
-em Integrações, until it was removed on 2026-12-03) each carried their own Enter-to-send, auto-grow, error reading, slot
-POST, one-file-at-a-time upload, paste label and drag-and-drop. Those live in
-`chat-composer.js` now (a helper module, not registered): `sendOnEnter`,
-`autoGrow(el, max)` (remembers a size picked by dragging the resize handle),
-`responseMessage`, `runServerJs`, `postForSlots` (resolves to whether it
-landed), `eachUntilRefused`, `labelForPaste`, `bindFileDrop`. What stays in each
-chat is where a paste or a file GOES, which really differs. A fourth chat
-starts from these, and its polling is `marker-poll.js` (`data-ak-poll`).
+The documentation assistant, the committee interview and the Especialista em
+Integrações each carried their own Enter-to-send, auto-grow, error reading,
+slot POST and drag-and-drop. Those live in `chat-composer.js` (a helper module,
+not registered): `sendOnEnter`, `autoGrow(el, max)` (remembers a size picked by
+dragging the resize handle), `responseMessage`, `runServerJs`, `postForSlots`
+(resolves to whether it landed), `bindFileDrop`. The documentation assistant is
+the one chat left (the other two were removed on 2026-12-03 and 2026-12-05);
+what stays in it is where a paste or a file GOES. A new chat starts from these,
+and its polling is `marker-poll.js` (`data-ak-poll`).
 
 Mind `autoGrow`'s second parameter: `list.forEach(autoGrow)` passes the index
 as `max` and pins the textarea at 0px — call it as `forEach((el) => autoGrow(el))`.

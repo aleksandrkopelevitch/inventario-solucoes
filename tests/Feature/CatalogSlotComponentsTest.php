@@ -7,7 +7,6 @@ use App\View\Components\Companies\FilterChips as CompanyChips;
 use App\View\Components\Companies\ResultsCount;
 use App\View\Components\People\FilterChips as PeopleChips;
 use App\View\Components\Solutions\FilterChips as SolutionChips;
-use App\View\Components\Submissions\ResultsCount as SubmissionCount;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 
 uses(LazilyRefreshDatabase::class);
@@ -36,15 +35,12 @@ it('hides the chip row when no filter is active', function () {
     expect(CompanyChips::slot([])['content'])->toContain('hidden');
 });
 
-it('counts with the right noun, on the hero panel or the canvas', function () {
+it('counts with the right noun, on the hero panel', function () {
     Company::factory()->create();
 
     expect(ResultsCount::slot()['content'])
         ->toContain('1</span> empresa')
-        ->toContain('glow-ink')
-        ->and(SubmissionCount::slot()['content'])
-        ->toContain('0 submissões')
-        ->toContain('text-muted');
+        ->toContain('glow-ink');
 });
 
 it('survives an unknown enum value in the query string instead of a 500', function () {
