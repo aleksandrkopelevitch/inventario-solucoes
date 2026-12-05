@@ -274,7 +274,7 @@ it('revokes access without removing the person from the catalog', function () {
     expect($person->fresh())->not->toBeNull()
         ->and($person->fresh()->user_id)->toBeNull()
         // Soft-deleted: the auth provider's default scope refuses to load it, so
-        // an existing session stops resolving — while the submissions and chats
+        // an existing session stops resolving — while the pages and chats
         // it owns keep pointing at a row that exists.
         ->and(User::find($account->id))->toBeNull()
         ->and(User::withTrashed()->find($account->id))->not->toBeNull();

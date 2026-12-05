@@ -1,7 +1,6 @@
 ---
 paths:
   - "app/Support/Digibee/**"
-  - "app/Services/Digibee/**"
   - "app/Actions/Digibee/**"
   - "app/Console/Commands/*Digibee*.php"
   - "app/Console/Commands/*Pipeline*.php"

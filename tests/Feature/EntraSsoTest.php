@@ -69,7 +69,7 @@ it('links an account that already existed and never touches its role', function 
     $user = signIn(entraProfile());
 
     // The match that happens exactly once. Without it, an admin invited last
-    // year arrives as a brand-new reader with their submissions and chats
+    // year arrives as a brand-new reader with their pages and chats
     // stranded on the old row.
     expect($user->is($existing))->toBeTrue()
         ->and($user->role)->toBe(UserRole::Admin)

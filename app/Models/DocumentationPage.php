@@ -303,8 +303,8 @@ class DocumentationPage extends Model implements Documentable
         });
 
         // Every writer of a body passes here — the editor, the MCP, the GitBook
-        // import, the CATI promotion — so the solution relationships its UML
-        // diagrams state are re-read on each, inside that writer's transaction.
+        // import — so the solution relationships its UML diagrams state are
+        // re-read on each, inside that writer's transaction.
         // A title-only save leaves them alone. Deleting needs nothing: the rows
         // cascade with the page. Two events, not `saved` + `wasRecentlyCreated`:
         // that flag stays true for the instance's whole life, so every later
