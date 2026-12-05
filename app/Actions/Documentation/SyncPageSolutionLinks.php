@@ -10,8 +10,8 @@ use App\Support\Documentation\UmlSolutionBindings;
  * Rewrites one page's rows in `uml_solution_links` from its current body.
  *
  * Called by `DocumentationPage::booted()` whenever the body changes, so EVERY
- * writer goes through it — the editor, the MCP, the GitBook import, the CATI
- * promotion — inside that writer's own transaction. Synchronous on purpose: a
+ * writer goes through it — the editor, the MCP, the GitBook import — inside
+ * that writer's own transaction. Synchronous on purpose: a
  * line scan, a JSON parse per diagram and one query on `solutions.slug`; a
  * queued job would let the solution page contradict the page just saved.
  *

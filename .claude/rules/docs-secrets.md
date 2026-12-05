@@ -142,13 +142,17 @@ different screen:
   the only screen that could have passed it true does not exist, because
   everyone who may read the values can also edit the page and therefore gets the
   editor, never the read-only render.
-- **The four other places a page's text is handed to somebody are masked too**,
-  and each was a live leak while it wasn't: the read-only "Copiar Markdown"
-  textarea, the public one (`PublicDocumentationController::render()`), the
-  documentation assistant's prompt (`DocumentationChatService`) and the
-  **flowSpec** assistant's (`FlowspecPromptBuilder::documentationSection()`).
-  The search index needs nothing — it indexes the RENDERED html, so it indexes
-  locks.
+- **Every other place a page's text is handed to somebody is masked too**: the
+  reading screen's "Copiar Markdown" (`DocumentationReader`, behind both `/docs`
+  and the magic link), the documentation assistant's prompt
+  (`DocumentationChatService`) and the other pages it is given as context
+  (`ContextPageResolver`), the UML draft's prompt (`UmlDraftPromptBuilder`), the
+  MCP's `get_documentation_page` and the admin's "Alterações via MCP" log
+  (`Mcp\WriteList`). The first ones of those were each a live leak before they
+  were masked, and so was the flowSpec assistant's prompt, until the
+  Especialista was removed on 2026-12-03. A new surface calls
+  `SecretText::mask()`. The search index needs nothing — it indexes the
+  RENDERED html, so it indexes locks.
 - **The throttle is the protection, not the code's length.** Six alphanumerics
   is ~36 bits; five attempts per reader per caderno per twelve hours is what
   makes an online search of that space pointless. It lives in the action rather
