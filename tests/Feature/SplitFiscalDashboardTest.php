@@ -18,6 +18,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -388,4 +389,28 @@ it('prunes what Digibee no longer keeps', function () {
     $this->artisan('model:prune', ['--model' => [SplitFiscalExecution::class]])->assertSuccessful();
 
     expect(SplitFiscalExecution::pluck('execution_key')->all())->toBe(['new']);
+});
+
+it('re-redacts what the old redactor stored, in rows and in files', function () {
+    Storage::fake('local');
+    $row = SplitFiscalExecution::create([
+        'execution_key' => 'k-leak', 'pipeline' => 'promoberp-nota-entrada', 'executed_at' => now()->subDay(), 'outcome' => 'error',
+        'request'       => json_encode(['accessToken' => 'S3CR3Tvalue42', 'invoiceAccessKey' => '35201234567890123456789012345678901234567890']),
+        'response'      => json_encode(['message' => 'ok']),
+    ]);
+    Storage::disk('local')->put('digibee-logs/reports/' . fake()->uuid() . '.json', '{"clientSecret":"S3CR3Tvalue42"}');
+    Storage::disk('local')->put(config('services.digibee.stream_capture.dir') . '/2026-12-04/1-a.json', '{"text":"apikey: S3CR3Tvalue42"}');
+    $untouched = $row->refresh()->updated_at;
+
+    $this->travel(5)->minutes();
+    (require database_path('migrations/2026_12_05_114013_reapply_log_redaction_to_stored_payloads.php'))->up();
+
+    $row->refresh();
+    expect($row->request)->not->toContain('S3CR3Tvalue42')->toContain('35201234567890123456789012345678901234567890')
+        ->and($row->response)->toBe(json_encode(['message' => 'ok']))
+        ->and($row->updated_at->equalTo($untouched))->toBeTrue();
+
+    foreach (Storage::disk('local')->allFiles() as $file) {
+        expect(Storage::disk('local')->get($file))->not->toContain('S3CR3Tvalue42');
+    }
 });
