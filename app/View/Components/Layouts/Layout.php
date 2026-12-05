@@ -11,7 +11,7 @@ class Layout extends Component
     public function __construct(
         public ?string $title = null,
         public ?array $breadcrumbs = null,
-        // Edge-to-edge mode (the flowSpec chat): drop the breadcrumb header and
+        // Edge-to-edge mode (the caderno editor, the map, the spreadsheet): drop the breadcrumb header and
         // the centered max-width canvas so the page owns the whole viewport.
         public bool $fluid = false,
     ) {}

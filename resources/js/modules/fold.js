@@ -1,7 +1,7 @@
 // fold.js — the client-side half of App\Support\Fold.
 //
-// Every filter in this app that narrows a list IN THE BROWSER (the flowSpec
-// document picker, the diagram picker, the ecosystem map's search) compares
+// Every filter in this app that narrows a list IN THE BROWSER (the caderno
+// switcher, the spreadsheet, the ecosystem map's search) compares
 // what somebody typed against text somebody else wrote, and has to be as
 // forgiving about it as the searches that go to the database: "big" finds
 // "Google BigQuery", "integracao" finds "Integração", and so does "integração"

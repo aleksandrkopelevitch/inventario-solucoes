@@ -8,9 +8,9 @@ import {autoGrow as growTextarea, bindFileDrop, postForSlots, responseMessage, r
 import {flushSave, setEditorLocked} from './docs-editor.js'
 
 /**
- * Documentation Assistant — a conversation about one page/diagram's
- * documentation (built against flowspec-chat.js's polling/composer pattern,
- * reusing docs-ai.js's editor-lock and diff-review mechanics).
+ * Documentation Assistant — a conversation about one page's documentation
+ * (its composer helpers live in chat-composer.js, its polling in
+ * marker-poll.js).
  *
  * SEND: collects the message, the checked context documents, the picked context
  * PAGES (see below) and the editor's CURRENT Markdown
@@ -28,7 +28,7 @@ import {flushSave, setEditorLocked} from './docs-editor.js'
  * (docs-diff.js) in a modal. "Aplicar" loads it into the editor
  * (__akDocsSetMarkdown) — the user still has to Salvar; nothing is written to
  * the page from here. Marking the message applied is a fire-and-forget
- * bookkeeping call, mirroring docs-ai.js's "consume".
+ * bookkeeping call.
  *
  * RESUME: if the user closes the panel or navigates away while a reply is
  * generating, a server-rendered marker ([data-ak-docs-chat-resume], present
@@ -320,8 +320,7 @@ document.addEventListener('paste', (e) => {
 
 /**
  * A long paste becomes a context document instead of a wall of text in the
- * composer — the same gesture the Especialista em Integrações composer has
- * (flowspec-chat.js), and the reason it is here: the material people bring to a
+ * composer, and the reason: the material people bring to a
  * documentation conversation is the same material, a pipeline JSON or a spec
  * that has no business being a message body.
  *

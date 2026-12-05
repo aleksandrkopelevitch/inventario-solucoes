@@ -157,11 +157,11 @@
     </aside>
 
     {{-- Main --}}
-    {{-- `fluid` (opt-in per page, e.g. the flowSpec chat) pins the column to the
+    {{-- `fluid` (opt-in per page, e.g. the caderno editor) pins the column to the
          viewport height so the page can build its own internal scroll + footer
          (composer) instead of the default document-scroll canvas. --}}
     <div @class(['relative flex min-w-0 flex-col', 'h-screen overflow-hidden' => ($fluid ?? false)])>
-        {{-- `fluid` pages (the flowSpec chat) run edge-to-edge without the
+        {{-- `fluid` pages (the caderno editor, the map, the spreadsheet) run edge-to-edge without the
              breadcrumb header — they own their whole viewport height. --}}
         @unless ($fluid ?? false)
             {{-- Ambient corner glow — the model's `.glow-corner`, anchored to
@@ -176,9 +176,8 @@
                  doesn't turn the root into a scroll container, so
                  `position: sticky` still resolves against the real viewport
                  (verified: `overflow-x-hidden` on html/body silently breaks
-                 every sticky header in the app). `-z-10` on this
-                 non-stacking-context `relative` parent is the same idiom
-                 already used for the flowSpec badge glow. --}}
+                 every sticky header in the app). `-z-10` works because this
+                 `relative` parent is not a stacking context. --}}
             <div class="pointer-events-none absolute -top-[220px] -right-[160px] -z-10 h-[520px] w-[640px] rounded-full opacity-50 blur-[70px]"
                  style="background: conic-gradient(from 140deg, var(--color-glow-a), var(--color-glow-b), var(--color-glow-c), var(--color-glow-a))"></div>
         <header class="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-line/60 bg-surface/70 px-5 shadow-sm backdrop-blur-md md:px-8">

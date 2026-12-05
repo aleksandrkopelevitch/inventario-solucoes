@@ -140,8 +140,9 @@ is a SYMBOL — "what does `object-store-connector` take" — and the symbol is
 known exactly on both sides. An approximate index would be strictly worse at the
 only question being asked, and it would blur exactly the pairs that matter
 (`jslt`/`jolt`, `soap-v2`/`soap-v3`). It would also cost the property the
-generator is built on: `digibee_component_catalog.json` is a static file "de
-propósito: é o que faz a geração ser reprodutível e testável", and "was the
+validator and the flowSpec guide are built on: `digibee_component_catalog.json`
+is a static file "de propósito: é o que faz a geração ser reprodutível e
+testável" (written when iSol still generated pipelines itself), and "was the
 right document retrieved?" is not a testable question about a vector index.
 `pgvector` is also not installed on the dev Postgres, and production is a
 droplet shared with two other apps. What genuinely IS fuzzy ("how do I do X in
@@ -187,20 +188,18 @@ scheduled there — the docs half is public HTTP with no credential at all. The
 periodic pipeline pull belongs on a workstation or ops box that publishes the
 derived JSON: **the artifact travels, the credential does not.**
 
-**That rule is about the LOGIN credential, and since 2026-09-11 there is a
-second kind.** A digibeectl TOKEN (Administration → Digibeectl) carries an
-explicit permission list in its own JWT, environment scoping included, so the
-one the lifecycle agent uses holds `PIPELINE:READ`, `PIPELINE:CREATE`,
-`CONFIGURATION:READ`, `DEPLOYMENT:READ` and `DEPLOYMENT:CREATE{ENV=TEST}` — it
-cannot delete anything and cannot reach production. That is a different risk
-object from the interactive login, and it is what makes the APLA design and
-deploy calls defensible from the server (`config/services.php` § Platform API
-documents the reversal). Two halves of the old rule survive unchanged: the
-BINARY still never runs on the server — everything here is plain HTTP — and
-`digibee:pipelines:pull` still needs the broad interactive credential, so it
-stays off the server too. A scoped token in `.env` must be an ENCRYPTED
-environment variable: it is valid for ten years, so nothing expires to bound a
-leak.
+**That rule is about the LOGIN credential; a digibeectl TOKEN is a different
+risk object.** A token (Administration → Digibeectl) carries an explicit
+permission list in its own JWT, environment scoping included, so one can be cut
+to create and deploy in TEST only, with no delete and no production. From
+2026-09-11 to 2026-12-03 such a token let the Especialista em Integrações design
+and deploy pipelines from the server; it left with that module, and today
+the server holds no digibeectl token: what it reads logs with is a person's web
+session ("Sessão Digibee", below). Should one come back: the BINARY still
+never runs on the server — plain HTTP only — `digibee:pipelines:pull` still
+needs the broad interactive credential and stays off it, and a scoped token in
+`.env` must be an ENCRYPTED environment variable: it is valid for ten years, so
+nothing expires to bound a leak.
 
 #### Reading production logs: `digibee:logs`, a person's session, workstation only
 

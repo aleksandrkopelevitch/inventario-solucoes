@@ -104,12 +104,13 @@
                  so clearing every chip submits no `solutions[...]` key at all —
                  without this, `PersonController::syncSolutions()` can't tell that
                  apart from a request that never mentioned solutions, and the
-                 removal silently never persists. Not added to the shared
-                 `chips.blade.php` component itself: the flowSpec composer reuses
-                 that same component with `required` per-row validation on
-                 `solutions.*.value`/`documents.*.value`, which a blank sentinel
-                 row would fail — this marker is a separate top-level field, not
-                 part of the `solutions[]` array, so it can't collide with that. --}}
+                 removal silently never persists. It was kept out of the shared
+                 `chips.blade.php` because the flowSpec composer (removed
+                 2026-12-03) used that component with `required` per-row
+                 validation, which a blank sentinel row would have failed. That
+                 reason is gone; the marker is still a separate top-level field,
+                 outside the `solutions[]` array, so it never meets the rows'
+                 own validation. --}}
             <input type="hidden" name="solutions_present" value="1">
             <x-forms.chips name="solutions" :items="$solutionItems" :roles="$roleOptions"
                 :search-url="route('solutions.search')" placeholder="Nome da solução…" />

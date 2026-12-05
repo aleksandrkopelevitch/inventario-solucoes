@@ -9,9 +9,9 @@ use Carbon\CarbonImmutable;
  * request: the two headers exactly as the Monitor screen sent them.
  *
  * Replayed verbatim rather than rebuilt, because the scheme is not ours to
- * decide — the web app sends `Bearer <jwt>`, while the digibeectl session in
- * DigibeeCredentials goes raw, and guessing wrong answers a 401 that reads like
- * an expired login.
+ * decide — the web app sends `Bearer <jwt>`, while a digibeectl session token
+ * goes raw (measured 2026-09-11), and guessing wrong answers a 401 that reads
+ * like an expired login.
  *
  * Nothing here prints the credential: `expiresAt()` is the only thing about it
  * worth showing anybody.

@@ -2,8 +2,8 @@
 // pre`, rendered by GitbookRenderer from fenced ``` blocks) in a permanent
 // panel with a header bar (label + an ALWAYS-VISIBLE "Copiar" button — not
 // hover-reveal), and paints the code with highlight.js.
-// Scoped to [data-ak-docs-content] so it never touches the other
-// `.html-content` consumers (F3 canvas node comments, flowSpec chat replies).
+// Scoped to [data-ak-docs-content] so it never touches any other
+// `.html-content` (the assistant's chat replies, for one).
 //
 // Structural (wraps each <pre> once), so it needs a real init() with a
 // WeakSet, unlike the page-level "Copiar Markdown" button (docs-copy.js),

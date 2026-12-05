@@ -8,7 +8,7 @@
          width. --}}
     <div id="docs-shell" class="flex min-h-0 flex-1">
         @isset($pagesNav)
-            {{-- Collapsible pages rail (mirrors the flowSpec conversations rail).
+            {{-- Collapsible pages rail.
                  The toggle button lives in the top bar below and carries
                  data-ak-toggle="docs-sidebar", animating this aside's width to 0.
                  The inner slot (pages-nav, fixed w-72) keeps content from
@@ -130,10 +130,9 @@
 
                  It used to be one of TWO branches: a page with a linked diagram
                  became a Documentação/Diagrama tab pair with the F3 canvas
-                 mounted beside the text. That link is gone — a page CITES
-                 drawings in its content now (a `diagram` block), which is a
-                 reference rather than a second screen — so there is one shape
-                 again. --}}
+                 mounted beside the text. That link is gone — a page draws its
+                 diagrams in its own text now (`{% uml %}`), not on a second
+                 screen — so there is one shape again. --}}
             <div class="ak-docs-scroll @container min-h-0 flex-1 overflow-y-auto bg-white">
                 <div class="mx-auto flex w-full max-w-[64rem] gap-8 px-6 py-8 md:px-10">
                     @include('documentation.partials._reader')

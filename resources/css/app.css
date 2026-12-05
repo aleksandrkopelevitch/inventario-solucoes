@@ -596,9 +596,9 @@ dialog[open]::backdrop {
    presentable (specificity: `.ak-code-panel pre` beats the loose `<pre>`),
    just with no color on the tokens.
 
-   The `--mk-*` colors are a deliberate EXCEPTION to the brand tokens, for the
-   same reason the F3 canvas has its own: a syntax theme is a CLOSED palette (a
-   family of hues that has to stay distinguishable from itself at a glance),
+   The `--mk-*` colors are a deliberate EXCEPTION to the brand tokens: a
+   syntax theme is a CLOSED palette (a family of hues that has to stay
+   distinguishable from itself at a glance),
    not a composition of brand tones — and nothing colored here ever passes
    through Blade, it comes out of highlight.js. They stay scoped to
    `.html-content` and nowhere else. All of them clear 4.5:1 on `--mk-bg`
