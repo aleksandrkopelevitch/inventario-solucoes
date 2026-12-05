@@ -55,9 +55,8 @@ Two consequences of the palette worth keeping in mind:
   `documentation:search-warm`'s accounting.
 - The reading shell is no longer hidden during a search: a `<dialog>` renders
   in the top layer, so the documentation staying visible underneath is the
-  point rather than a conflict. `data-ak-docs-search-active` survives on the
-  slot as the server's statement that a query is narrowing; nothing toggles the
-  shell any more.
+  point rather than a conflict, and nothing toggles the shell any more (the
+  `data-ak-docs-search-active` marker that used to was removed on 2026-11-02).
 
 Four things about `App\Services\DocumentationSearchService` are easy to undo by
 accident:

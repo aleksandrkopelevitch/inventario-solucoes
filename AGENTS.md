@@ -78,7 +78,7 @@ if a rule you expect is not here, it is in one of these:
 | `slugs-and-routing.md` | a slug is lowercase ASCII, reserved segments, scoped bindings |
 | `access-people-accounts.md` | `people.user_id`, access links, grant/revoke/unlink |
 | `entra-sso.md` | silent sign-on, domain checks, middleware priority |
-| `roles-and-policies.md` | the four roles and the four predicates |
+| `roles-and-policies.md` | a role (member/admin) plus a level per module, `canView()`/`canEdit()` |
 | `errors-and-json-responses.md` | render callbacks, the `ValidationException` shape, JSON cache headers |
 | `blade-compiler-traps.md` | the ways the Blade compiler fails silently |
 | `css-and-docs-rendering.md` | Tailwind-first CSS, the two Markdown renderers, the reading screen, code blocks |
@@ -521,10 +521,9 @@ only gated entry.
 
 > The dynamic `#dashboard-bg` (gradient/photo by user preference) from the
 > akop-pro reference project was **removed** when applying the Leo identity
-> — don't reintroduce it. `ProfileController::customizePanel/updatePreferences`
-> and `App\Support\BackgroundPhoto`/`App\Enums\BackgroundTheme` are now
-> orphaned (no route/active UI pointing to them); don't build on top of this
-> without first confirming whether it still makes sense.
+> — don't reintroduce it. The code behind it (`ProfileController`'s
+> customization panel, `BackgroundPhoto`, `BackgroundTheme`) was deleted on
+> 2026-08-07.
 
 ## Modal
 

@@ -253,7 +253,8 @@ A caderno's documentation is a tree of `DocumentationPage`s up to
 `DocumentationPage::MAX_DEPTH` levels deep (5 today, which is the depth the
 imported GitBook corpus actually uses), via a self-referencing `parent_id`. The
 cap is that constant and nothing else, so changing the depth is one edit there
-plus one literal indent step per level in the three views that draw the tree —
+plus one literal indent step per level in the two views that draw the tree
+(`x-documentation.pages-nav` and `x-layouts.public-docs`) —
 and `parent_id` is deliberately absent from `$fillable`, like `notebook_id`: the
 tree is written through `parent()->associate()`, never mass-assigned.
 

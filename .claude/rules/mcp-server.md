@@ -117,13 +117,13 @@ Entra sign-on), open to every account by decision. The second still answers to `
 is reached from inside the first, and from its own rail entry — the sidebar
 carries BOTH, because they are two audiences: "Conexão MCP" ungated, "Tokens
 MCP" gated by `McpTokenPolicy`. Collapsing them into one ungated entry is what
-broke `McpTokenAdminTest`: that entry is also the only consumer of the rail's
-generic `canModel` gate, so removing it leaves the mechanism with nothing
-exercising it.
+broke `McpTokenAdminTest`: it was then the only consumer of the rail's generic
+`canModel` gate. It is one of several now (the catalog entries, "Alterações via
+MCP", "Sessão Digibee", "Componentes").
 
 **`McpToken` is not a `User`, and must not become one.** An account is a person:
 it has a role, a password, a session, and `people.user_id` may point at it. A
-token authenticates a PROGRAM. Modelling it as a fifth `UserRole` would mean a
+token authenticates a PROGRAM. Modelling it as a third `UserRole` would mean a
 tier nobody can log in as and `auth()->user()` returning something that is not
 human in the half of the app that assumes it is. OAuth did not change this — it
 added the other kind of caller beside it.
