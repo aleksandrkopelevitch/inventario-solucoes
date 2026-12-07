@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 7 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
+Status: **in progress** · revision 8 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -220,6 +220,19 @@ A gap is not a kind. It is computed on every open item and shown as a flag:
 Filling the gap clears the flag. An owner is set on the card; a date or a
 procedure on the page, or on the card when the page cannot hold it.
 
+### 3.3 Old items
+
+Pages about a past crisis or project keep their "pendente" forever. An item is
+**possibly old** when its deadline passed more than 90 days ago
+(`watch.stale_after_days`) or, for a task with no deadline, when the newest date
+written on its page did. `updated_at` is not used: an import or a fixed comma
+changes it. A page without dates is never old.
+
+On the board these items do not enter the columns. They wait in a list grouped by
+page, "Possivelmente antigos", where a person brings back what is still open and
+dismisses the rest of the page at once. They are never mailed one by one; the
+Monday mail gives the count.
+
 ## 4. Extraction
 
 ### 4.1 Scope
@@ -280,7 +293,7 @@ prevent. A title with a number the evidence lacks is replaced by the evidence.
 and a `historical` statement are counted and not listed.
 
 Owners are filled automatically only when `owner_literal` is nothing but full
-names, one or more, joined by "e" or a comma, each matching exactly one `Person`
+names, one or more, joined by "e", "+" or a comma, each matching exactly one `Person`
 (folded), and neither the cell says "a confirmar" or "a definir" nor the row
 "responsável a confirmar":
 
@@ -317,6 +330,13 @@ used, because rows are reordered. On a rescan:
 A reworded row is the known weak spot: it looks like one item gone and one new.
 When exactly one of each appears in the same section in the same scan, the new
 card takes over the old one's column, owners and labels, and the log records it.
+
+**The same work on two pages** is common: the meeting notes and the project page,
+or two versions of one analysis. After a scan, iSol compares the open items of the
+same caderno, or of cadernos that share a solution, and SUGGESTS the pairs. A
+person confirms (approved by the user, 2026-12-07). The card then keeps both quotes and both links, and is done
+only when every page says so or a person concludes it. Nothing is joined without a
+person: a wrong join hides a task.
 
 ### 4.6 Learning from corrections
 
@@ -734,7 +754,7 @@ write log.
 | phase | content | done when |
 |---|---|---|
 | 1a (coded) | `config/watch.php`, page reader, pre-filter, redaction, prompt, validator, `watch:scan --dry-run` | the dry run yields the 23 open tasks and the other §1.2 positives, and none of the negatives |
-| 1b | migrations, models, reconciliation, list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
+| 1b | migrations, models, reconciliation, old items (§3.3), joining repeated ones (§4.5), list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
 | 1c | Kanban view over the same data, drag in both views | the switch keeps filters and panel |
 | 1d | "Ensinar o iSol", "Regras", `watch:evaluate` | a false task dismissed with a rule does not come back on another page in scope |
 | 1e | `watch:notify` daily and weekly, schedule, `WATCH_MAIL_TO` | the first Monday mail arrives |
@@ -773,6 +793,12 @@ documentation and worked on by its editors.
 
 ## 15. Revision history
 
+- **r8, 2026-12-07.** A run over everything stopped at 125 of 425 pages (provider
+  overloaded; the version before r7's retries) with 85 items, most of them from
+  crisis and project pages of January to April. Old items are now listed apart
+  (§3.3). Repeated work is joined, after a person confirms (§4.5). Settled by the
+  user: points a page calls "conscientemente não resolvidos" are tasks, in
+  Triagem, with no deadline alerts.
 - **r7, 2026-12-07.** First real runs. Volume: 425 pages, 169 with something to
   ask, 175 calls, 762k characters. Four cadernos (arquitetura, integracoes-cyncly,
   amigo-leo, endoflow) gave 26 items and no rejection: the 7 of Cyncly, the 7 of

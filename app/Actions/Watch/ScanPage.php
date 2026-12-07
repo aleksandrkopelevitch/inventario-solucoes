@@ -6,6 +6,7 @@ use App\Models\DocumentationPage;
 use App\Services\Watch\WatchExtractor;
 use App\Services\Watch\WatchItemValidator;
 use App\Support\Watch\CandidateFilter;
+use App\Support\Watch\DateLiteral;
 use App\Support\Watch\PageReader;
 use App\Support\Watch\PageScan;
 use App\Support\Watch\WatchSection;
@@ -41,6 +42,10 @@ class ScanPage
         $scan->candidates = count($candidates);
         $scan->chars = array_sum(array_map(fn (WatchSection $section): int => $section->chars(), $candidates));
 
+        $scan->newestDate = DateLiteral::newest($page->title . "\n" . implode("\n", array_map(
+            fn (WatchSection $section): string => $section->heading . "\n" . implode("\n", array_column($section->lines, 'text')),
+            $sections,
+        )));
         $scan->exposed = array_values(array_filter($sections, fn (WatchSection $section): bool => $section->exposed !== []));
 
         foreach ($this->batches($candidates) as $batch) {

@@ -2,7 +2,9 @@
 
 namespace App\Support\Watch;
 
+use App\Enums\WatchKind;
 use App\Models\DocumentationPage;
+use Carbon\CarbonImmutable;
 
 /** What one page's scan found. Nothing here is stored yet: the dry run prints it. */
 final class PageScan
@@ -30,5 +32,22 @@ final class PageScan
 
     public ?string $error = null;
 
+    /** The latest date written on the page: how current its open tasks can be. */
+    public ?CarbonImmutable $newestDate = null;
+
     public function __construct(public readonly DocumentationPage $page) {}
+
+    /**
+     * Whether an open item has probably been overtaken by events.
+     *
+     * Read from the dates on the page and not from `updated_at`, which says when
+     * a page was imported or had a comma fixed. A page with no date at all gives
+     * no reason to doubt it.
+     */
+    public function isStale(WatchFinding $finding): bool
+    {
+        $last = $finding->due?->at ?? ($finding->kind === WatchKind::Task ? $this->newestDate : null);
+
+        return $last !== null && $last->lessThan(now()->subDays((int) config('watch.stale_after_days')));
+    }
 }

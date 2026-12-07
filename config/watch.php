@@ -65,4 +65,11 @@ return [
     */
     'recent_date_days' => 180,
 
+    /*
+    | An open item is "possibly old" when its deadline passed this many days ago
+    | or, for a task with no deadline, when the newest date on its page did. It
+    | is listed apart, never dropped: an old task may still be open.
+    */
+    'stale_after_days' => 90,
+
 ];

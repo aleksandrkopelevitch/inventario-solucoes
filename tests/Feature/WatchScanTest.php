@@ -258,6 +258,7 @@ it('assigns people only when the cell is nothing but their names', function (str
 })->with([
     'one'           => ['Elaine Cristina', '', ['Elaine Cristina'], null],
     'pair'          => ['Elaine Cristina e Juciane Silva', '', ['Elaine Cristina', 'Juciane Silva'], null],
+    'plus'          => ['Elaine Cristina + Juciane Silva', '', ['Elaine Cristina', 'Juciane Silva'], null],
     'folded'        => ['elaine  cristina', '', ['Elaine Cristina'], null],
     'helper'        => ['Elaine Cristina, com Amauri Costa', '', [], 'Responsável a confirmar'],
     'qualified'     => ['Damaris Silva (negócio)', '', [], 'Responsável a confirmar'],
@@ -450,6 +451,36 @@ function watchReport(): string
 
 it('refuses to run without --dry-run', function () {
     $this->artisan('watch:scan')->assertFailed();
+});
+
+it('finds the latest date on a page', function (string $text, ?string $date) {
+    expect(DateLiteral::newest($text)?->toDateString())->toBe($date);
+})->with([
+    ['Crise Amigo Leo - 03/2026', '2026-03-31'],
+    ['Aberto em 10/02/2026, resolvido em 16/02/2026', '2026-02-16'],
+    ['Iniciado em jan/2026 e revisto em 5 de março de 2026', '2026-03-05'],
+    ['Válido até 31/12/9999, criado em 2026-01-30', '2026-01-30'],
+    ['Prazo: 17/04 às 17:30h', null],
+]);
+
+it('lists apart what the dates say is old', function () {
+    Storage::fake('local');
+    watchPage("Reunião de 16/02/2026.\n\nPendente: plano antigo.");
+    watchPage("Reunião de 18/11/2026.\n\nPendente: plano atual.");
+    watchPage('Pendente: plano sem data.');
+    watchPage("Revisto em 01/12/2026.\n\nPendente: entrega vencida, prazo 17/04/2026.");
+    fakeWatchModel(
+        watchReply(watchItem(['title' => 'Plano antigo', 'evidence' => [2]])),
+        watchReply(watchItem(['title' => 'Plano atual', 'evidence' => [2]])),
+        watchReply(watchItem(['title' => 'Plano sem data', 'evidence' => [1]])),
+        watchReply(watchItem(['title' => 'Entrega vencida', 'evidence' => [2], 'due' => '17/04/2026'])),
+    );
+
+    $this->artisan('watch:scan', ['--dry-run' => true])->assertSuccessful();
+    [$current, $old] = explode('## Possivelmente antigos', watchReport());
+
+    expect($current)->toContain('Plano atual')->toContain('Plano sem data')->not->toContain('Plano antigo')->not->toContain('Entrega vencida')
+        ->and($old)->toContain('- Plano antigo')->toContain('- Entrega vencida (prazo: 17/04/2026)');
 });
 
 it('reports what it found and writes to no table', function () {
