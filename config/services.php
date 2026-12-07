@@ -254,7 +254,10 @@ return [
     */
     'documentation_ai' => [
         'provider' => env('DOCS_AI_PROVIDER', 'gemini'),
-        'model'    => env('DOCS_AI_MODEL', 'gemini-3.6-flash'),
+        'model'    => env('DOCS_AI_MODEL', 'gemini-4-hydrogen'),
+        // Gemini only: low, medium, high, and xhigh on Gemini 4 ("minimal" is
+        // refused by it). Empty leaves the model's own default.
+        'thinking' => env('DOCS_AI_THINKING', 'medium'),
         'timeout'  => env('DOCS_AI_TIMEOUT', 180),
         // "Gerar com IA" on a "Diagrama UML" block (UmlDraftService) answers
         // INSIDE a request, with somebody watching a button spinner, so 180s

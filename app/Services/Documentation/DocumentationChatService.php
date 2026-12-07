@@ -7,12 +7,11 @@ use App\Models\DocumentationChatMessage;
 use App\Models\DocumentationPage;
 use App\Models\Notebook;
 use App\Support\Documentation\BlockVault;
+use App\Support\Documentation\DocumentationAgent;
 use App\Support\Documentation\DocumentationRequirements;
 use App\Support\Documentation\LiteralVault;
 use App\Support\Documentation\SecretText;
 use Laravel\Ai\Responses\AgentResponse;
-
-use function Laravel\Ai\agent;
 
 /**
  * Generates the Documentation Assistant's reply to one chat turn: resolves
@@ -218,12 +217,11 @@ class DocumentationChatService
      */
     protected function prompt(string $prompt, array $attachments = []): AgentResponse
     {
-        return agent(instructions: $this->prompts->systemPrompt())->prompt(
+        return DocumentationAgent::ask(
+            $this->prompts->systemPrompt(),
             $prompt,
-            attachments: $attachments,
-            provider: config('services.documentation_ai.provider'),
-            model: config('services.documentation_ai.model'),
-            timeout: (int) config('services.documentation_ai.timeout'),
+            (int) config('services.documentation_ai.timeout'),
+            $attachments,
         );
     }
 }
