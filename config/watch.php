@@ -69,7 +69,10 @@ return [
     | An open item is "possibly old" when its deadline passed this many days ago
     | or, for a task with no deadline, when the newest date on its page did. It
     | is listed apart, never dropped: an old task may still be open.
+    |
+    | 120 and not 90: the first full run (2026-12-07) put the action plan of the
+    | CATI of 26/08/2026 among the old ones, with its twelve actions still open.
     */
-    'stale_after_days' => 90,
+    'stale_after_days' => 120,
 
 ];

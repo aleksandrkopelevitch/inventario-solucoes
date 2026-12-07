@@ -41,6 +41,7 @@ final class ScanReport
             'Sem data'                        => $this->flagged('Sem data'),
             'Já concluídos (ignorados)'       => array_sum(array_map(fn (PageScan $s): int => $s->closed, $this->scans)),
             'Históricos (ignorados)'          => array_sum(array_map(fn (PageScan $s): int => $s->historical, $this->scans)),
+            'Fases de projeto (ignoradas)'    => array_sum(array_map(fn (PageScan $s): int => count($s->phases), $this->scans)),
             'Recusados pela validação'        => array_sum(array_map(fn (PageScan $s): int => count($s->rejections), $this->scans)),
             'Páginas com credencial exposta'  => count(array_filter($this->scans, fn (PageScan $s): bool => $s->exposed !== [])),
             'Soluções ativas sem responsável' => $this->ownerless->count(),
@@ -68,7 +69,7 @@ final class ScanReport
             $out .= $this->kindSection($kind);
         }
 
-        return $out . $this->staleSection() . $this->ownerlessSection() . $this->rejectionsSection() . $this->failuresSection();
+        return $out . $this->staleSection() . $this->ownerlessSection() . $this->phasesSection() . $this->rejectionsSection() . $this->failuresSection();
     }
 
     private function kindSection(WatchKind $kind): string
@@ -107,6 +108,7 @@ final class ScanReport
             }
 
             $out .= "\n### [" . $this->pageName($scan) . '](' . $this->url($scan, null) . ")\n\n"
+                . ($scan->isRetired() ? 'O título diz que a página é obsoleta. ' : '')
                 . 'Data mais recente na página: ' . ($scan->newestDate?->setTimezone((string) config('app.display_timezone'))->format('d/m/Y') ?? 'nenhuma') . "\n\n";
 
             foreach ($findings as $f) {
@@ -116,7 +118,7 @@ final class ScanReport
         }
 
         return $out === '' ? '' : "\n## Possivelmente antigos\n\n"
-            . 'O prazo, ou a data mais recente da página, passou há mais de ' . (int) config('watch.stale_after_days') . " dias. Ainda vale?\n" . $out;
+            . 'O prazo, ou a data mais recente da página, passou há mais de ' . (int) config('watch.stale_after_days') . " dias, ou o título diz que a página é obsoleta. Ainda vale?\n" . $out;
     }
 
     private function finding(PageScan $scan, WatchFinding $f): string
@@ -166,6 +168,20 @@ final class ScanReport
         return $this->ownerless->isEmpty() ? '' : "\n## Soluções ativas sem responsável ({$this->ownerless->count()})\n\n"
             . "Nenhuma pessoa como owner técnico, gestor ou suporte.\n\n"
             . $this->ownerless->map(fn (Solution $s): string => "- [{$s->name}](" . route('solutions.show', $s) . ')')->implode("\n") . "\n";
+    }
+
+    /** Titles only: enough to see whether a real task was taken for a phase. */
+    private function phasesSection(): string
+    {
+        $out = '';
+
+        foreach ($this->scans as $scan) {
+            foreach ($scan->phases as $title) {
+                $out .= '- ' . $this->pageName($scan) . ": {$title}\n";
+            }
+        }
+
+        return $out === '' ? '' : "\n## Fases de projeto (ignoradas)\n\nNão entram no painel: o projeto já as acompanha.\n\n" . $out;
     }
 
     private function rejectionsSection(): string
