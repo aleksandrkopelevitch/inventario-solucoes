@@ -8,6 +8,9 @@ paths:
   - "app/Http/Controllers/Watch*.php"
   - "app/Http/Requests/Watch/**"
   - "app/View/Components/Watch/**"
+  - "app/Mail/WatchDigestMail.php"
+  - "app/Console/Commands/WatchNotifyCommand.php"
+  - "resources/views/emails/watch-digest*"
   - "resources/views/watch/**"
   - "resources/views/components/watch/**"
   - "resources/js/modules/watch-groups.js"
@@ -22,7 +25,7 @@ paths:
 iSol reads its own cadernos for open tasks, missing owners, expirations and
 routines, and keeps them on a board, "Acompanhamento" (`/watch`). Spec:
 `docs-and-specs/proactive-watch.md`. Coded: the reading (1a) and the board as a list
-(1b). Not yet: Kanban and dragging, rules, mails.
+(1b) and the mails (1e). Not yet: Kanban and dragging, rules.
 
 `PageReader` (numbered, redacted lines) → `CandidateFilter` (no model) →
 `WatchExtractor` (the model) → `WatchItemValidator` → `ReconcilePage` (the board), or
@@ -72,3 +75,13 @@ routines, and keeps them on a board, "Acompanhamento" (`/watch`). Spec:
   action URL. A new one extends `WatchActionRequest`.
 - **What changes the replies' cache key** (the prompt, the text `PageReader` emits, the
   filter, the choice of sections) makes the next full run pay for every page again.
+
+### The mails — each thing once, and a Monday always has one
+
+- **A warning counts as given only when its line was in the mail.** `Digest::$alerts`
+  holds what was shown; what a long list cut goes out the next day.
+- **The week's first mail is the summary**, whatever the day. No mail on a Monday means
+  the watch, the scheduler or the queue stopped.
+- **The digest is plain arrays**, built in the command: the queue draws it later and must
+  not find a different board.
+- **Anything quoted goes through `MailQuote`.** A mail leaves iSol.

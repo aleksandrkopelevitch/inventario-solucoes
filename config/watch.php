@@ -24,6 +24,15 @@ return [
     ],
 
     /*
+    | Who gets the mails, comma-separated. Phase 1 writes to one person; an empty
+    | value switches the mails off.
+    */
+    'mail_to' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('WATCH_MAIL_TO', 'aleksandr.kopelevitch@leomadeiras.com.br')),
+    ))),
+
+    /*
     | Characters of page text per model call. A longer page is split between
     | sections, never inside one unless the section alone is over the limit.
     */

@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 13 · 2026-12-07 · 1a (reading) and 1b (the board, as a list) are coded; 1c to 1e are not · history in §15
+Status: **in progress** · revision 14 · 2026-12-07 · 1a (reading), 1b (the board, as a list) and 1e (the mails) are coded; 1c and 1d are not · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -466,7 +466,7 @@ The migration is the reference. What is not obvious from it:
 
 The column and the review fields are not fillable: they change through `WatchBoard`,
 which also writes the history. Still to come: `position` (1c), `dismissed_by_rule_id`
-(1d), `lead_days` and `snoozed_until` (1e).
+(1d), and, if they are ever asked for, `lead_days` and `snoozed_until`.
 
 ### The other tables
 
@@ -485,9 +485,7 @@ which also writes the history. Still to come: `position` (1c), `dismissed_by_rul
   the PT-BR sentence written when it happened. Comments included.
 - **`watch_page_scans`**: one row per page: `content_hash`, `items`, `rejections`,
   `error`, `scanned_at`.
-- **`watch_alerts`**: `watch_item_id`, `threshold` (`d60`… `d0`,
-  `overdue:2026-12-07`, `new`, `exposed`), `sent_at`; unique
-  `(watch_item_id, threshold)`. It makes the mail say each thing once.
+- **`watch_mails`**: each mail sent: `weekly`, `subject`, `numbers`, `sent_at`.
 - **`notebooks.watch_enabled`**: boolean, default true, not in `$fillable`.
 
 Each is its own migration.
@@ -541,44 +539,45 @@ marked as manual on the card and in every mail.
 
 A threshold already past when an item is first detected is not replayed; only
 the nearest one is mailed. A task due on 18/12 and first found on 07/12
-says "vence em 11 dias" once, then follows the schedule from 7.
+says "vence em 11 dias" once, then follows the schedule from 7. What was said last is
+kept on the item with its date (`last_alert`, "2026-12-18:d7"), so a new date starts
+over. A warning that did not fit in a mail was not given, and goes out the next day.
 
 Items without a date have no thresholds. They are announced once, when they
 appear, and then counted every Monday for as long as they stay open.
 
 ### 7.2 Mails (PT-BR, `ShouldQueue`, Markdown)
 
-- **Daily, 08:00 BRT** (`watch:notify`), only with something new. Sections:
-  Credencial exposta · Vencidos · Vence em até 7 dias · Próximos · **Novas
-  tarefas em aberto** · **Novos itens sem responsável**. Subject:
+- **Daily**, only with something new. Sections: Credencial em texto aberto · Vencidos ·
+  Vencem em até 7 dias · Próximos prazos · Novos itens (found by iSol since the last
+  mail; the questions of a page are one line). Subject:
   `[iSol] Atualizar o SIAC em produção vence em 7 dias, e mais 3 itens`.
-- **Weekly, Monday 08:00 BRT**, always sent. It opens with the numbers (em
-  aberto, sem responsável, sem data, vencidos, concluídos na semana, each with
-  last week's), then **Sem responsável** and **Responsável a confirmar**, oldest first; **Parados**: tasks whose
-  card and page have not changed for 30 days; what is due in 90 days; "Triagem";
-  items flagged by reconciliation; how many items the rules held back (§4.6);
-  pages that failed to scan.
+- **Weekly**, always sent. The numbers (em aberto, vencidos, sem responsável, sem data,
+  concluídos em 7 dias, each with last week's); overdue and due in 90 days; new items;
+  without an owner, oldest first; **Parados**, with no event for 30 days; and counts of
+  what waits for a look: Triagem, flagged by the reconciliation, possibly old, pages that
+  could not be read. Each item is in one section only.
 
-Each list shows at most 10 items and links to the board with the same filter
-applied. The first mail after the backfill is a weekly one: the backlog arrives
-as counts and top tens, not as 30 "new" lines.
+Each list shows at most 10 items and links to the board. The very first mail is a weekly
+one: the backlog arrives as counts and top tens, not as "new" lines.
 
-A line has the title, owner or "Sem responsável", date and days left, the
-evidence quote and links to the page and to the card. Expirations also have "Se
-vencer", "O que fazer" and "Quem acionar".
+A line has the title (a link that opens its card), owner or "Sem responsável", date and
+days left, and the page. One with a deadline also has the quote, "Se não for feito", "O
+que fazer" and "Quem acionar". `MailQuote` cuts what follows "senha:" and the like.
 
-Recipients come from `services.watch.mail_to` (`WATCH_MAIL_TO`, comma-separated,
-like `DIGIBEE_SESSION_ALERT_TO`). Phase 1 sets it to
-`aleksandr.kopelevitch@leomadeiras.com.br`. Owners are not mailed in phase 1
-(§9.4).
+It is an HTML view, not a Markdown one: its text comes off the cadernos, and Markdown
+would read it as markup.
+
+Recipients come from `watch.mail_to` (`WATCH_MAIL_TO`, comma-separated), which defaults
+to `aleksandr.kopelevitch@leomadeiras.com.br`. Empty sends nothing. Owners are not
+mailed in phase 1 (§9.4).
 
 ### 7.3 Schedule (UTC, beside the existing entries)
 
 | command | when | why then |
 |---|---|---|
 | `watch:scan` | daily 05:15 | after `documentation:search-warm` (04:00) so the index is warm, and after the Sunday Digibee import |
-| `watch:notify` | Tuesday to Sunday 11:00 (08:00 BRT) | start of the day |
-| `watch:notify --weekly` | Monday 11:00 | heartbeat and review; it includes the day's news, so Monday sends one mail |
+| `watch:notify` | daily 11:00 (08:00 BRT) | start of the day. The first of each week, normally Monday's, is the summary and always goes out; the others only with something new. `--weekly` sends the summary now |
 
 `watch:scan` reads the changed pages one after the other in the foreground of its own
 process: nobody waits for it, and the provider is asked one thing at a time. Each page
@@ -748,7 +747,7 @@ write log.
   password or key next to a value is cut at the value;
 - the mail carries titles, quotes, names, e-mails and phones of people in the
   catalog, and links that need a Leo login. Phase 1's recipient is in Leo's
-  domain. An empty setting means "every admin", like `session_alert_to`;
+  domain. An empty setting sends nothing;
 - the board shows who owes what to every account that reads the documentation,
   which by default is every Leo account (the user's call, 2026-12-07);
 - a rule's quote comes from evidence that already passed the redaction, and the
@@ -794,7 +793,7 @@ write log.
 | 1b (coded) | migrations, models, reconciliation, old items (§3.3), checklists (§3.4), joining repeated ones (§4.5), list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
 | 1c | Kanban view over the same data, drag in both views | the switch keeps filters and panel |
 | 1d | "Ensinar o iSol", "Regras", `watch:evaluate` | a false task dismissed with a rule does not come back on another page in scope |
-| 1e | `watch:notify` daily and weekly, schedule, `WATCH_MAIL_TO` | the first Monday mail arrives |
+| 1e (coded) | `watch:notify` daily and weekly, schedule, `WATCH_MAIL_TO` | the first Monday mail arrives |
 | 2 | §9.2 session warning, §9.3 TLS, §9.4 telling the owner | |
 | 3 | §9.1 Log Analyzer, once it is in iSol; §9.5 catalog and MCP | |
 
@@ -802,6 +801,8 @@ Left out of 1b, with no phase yet: "Adicionar prazo" on a solution's page, the s
 and contact pickers of a manual item, routines typed by hand, the catalog's people
 under "Quem acionar" (the panel shows the page's own words), the solution and origin
 filters.
+
+Left out of 1e: "Adiar", thresholds per item, and what the rules held back (1d).
 
 The list comes before the Kanban because it is the cheaper half and already
 delivers the core. The rules come before the mails, so the first weeks of
@@ -834,6 +835,10 @@ Also settled on 2026-12-07, before 1b:
 
 ## 15. Revision history
 
+- **r14, 2026-12-07.** First stored scan in production: 358 items, no failure. The mails
+  (1e) were coded before the Kanban and the rules, by the user's choice: until then a
+  deadline was only seen by whoever opened the board. No `watch_alerts` table; the
+  last warning is on the item, and `watch_mails` says what is new since.
 - **r13, 2026-12-07.** Third complete run: 358 items (139 possibly old), no rejection
   and no failure, the Amigo Leo token back; calibration closed. Q1 to Q3 settled.
   Phase 1b coded: the scan stores, the board is a list. The scan runs in the

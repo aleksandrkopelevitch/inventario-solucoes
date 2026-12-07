@@ -81,6 +81,14 @@ Schedule::command('watch:scan')
     ->withoutOverlapping()
     ->runInBackground();
 
+// 08:00 in São Paulo. The command decides: the week's first mail is the summary and
+// always goes out, so a Monday without one means the watch is not running.
+Schedule::command('watch:notify')
+    ->dailyAt('11:00')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();
+
 /*
 |--------------------------------------------------------------------------
 | Digibee logs read through iSol

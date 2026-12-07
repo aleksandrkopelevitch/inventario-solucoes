@@ -1,4 +1,5 @@
-// watch-groups.js — which columns of "Acompanhamento" a person keeps open.
+// watch-groups.js — which columns of "Acompanhamento" a person keeps open, and the
+// card a mail's link asks for.
 //
 // The server draws the default (the columns of the work open, the rest closed)
 // and redraws it on every slot swap, so the choice lives here, per browser.
@@ -35,4 +36,14 @@ export function init() {
         const open = saved[group.dataset.akWatchGroup]
         if (typeof open === 'boolean') group.open = open
     })
+
+    const asked = document.querySelector('[data-ak-watch-open]')
+    if (!asked) return
+
+    // Once: init() runs again on every slot swap, and a reload should not reopen it.
+    asked.removeAttribute('data-ak-watch-open')
+    const url = new URL(location.href)
+    url.searchParams.delete('item')
+    history.replaceState(null, '', url)
+    asked.click()
 }

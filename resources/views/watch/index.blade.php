@@ -39,6 +39,11 @@
 
     <x-watch.tabs />
 
+    @if ($opened)
+        {{-- Clicked by watch-groups.js on arrival: the card a mail linked to. --}}
+        <a href="#" hidden data-ak-watch-open data-ak-panel-open data-ak-panel-size="medium" data-ak-panel-url="{{ route('watch.show', $opened) }}">{{ $opened->title }}</a>
+    @endif
+
     <x-ui.filter-bar form-id="watch-filter-form">
         <x-slot:search>
             <x-ui.filter-search id="watch-search" :url="route('watch.index')"
