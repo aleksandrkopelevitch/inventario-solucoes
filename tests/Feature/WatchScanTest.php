@@ -1,0 +1,484 @@
+<?php
+
+use App\Actions\Watch\ScanPage;
+use App\Enums\PersonSolutionRole;
+use App\Enums\WatchKind;
+use App\Models\DocumentationPage;
+use App\Models\Notebook;
+use App\Models\Person;
+use App\Models\Solution;
+use App\Services\Watch\OwnerResolver;
+use App\Services\Watch\WatchExtractor;
+use App\Services\Watch\WatchPromptBuilder;
+use App\Support\Watch\CandidateFilter;
+use App\Support\Watch\ClearTextSecrets;
+use App\Support\Watch\DateLiteral;
+use App\Support\Watch\PageReader;
+use App\Support\Watch\PeriodLiteral;
+use App\Support\Watch\SourceStatus;
+use App\Support\Watch\WatchSection;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Laravel\Ai\Responses\AgentResponse;
+use Laravel\Ai\Responses\Data\Meta;
+use Laravel\Ai\Responses\Data\Usage;
+
+uses(LazilyRefreshDatabase::class);
+
+/*
+ * Phase 1a of the proactive watch: `watch:scan --dry-run` reads the cadernos and
+ * reports, storing nothing. Spec: docs-and-specs/proactive-watch.md.
+ *
+ * The model is a double here, so these tests say what happens to an answer,
+ * never that the model gives the right one. That is what the dry run is for.
+ */
+
+beforeEach(fn () => $this->travelTo('2026-12-07 12:00:00'));
+
+function fakeWatchModel(string|Throwable ...$replies): WatchExtractor
+{
+    $fake = new class($replies) extends WatchExtractor
+    {
+        /** @var list<string> */
+        public array $prompts = [];
+
+        /** @param list<string|Throwable> $replies */
+        public function __construct(private array $replies)
+        {
+            parent::__construct(new WatchPromptBuilder);
+        }
+
+        protected function prompt(string $prompt): AgentResponse
+        {
+            $this->prompts[] = $prompt;
+            $reply = count($this->replies) > 1 ? array_shift($this->replies) : ($this->replies[0] ?? '{"items": []}');
+
+            if ($reply instanceof Throwable) {
+                throw $reply;
+            }
+
+            return new AgentResponse('fake', $reply, new Usage(10, 20), new Meta('gemini', 'fake'));
+        }
+    };
+
+    app()->instance(WatchExtractor::class, $fake);
+
+    return $fake;
+}
+
+function watchReply(array ...$items): string
+{
+    return "```json\n" . json_encode(['items' => $items], JSON_UNESCAPED_UNICODE) . "\n```";
+}
+
+function watchItem(array $with = []): array
+{
+    return [...['kind' => 'task', 'statement' => 'fact', 'title' => 'Fazer algo', 'evidence' => [1]], ...$with];
+}
+
+function watchPage(string $markdown, array $notebook = []): DocumentationPage
+{
+    return DocumentationPage::factory()->for(Notebook::factory()->create($notebook))->create(['documentation' => $markdown]);
+}
+
+/** @return list<WatchSection> */
+function watchSections(string $markdown): array
+{
+    return (new PageReader)->read('Página', $markdown);
+}
+
+function watchIsCandidate(string $markdown): bool
+{
+    return (new CandidateFilter)->candidates(watchSections($markdown)) !== [];
+}
+
+/** The shape found in clear text on a published page: base64 of a UUID. Generated, never a real one. */
+function watchFakeKey(): string
+{
+    return base64_encode((string) Str::uuid());
+}
+
+const WATCH_TASKS = <<<'MD'
+## Tarefas e pendências
+
+| # | Tarefa | Responsável | Status | Observações |
+|---|---|---|---|---|
+| 1 | Atualizar a versão do SIAC em produção | Elaine Cristina e Juciane Silva | Em andamento | Prazo: 18/12/2026 |
+| 2 | Plano de distribuição dos Smart POS | Elaine Cristina, com Amauri Costa | Aberto | Rollout a partir de 07/01/2027 |
+| 3 | Definir política de rotação | TI Infraestrutura | 🔵 A iniciar | |
+| 4 | Publicar o manual | Elaine Cristina | ✅ Resolvido | |
+MD;
+
+// --- Reading a page -------------------------------------------------------
+
+it('reads a page as numbered lines, one per sentence and one per table row', function () {
+    $sections = watchSections("Abertura da página.\n\n" . WATCH_TASKS . "\n\n### Notas\n\nPrimeira frase. Segunda frase.\n\n- item de lista");
+
+    expect(array_map(fn ($s) => $s->heading, $sections))->toBe(['Página', 'Tarefas e pendências', 'Notas'])
+        ->and($sections[0]->anchor)->toBeNull()
+        ->and($sections[1]->anchor)->toBe('tarefas-e-pendências')
+        ->and($sections[1]->lines)->toHaveCount(4)
+        ->and($sections[1]->lines[0]->text)->toBe('#: 1 | Tarefa: Atualizar a versão do SIAC em produção | Responsável: Elaine Cristina e Juciane Silva | Status: Em andamento | Observações: Prazo: 18/12/2026')
+        ->and(array_map(fn ($l) => $l->text, $sections[2]->lines))->toBe(['Primeira frase.', 'Segunda frase.', 'item de lista'])
+        ->and(array_map(fn ($l) => $l->number, $sections[2]->lines))->toBe([6, 7, 8]);
+});
+
+it('leaves code and protected values out of the lines', function () {
+    $sections = watchSections("O token é {% secret id=\"abc123\" %}valor-real-99{% endsecret %} e vence em 01/12/2027.\n\n```json\n{\"dataExpiracao\": \"2026-06-30\"}\n```");
+    $text = json_encode($sections, JSON_UNESCAPED_UNICODE);
+
+    expect($text)->not->toContain('valor-real-99')->not->toContain('dataExpiracao')
+        ->and($sections[0]->lines[0]->text)->toContain(PageReader::PROTECTED);
+});
+
+// --- Credentials in clear text --------------------------------------------
+
+it('removes and counts a key named by its column, its row or its line', function (Closure $markdown) {
+    for ($i = 0; $i < 50; $i++) {
+        $key = watchFakeKey();
+        $sections = watchSections($markdown($key));
+        $lines = json_encode(array_map(fn ($s) => [$s->heading, $s->lines], $sections), JSON_UNESCAPED_SLASHES);
+
+        expect($lines)->not->toContain($key)
+            ->and(array_sum(array_map(fn ($s) => $s->exposed, $sections)))->toBe(1);
+    }
+})->with([
+    'column' => [fn (string $key) => "| Ambiente | API Key |\n|---|---|\n| PRD | `{$key}` |"],
+    'row'    => [fn (string $key) => "| Item | Valor |\n|---|---|\n| Token PRD | {$key} |"],
+    'first'  => [fn (string $key) => "| Senha | {$key} |\n|---|---|\n| Usuário | loja |"],
+    'title'  => [fn (string $key) => "## Token {$key}\n\nTexto."],
+    'line'   => [fn (string $key) => "A API Key de produção é {$key}."],
+    'header' => [fn (string $key) => "Envie `x-api-key: {$key}` no cabeçalho."],
+    'code'   => [fn (string $key) => "```bash\ncurl -H \"x-api-key: {$key}\" https://exemplo.com\n```"],
+]);
+
+it('removes a short password that follows its label', function () {
+    [$text, $exposed] = ClearTextSecrets::redact('Usuário: loja01, senha: Leo@2026x');
+
+    expect($text)->toBe('Usuário: loja01, senha: ' . ClearTextSecrets::PLACEHOLDER)->and($exposed)->toBe(1);
+});
+
+it('does not report what only looks like a credential', function (string $text) {
+    expect(ClearTextSecrets::redact($text)[1])->toBe(0);
+})->with([
+    'placeholder'   => 'Authorization: Bearer <token>',
+    'masked'        => 'x-api-key: xxxxxxxxxxxx1234',
+    'date'          => 'Token: 01/12/2027',
+    'file'          => 'Secret endoflow-secrets: k8s/README.md:28-34',
+    'pipeline name' => 'O token é usado pela pipeline zfl-cadastro-amigo-leo-v2',
+    'prose'         => 'O token expira em 24/11/2027',
+]);
+
+// --- Pre-filter -----------------------------------------------------------
+
+it('sends every known positive to the model', function (string $markdown) {
+    expect(watchIsCandidate($markdown))->toBeTrue();
+})->with([
+    'task table'        => WATCH_TASKS,
+    'token with a date' => 'Token vigente: emitido em 01/12/2026, válido até 01/12/2027 14:09.',
+    'client secret'     => 'O segredo do cliente do Entra ID expira em 24/11/2027.',
+    'routine'           => 'A cada 6 meses, o Marketing passa um excel pro SAP.',
+    'who renews'        => 'Onde ficam os certificados digitais e o CSC de cada UF; quem renova.',
+    'recommendation'    => 'Recomenda-se a rotação trimestral das credenciais.',
+    'wildcard'          => 'O HTTPS é terminado com o certificado coringa da Leo.',
+    'bare date'         => 'SIAC atualizado em produção até 18/12/2026.',
+    'plain table'       => "| Ação | Responsável | Situação |\n|---|---|---|\n| Falar com a loja | Elaine | Aberto |",
+]);
+
+it('keeps what has nothing to ask away from the model', function (string $markdown) {
+    expect(watchIsCandidate($markdown))->toBeFalse();
+})->with([
+    'dependente' => 'O cadastro do dependente é independente do titular.',
+    'manual'     => 'O envio é manual e usa o manual do fornecedor.',
+    'payload'    => "```json\n{\"ExpirationDate\": \"06/2025\", \"status\": \"Pendente\"}\n```",
+    'old date'   => 'O projeto começou em 10/02/2021.',
+]);
+
+// --- Literals -------------------------------------------------------------
+
+it('parses a date as the page writes it', function (string $literal, ?string $label) {
+    expect(DateLiteral::parse($literal)?->label())->toBe($label);
+})->with([
+    ['18/12/2026', '18/12/2026'],
+    ['válido até 01/12/2027 14:09', '01/12/2027 14:09'],
+    ['2027-11-24', '24/11/2027'],
+    ['24 de novembro de 2027', '24/11/2027'],
+    ['dezembro de 2027', '12/2027'],
+    ['dez/2027', '12/2027'],
+    ['06/2027', '06/2027'],
+    ['31/02/2027', null],
+    ['18/12', null],
+    ['até o fim do ano', null],
+    ['10.63.101.210', null],
+]);
+
+it('reads a time in Brazil and stores the moment in UTC', function () {
+    expect(DateLiteral::parse('01/12/2027 14:09')->at->toIso8601String())->toBe('2027-12-01T17:09:00+00:00');
+});
+
+it('parses a period of days or longer, and nothing a machine would keep', function (string $literal, ?string $label) {
+    expect(PeriodLiteral::parse($literal)?->label())->toBe($label);
+})->with([
+    ['A cada 6 meses', 'a cada 6 meses'],
+    ['a cada seis meses', 'a cada 6 meses'],
+    ['semanalmente', 'a cada semana'],
+    ['rotação trimestral', 'a cada 3 meses'],
+    ['todo mês', 'a cada mês'],
+    ['toda segunda', 'a cada semana'],
+    ['a cada 30 minutos', null],
+    ['de 30 em 30 minutos', null],
+    ['periodicamente', null],
+    ['manual', null],
+]);
+
+it('knows a closed row from an open one', function (?string $status, bool $closed) {
+    expect(SourceStatus::isClosed($status))->toBe($closed);
+})->with([
+    ['✅ Resolvido', true], ['Concluído', true], ['Feito', true], ['Cancelada', true],
+    ['Em andamento', false], ['🔵 A iniciar', false], ['Não concluído', false],
+    ['Parcialmente resolvido', false], ['Aberto', false], [null, false],
+]);
+
+// --- Owners ---------------------------------------------------------------
+
+it('assigns people only when the cell is nothing but their names', function (string $literal, string $evidence, array $names, ?string $flag) {
+    foreach (['Elaine Cristina', 'Juciane Silva', 'Amauri Costa', 'Damaris Silva'] as $name) {
+        Person::factory()->create(['name' => $name]);
+    }
+
+    $owners = app(OwnerResolver::class)->resolve($literal, $evidence);
+
+    expect(array_values($owners->people))->toBe($names)->and($owners->flag())->toBe($flag);
+})->with([
+    'one'           => ['Elaine Cristina', '', ['Elaine Cristina'], null],
+    'pair'          => ['Elaine Cristina e Juciane Silva', '', ['Elaine Cristina', 'Juciane Silva'], null],
+    'folded'        => ['elaine  cristina', '', ['Elaine Cristina'], null],
+    'helper'        => ['Elaine Cristina, com Amauri Costa', '', [], 'Responsável a confirmar'],
+    'qualified'     => ['Damaris Silva (negócio)', '', [], 'Responsável a confirmar'],
+    'to confirm'    => ['Damaris Silva', 'Responsável a confirmar', [], 'Responsável a confirmar'],
+    'other confirm' => ['Damaris Silva', 'Quantidade a confirmar', ['Damaris Silva'], null],
+    'team'          => ['TI Infraestrutura', '', [], 'Sem responsável'],
+    'person + team' => ['Elaine Cristina e TI Sistemas', '', [], 'Responsável a confirmar'],
+]);
+
+it('does not choose between two people with one name', function () {
+    Person::factory()->count(2)->create(['name' => 'Ana Souza']);
+
+    expect(app(OwnerResolver::class)->resolve('Ana Souza', '')->flag())->toBe('Responsável a confirmar');
+});
+
+// --- From page to findings ------------------------------------------------
+
+it('turns a task table into findings backed by its rows', function () {
+    foreach (['Elaine Cristina', 'Juciane Silva', 'Amauri Costa'] as $name) {
+        Person::factory()->create(['name' => $name]);
+    }
+
+    fakeWatchModel(watchReply(
+        watchItem(['title' => 'Atualizar o SIAC em produção', 'evidence' => [1], 'due' => '18/12/2026', 'owner' => 'Elaine Cristina e Juciane Silva', 'status' => 'Em andamento']),
+        watchItem(['title' => 'Distribuir os Smart POS', 'evidence' => [2], 'due' => '07/01/2027', 'owner' => 'Elaine Cristina, com Amauri Costa', 'status' => 'Aberto']),
+        watchItem(['title' => 'Definir política de rotação', 'evidence' => [3], 'owner' => 'TI Infraestrutura', 'status' => '🔵 A iniciar']),
+        watchItem(['title' => 'Publicar o manual', 'evidence' => [4], 'owner' => 'Elaine Cristina', 'status' => '✅ Resolvido']),
+    ));
+
+    $scan = app(ScanPage::class)->handle(watchPage(WATCH_TASKS));
+    [$siac, $pos, $rotation] = $scan->findings;
+
+    expect($scan->findings)->toHaveCount(3)
+        ->and($scan->closed)->toBe(1)
+        ->and($siac->due->label())->toBe('18/12/2026')
+        ->and($siac->missing())->toBe([])
+        ->and($siac->anchor)->toBe('tarefas-e-pendências')
+        ->and($siac->evidence)->toContain('Atualizar a versão do SIAC em produção')
+        // "A partir de" is a start: the task stays, the date does not.
+        ->and($pos->due)->toBeNull()
+        ->and($pos->missing())->toBe(['Responsável a confirmar', 'Sem data'])
+        ->and($rotation->missing())->toBe(['Sem responsável', 'Sem data']);
+});
+
+it('drops a literal the page does not have, and keeps the item', function () {
+    fakeWatchModel(watchReply(watchItem(['title' => 'Definir o prazo', 'due' => '31/12/2026', 'owner' => 'Fulano de Tal'])));
+
+    [$finding] = app(ScanPage::class)->handle(watchPage('Falta definir o prazo da migração.'))->findings;
+
+    expect($finding->due)->toBeNull()
+        ->and($finding->owners->literal)->toBeNull()
+        ->and($finding->notes)->toHaveCount(2);
+});
+
+it('replaces a title that carries a number the page does not', function () {
+    fakeWatchModel(watchReply(watchItem(['title' => 'Migrar 40 lojas'])));
+
+    [$finding] = app(ScanPage::class)->handle(watchPage('Falta definir a migração das lojas.'))->findings;
+
+    expect($finding->title)->toBe('Falta definir a migração das lojas.');
+});
+
+it('rejects an item with nothing on the page behind it', function (array $item, string $reason) {
+    fakeWatchModel(watchReply(watchItem($item)));
+
+    $scan = app(ScanPage::class)->handle(watchPage('A carga roda diariamente, a cada 30 minutos.'));
+
+    expect($scan->findings)->toBe([])->and($scan->rejections[0]['reason'])->toBe($reason);
+})->with([
+    'no evidence'   => [['evidence' => []], 'sem linha de evidência'],
+    'unknown line'  => [['evidence' => [99]], 'cita uma linha que não existe'],
+    'unknown kind'  => [['kind' => 'alert'], 'tipo desconhecido'],
+    'machine clock' => [['kind' => 'recurring', 'period' => 'a cada 30 minutos'], 'rotina sem período de dias ou mais'],
+]);
+
+it('reads the limit out of a quote that also holds the issue date', function () {
+    fakeWatchModel(watchReply(watchItem([
+        'kind'         => 'expiration', 'title' => 'Renovar o token', 'due' => 'Emitido em 01/12/2026, válido até 01/12/2027 14:09',
+        'instructions' => [2], 'contacts' => ['Devpartner', 'Inventado'],
+    ])));
+
+    [$finding] = app(ScanPage::class)->handle(watchPage("Emitido em 01/12/2026, válido até 01/12/2027 14:09\n\nAbrir a RD na Devpartner com antecedência."))->findings;
+
+    expect($finding->kind)->toBe(WatchKind::Expiration)
+        ->and($finding->due->label())->toBe('01/12/2027 14:09')
+        ->and($finding->instructions)->toBe(['Abrir a RD na Devpartner com antecedência.'])
+        ->and($finding->contacts)->toBe(['Devpartner']);
+});
+
+it('discards what already happened', function () {
+    fakeWatchModel(watchReply(watchItem(['statement' => 'historical'])));
+
+    $scan = app(ScanPage::class)->handle(watchPage('Os tokens anteriores venceram em 28/11/2026.'));
+
+    expect($scan->findings)->toBe([])->and($scan->historical)->toBe(1);
+});
+
+it('never puts a credential in the prompt', function () {
+    $model = fakeWatchModel();
+    $key = watchFakeKey();
+
+    app(ScanPage::class)->handle(watchPage("## Chaves\n\nPendente: rotação da chave.\n\n| Ambiente | API Key |\n|---|---|\n| PRD | {$key} |\n| QA | {% secret id=\"abc123\" %}outro-valor-77{% endsecret %} |"));
+
+    expect($model->prompts)->toHaveCount(1)
+        ->and($model->prompts[0])->toContain('Pendente: rotação da chave.')
+        ->not->toContain($key)->not->toContain('outro-valor-77');
+});
+
+it('asks nothing about a page with no candidate section', function () {
+    $model = fakeWatchModel();
+
+    expect(app(ScanPage::class)->handle(watchPage('Visão geral do sistema.'))->calls)->toBe(0)
+        ->and($model->prompts)->toBe([]);
+});
+
+it('splits a long page into calls without losing a line', function () {
+    config(['watch.max_chars_per_call' => 1000]);
+    $model = fakeWatchModel();
+
+    app(ScanPage::class)->handle(watchPage("## Pendências\n\n" . implode("\n", array_map(fn (int $i) => "- Tarefa pendente número {$i} com uma descrição de tamanho razoável", range(1, 60)))));
+
+    $sent = implode("\n", $model->prompts);
+
+    expect(count($model->prompts))->toBeGreaterThan(1);
+
+    foreach (range(1, 60) as $i) {
+        expect(substr_count($sent, "número {$i} com"))->toBe(1);
+    }
+});
+
+it('reuses a reply for the same text, and asks again when told to', function () {
+    $model = fakeWatchModel();
+    $page = watchPage('Pendente: falar com a loja.');
+
+    app(ScanPage::class)->handle($page);
+    app(ScanPage::class)->handle($page);
+    expect($model->prompts)->toHaveCount(1);
+
+    app(ScanPage::class)->handle($page, fresh: true);
+    expect($model->prompts)->toHaveCount(2);
+});
+
+it('asks twice for a readable answer', function () {
+    $model = fakeWatchModel('não sei', watchReply(watchItem()));
+
+    expect(app(ScanPage::class)->handle(watchPage('Pendente: falar com a loja.'))->findings)->toHaveCount(1)
+        ->and($model->prompts)->toHaveCount(2);
+});
+
+// --- The command ----------------------------------------------------------
+
+function watchReport(): string
+{
+    $files = Storage::disk('local')->files('watch');
+    expect($files)->toHaveCount(1);
+
+    return Storage::disk('local')->get($files[0]);
+}
+
+it('refuses to run without --dry-run', function () {
+    $this->artisan('watch:scan')->assertFailed();
+});
+
+it('reports what it found and writes to no table', function () {
+    Storage::fake('local');
+    Person::factory()->create(['name' => 'Elaine Cristina']);
+    $owned = Solution::factory()->create(['name' => 'SIAC', 'status' => 'active']);
+    $owned->people()->attach(Person::factory()->create(), ['role' => PersonSolutionRole::Technical->value]);
+    $vendorOnly = Solution::factory()->create(['name' => 'Digibee', 'status' => 'active']);
+    $vendorOnly->people()->attach(Person::factory()->create(), ['role' => PersonSolutionRole::VendorContact->value]);
+
+    $key = watchFakeKey();
+    watchPage("## Pontos em aberto\n\nElaine Cristina deve concluir a homologação até 18/12/2026.\n\nA API Key é {$key}.");
+    fakeWatchModel(watchReply(watchItem(['title' => 'Concluir a homologação', 'due' => 'até 18/12/2026', 'owner' => 'Elaine Cristina'])));
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->artisan('watch:scan', ['--dry-run' => true])->assertSuccessful();
+    $writes = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql) => preg_match('/^\s*(insert|update|delete)/i', $sql) === 1);
+
+    expect($writes)->toBe([])
+        ->and(watchReport())
+        ->toContain('**Concluir a homologação**')->toContain('**18/12/2026**')->toContain('Elaine Cristina')
+        ->toContain('Possíveis credenciais em texto aberto')->not->toContain($key)
+        ->toContain('Soluções ativas sem responsável (1)')->toContain('[Digibee]')->not->toContain('[SIAC]');
+});
+
+it('skips the configured cadernos unless one is named', function () {
+    Storage::fake('local');
+    $model = fakeWatchModel();
+    watchPage('Pendente: no rascunho.', ['name' => 'Rascunho', 'slug' => 'rascunho']);
+    watchPage('Pendente: no caderno comum.');
+
+    $this->artisan('watch:scan', ['--dry-run' => true])->assertSuccessful();
+    expect($model->prompts)->toHaveCount(1)->and($model->prompts[0])->toContain('no caderno comum');
+
+    $this->artisan('watch:scan', ['--dry-run' => true, '--notebook' => ['rascunho']])->assertSuccessful();
+    expect($model->prompts)->toHaveCount(2)->and($model->prompts[1])->toContain('no rascunho');
+});
+
+it('measures without asking the model', function () {
+    Storage::fake('local');
+    $model = fakeWatchModel();
+    watchPage('Pendente: falar com a loja.');
+
+    $this->artisan('watch:scan', ['--dry-run' => true, '--no-model' => true])->assertSuccessful();
+
+    expect($model->prompts)->toBe([])->and(watchReport())->toContain('O modelo não foi consultado');
+});
+
+it('goes on after a page that fails, and stops when every page does', function () {
+    Storage::fake('local');
+    watchPage('Pendente: primeira.');
+    watchPage('Pendente: segunda.');
+    fakeWatchModel(new RuntimeException('fora do ar'), watchReply(watchItem()));
+
+    $this->artisan('watch:scan', ['--dry-run' => true])->assertSuccessful();
+    expect(watchReport())->toContain('RuntimeException: fora do ar')->toContain('**Fazer algo**');
+
+    foreach (range(1, 8) as $i) {
+        watchPage("Pendente: outra {$i}.");
+        watchPage('Visão geral, sem nada a perguntar.');
+    }
+
+    $model = fakeWatchModel(new RuntimeException('fora do ar'));
+    $this->artisan('watch:scan', ['--dry-run' => true, '--fresh' => true])->assertFailed();
+    expect($model->prompts)->toHaveCount(5);
+});

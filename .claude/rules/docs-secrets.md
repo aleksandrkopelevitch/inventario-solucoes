@@ -152,7 +152,9 @@ different screen:
   were masked, and so was the flowSpec assistant's prompt, until the
   Especialista was removed on 2026-12-03. A new surface calls
   `SecretText::mask()`. The search index needs nothing — it indexes the
-  RENDERED html, so it indexes locks.
+  RENDERED html, so it indexes locks. The proactive watch's prompt reads the
+  rendered html too (`App\Support\Watch\PageReader`), and also removes
+  credentials written OUTSIDE a `{% secret %}`.
 - **The throttle is the protection, not the code's length.** Six alphanumerics
   is ~36 bits; five attempts per reader per caderno per twelve hours is what
   makes an online search of that space pointless. It lives in the action rather

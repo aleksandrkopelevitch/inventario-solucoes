@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **draft** · revision 5 · 2026-12-07 · nothing implemented · history in §15
+Status: **in progress** · revision 6 · 2026-12-07 · phase 1a (the dry run) is coded, and not yet run against the real cadernos · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -138,11 +138,11 @@ masking protected values is not enough (Decision 7).
    order belong to the board, and a rescan never overwrites them. When the two
    disagree, the card says so (§4.5).
 2. **No date, period or owner exists unless it is written in the quoted
-   evidence or set by a person.** The model must return a verbatim excerpt. PHP
-   checks that the excerpt is in the text the model was given, parses the date
-   or period FROM THE EXCERPT, and refuses the item if the model's value differs
-   (§4.4). A derived date ("emitido em X, validade de 1 ano") is allowed only
-   when both literals are quoted, and it is shown as derived.
+   evidence or set by a person.** The model cites LINES by number and PHP takes
+   the text from the page, so a quote cannot be a paraphrase. A date, period,
+   owner or status must be found inside those lines, and only PHP parses it
+   (§4.4). Dates are never derived ("emitido em X, validade de 1 ano"): no page
+   read so far needs it.
 3. **Owners are people, never a team.** A row that names only a team, or nobody,
    is "Sem responsável". One that names only people, with nothing to tell them
    apart, has them all as owners. One that mixes who answers with who helps ("X,
@@ -169,8 +169,9 @@ masking protected values is not enough (Decision 7).
    vault lacks: a token of 16 or more characters, with letters and digits, whose
    line, table row or column header names a key, token, secret or password is
    redacted whatever its entropy. It may redact too much, which costs nothing
-   here, because this text is only read for dates and tasks. An excerpt holding either marker is refused. Finding such a
-   literal raises a card of its own, "Credencial em texto aberto na página",
+   here, because this text is only read for dates and tasks. An excerpt may hold
+   the placeholder that took the value's place: refusing it would lose the task
+   written beside the key. Finding such a literal raises a card of its own, "Credencial em texto aberto na página",
    which names the page and section and never the value.
 8. **Columns say where the work is; labels say what it is about.** An item is in
    exactly one column and has any number of labels. Neither ever sets the other.
@@ -223,77 +224,65 @@ procedure on the page, or on the card when the page cannot hold it.
 
 ### 4.1 Scope
 
-Pages in cadernos with `notebooks.watch_enabled = true` whose masked content
-hash differs from the last successful scan (`watch_page_scans`). A failed scan
+Until 1b, `config('watch.skipped_notebooks')` lists the cadernos left out (Q2),
+and the dry run reads every other page. From 1b on: pages in cadernos with
+`notebooks.watch_enabled = true` whose masked content hash differs from the last successful scan (`watch_page_scans`). A failed scan
 is retried the next day even with the same hash.
 
 ### 4.2 Pre-filter (PHP, no model)
 
-Each page's index sections (prose + table buckets) are matched against
-stems for open work (`pendente`, `pendênc`, `em aberto`, `a definir`,
-`a confirmar`, `a iniciar`, `em andamento`, `em análise`, `aguardando`), for
-tables whose header has both a responsible and a status column, and for
-expiration, validity and periodicity: `expir`, `venc`, `validade`,
-`válid`, `renov`, `rotaç`, `prazo`, `a cada`, `diari`, `semanal`, `mensal`,
-`trimestr`, `semestr`, `anual`, `todo dia`, `toda segunda`…, plus date
-literals (`dd/mm/aaaa`, ISO, "dezembro de 2027"). A page with no candidate
-section is recorded as `skipped` and costs nothing. Only the candidate sections
-and their trails go to the model, with the page title and the caderno's
-solutions for context.
+`PageReader` turns the rendered page into sections (H1–H3, with the real
+anchors) of numbered lines: one per sentence or list item, one per table row
+(`Coluna: valor | …`). The search index is not reused, because it flattens a
+table into words, and here the row is the unit. Code and diagrams are left out.
+
+`CandidateFilter` keeps a section when a line or the heading has one of the
+stems of `config/watch.php` at the start of a word (open work, expiration,
+periodicity), when a table has both a responsible and a status or deadline
+column, or when a line has a full date from the last 180 days or the future. A
+page with no candidate section costs nothing. Only the candidate sections go to
+the model, with the page title and the caderno's solutions for context.
 
 The list is in `config/watch.php`, along with a test that each §1.2 positive
 passes the filter. That test exists because the cost of the filter is a miss,
 and a miss is the thing this feature is for.
 
-### 4.3 The model's contract (structured output)
+### 4.3 The model's contract
 
-One call per page. The PT-BR prompt states the rules, and the §1.2 negatives
-are included as examples:
+One call per page, split between sections past `watch.max_chars_per_call`. The
+PT-BR prompt (`WatchPromptBuilder`) states the rules, with the §1.2 negatives as
+examples. The model answers with JSON in text, like the repo's other AI features:
 
-- extract only what the text states; a section that states nothing returns `[]`;
-- each item has `kind`, `statement_type`, `title` (PT-BR, ≤ 80 chars),
-  `evidence` (verbatim, ≤ 400 chars; for a table, the whole row, which the
-  screen and the mail shorten), `due` (literal + ISO) or `period`
-  (literal + `{every, unit}`), optional `anchor` (literal + ISO), for a task
-  `source_status` (verbatim: "Em andamento", "🔴 Pendente") and `owner_literal`
-  (verbatim, exactly as the cell has it),
-  `impact` (verbatim excerpts saying what stops if it fails, may be empty),
-  `instructions` (verbatim excerpts), `mentioned_contacts` (verbatim names or
-  teams), `section_anchor`, and `source_note` when the page qualifies its own
-  claim ("alegação do repositório", "[Inferência]");
-- one item per table row. A row marked as done comes back with `closed: true`:
-  it can close an item that exists (§4.5) and never creates one;
-- "a partir de" is a start, not a deadline: it goes in the evidence, never in
-  `due`;
-- leave out lifetimes a system renews by itself, sample payloads, field and column
-  descriptions, business rules about customers' documents, the vendor's product
-  behaviour and past events;
-- never compute a date that is not written, except emission + validity with
-  both quoted (`derived: true`).
+- `kind`, `statement`, and `title` (PT-BR, the only thing it writes);
+- `evidence`, `impact` and `instructions`: line NUMBERS;
+- `due`, `period`, `last_done`, `owner`, `status` and `source_note`: copied from
+  the cited lines, never converted or computed;
+- `owner_is_person`, which only chooses between two flags and never assigns;
+- `contacts`: names as written;
+- one item per table row, done ones included, with the row's status.
+
+A reply is cached by model, prompt and text for `watch.reply_cache_days`, so an
+interrupted dry run resumes, and a change in the validator is tried for free.
 
 ### 4.4 The validator (PHP, deterministic: the anti-invention guard)
 
-An item is stored only if all of these hold. Every rejection is kept in
-`watch_page_scans.rejections` so the prompt can be tuned against real misses
-and inventions:
+**The item is rejected**, and listed with the reason, when it has an unknown
+kind, cites no line, a line that was not sent or more than 12 lines, or is a
+routine without a period of days or longer (minutes and hours are a machine's).
 
-1. `evidence` and every `impact` and `instructions` excerpt, after whitespace and Unicode
-   normalization, are substrings of the section text that was sent;
-2. the date or period, parsed by OUR parser from `evidence` (PT-BR months,
-   `dd/mm/aaaa`, `dd/mm/aaaa hh:mm`, ISO, "a cada N dias|semanas|meses|anos",
-   "diariamente", "semestral"…), equals the model's value;
-3. no excerpt contains a `[[SECRET-` marker or a redacted literal, and the
-   detection of Decision 7 finds nothing in it (a second look, on the way out);
-4. `kind`/`statement_type`/`section_anchor` are valid, and the anchor exists on
-   the page;
-5. a `derived` date has both literals in its evidence;
-6. `owner_literal` and `source_status` are in the evidence, which for a table is
-   the whole row;
-7. a date preceded by "a partir de" is not accepted as `due`.
+**Only the literal is dropped**, and noted on the item, when it is not in the
+cited lines, when a date is incomplete or impossible, or when it is a start ("a
+partir de", "desde", "emitido em"). The task stays, as "Sem data" or "Sem
+responsável": dropping it would be the silent miss this feature exists to
+prevent. A title with a number the evidence lacks is replaced by the evidence.
+
+**PHP, not the model, decides that a row is done** (`SourceStatus`). A done row
+and a `historical` statement are counted and not listed.
 
 Owners are filled automatically only when `owner_literal` is nothing but full
 names, one or more, joined by "e" or a comma, each matching exactly one `Person`
-(folded), and the evidence does not say "a confirmar" or "a definir":
+(folded), and neither the cell says "a confirmar" or "a definir" nor the row
+"responsável a confirmar":
 
 | the page says | result |
 |---|---|
@@ -411,7 +400,7 @@ At most 40 active rules reach one prompt, the narrowest scopes first. Past that,
 | `recurrence`, `anchor_at` | `{every, unit}`; last or next known occurrence |
 | `lead_days` | json override of the default thresholds, nullable |
 | `documentation_page_id` | `constrained()->nullOnDelete()`; null for manual and computed items |
-| `section_anchor`, `evidence`, `impact`, `instructions`, `mentioned_contacts`, `source_note`, `derived` | as extracted |
+| `section_anchor`, `evidence`, `impact`, `instructions`, `contacts`, `source_note` | as extracted |
 | `solution_id` | nullable, `constrained()->nullOnDelete()` |
 | `previous_item_id` | the cycle this one follows, nullable |
 | `page_state` | enum: in_sync, vanished, still_open |
@@ -540,10 +529,14 @@ like `DIGIBEE_SESSION_ALERT_TO`). Phase 1 sets it to
 `watch:scan` dispatches one queued `ScanPageForWatchItems` per changed page
 (`$tries = 3`, `backoff() = [60, 300, 900]`, a `$timeout` under
 `retry_after`, rate-limited against the LLM). It then recomputes the catalog card and moves
-items between columns by date (§8.1). It also takes `--notebook=`,
-`--page=`, `--force` and **`--dry-run`**, which prints what would be stored and
-rejected and writes nothing. That is how the prompt is calibrated before any
-mail goes out.
+items between columns by date (§8.1). 
+
+Today only **`watch:scan --dry-run`** exists. It runs in the foreground, writes a
+PT-BR Markdown report to `storage/app/private/watch/` and touches no table. That is
+how the prompt is calibrated before any mail goes out. It takes `--notebook=`
+(repeatable), `--page=`, `--limit=`, `--fresh` (ignore cached replies) and
+`--no-model` (measure what would be sent, for free), and it stops after five
+model failures in a row.
 
 ## 8. Screen "Acompanhamento"
 
@@ -689,8 +682,8 @@ write log.
 ## 10. Security and privacy
 
 - the model sees text with protected values masked and clear-text literals
-  redacted (Decision 7); the validator checks again on the way out. Add this
-  surface to the list in `docs-secrets.md`;
+  redacted (Decision 7). What is quoted later is taken from that same redacted
+  text, so there is no second path for a value to leave by;
 - detection by entropy can miss a short password in clear text. The mail and
   the board then show at most what the page already shows to the same readers,
   but the mail leaves iSol, so evidence from a row or sentence that names a
@@ -705,10 +698,9 @@ write log.
 
 ## 11. Tests
 
-- **Validator** (unit): each §1.2 positive is accepted from a recorded model
-  answer. The same answer with a changed date, a paraphrased evidence, a secret
-  marker, a clear-text literal, an owner not in the row or "a partir de" as a
-  deadline is rejected.
+- **Validator**: a row gives a finding with its own text. A date or owner not in
+  the cited lines, or "a partir de" as a deadline, is dropped and the item kept; an
+  item citing no line or one that was not sent is rejected.
 - **Owner resolution**: each row of §4.4's table, plus "a confirmar" in another
   cell of the same row and a list with one unknown name.
 - **Rules**: a candidate skipped by a rule in scope is stored as a hit and gets no
@@ -740,8 +732,8 @@ write log.
 
 | phase | content | done when |
 |---|---|---|
-| 1a | migrations, models, `config/watch.php`, pre-filter, redaction, prompt, validator, `watch:scan --dry-run` | the dry run yields the 23 open tasks and the other §1.2 positives, and none of the negatives |
-| 1b | reconciliation, list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
+| 1a (coded) | `config/watch.php`, page reader, pre-filter, redaction, prompt, validator, `watch:scan --dry-run` | the dry run yields the 23 open tasks and the other §1.2 positives, and none of the negatives |
+| 1b | migrations, models, reconciliation, list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
 | 1c | Kanban view over the same data, drag in both views | the switch keeps filters and panel |
 | 1d | "Ensinar o iSol", "Regras", `watch:evaluate` | a false task dismissed with a rule does not come back on another page in scope |
 | 1e | `watch:notify` daily and weekly, schedule, `WATCH_MAIL_TO` | the first Monday mail arrives |
@@ -780,6 +772,12 @@ documentation and worked on by its editors.
 
 ## 15. Revision history
 
+- **r6, 2026-12-07.** Matches the code of phase 1a. The model cites line numbers
+  instead of quoting; PHP does all the date and period parsing; a bad literal
+  costs the item that literal, not the item; derived dates are out. The tables
+  move to 1b, since a dry run stores nothing and calibration may still change
+  them. Checked so far with hand-written answers only: the three task tables of
+  §1.2 give 23 open items, 9 / 7 / 7 by owner, and 3 closed.
 - **r5, 2026-12-07.** A cell that names only people assigns all of them (§4.4);
   r4 allowed several owners but still asked about every pair. Counts redone.
 - **r4, 2026-12-07.** Corrections teach rules, kept in the database (§4.6, §8.6).
