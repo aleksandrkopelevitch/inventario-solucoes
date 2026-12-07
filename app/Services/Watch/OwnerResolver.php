@@ -32,7 +32,7 @@ class OwnerResolver
         $found = [];
         $plain = ! $unsettled;
 
-        foreach (preg_split('/\s*,\s*|\s+e\s+/', $folded, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $name) {
+        foreach (preg_split('/\s*[,+]\s*|\s+e\s+/', $folded, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $name) {
             $matches = $this->people()[trim($name)] ?? [];
 
             // Two people with one name is as unclear as none.

@@ -35,6 +35,7 @@ final class ScanReport
             'Chamadas ao modelo'              => array_sum(array_map(fn (PageScan $s): int => $s->calls, $this->scans)),
             'Caracteres enviados'             => array_sum(array_map(fn (PageScan $s): int => $s->chars, $this->scans)),
             'Itens encontrados'               => count($findings),
+            'Possivelmente antigos'           => array_sum(array_map(fn (PageScan $s): int => count(array_filter($s->findings, $s->isStale(...))), $this->scans)),
             'Sem responsável'                 => $this->flagged('Sem responsável'),
             'Responsável a confirmar'         => $this->flagged('Responsável a confirmar'),
             'Sem data'                        => $this->flagged('Sem data'),
@@ -67,7 +68,7 @@ final class ScanReport
             $out .= $this->kindSection($kind);
         }
 
-        return $out . $this->ownerlessSection() . $this->rejectionsSection() . $this->failuresSection();
+        return $out . $this->staleSection() . $this->ownerlessSection() . $this->rejectionsSection() . $this->failuresSection();
     }
 
     private function kindSection(WatchKind $kind): string
@@ -76,7 +77,7 @@ final class ScanReport
         $count = 0;
 
         foreach ($this->scans as $scan) {
-            $findings = array_filter($scan->findings, fn (WatchFinding $f): bool => $f->kind === $kind);
+            $findings = array_filter($scan->findings, fn (WatchFinding $f): bool => $f->kind === $kind && ! $scan->isStale($f));
 
             if ($findings === []) {
                 continue;
@@ -91,6 +92,31 @@ final class ScanReport
         }
 
         return $count === 0 ? '' : "\n## {$kind->label()} ({$count})\n" . $out;
+    }
+
+    /** By page, one line per item: whole pages are history, and are judged as such. */
+    private function staleSection(): string
+    {
+        $out = '';
+
+        foreach ($this->scans as $scan) {
+            $findings = array_filter($scan->findings, $scan->isStale(...));
+
+            if ($findings === []) {
+                continue;
+            }
+
+            $out .= "\n### [" . $this->pageName($scan) . '](' . $this->url($scan, null) . ")\n\n"
+                . 'Data mais recente na página: ' . ($scan->newestDate?->setTimezone((string) config('app.display_timezone'))->format('d/m/Y') ?? 'nenhuma') . "\n\n";
+
+            foreach ($findings as $f) {
+                $out .= "- {$f->title}" . ($f->due ? " (prazo: {$f->due->label()})" : '')
+                    . ($f->owners->literal ? " · {$f->owners->literal}" : '') . ($f->status ? " · {$f->status}" : '') . "\n";
+            }
+        }
+
+        return $out === '' ? '' : "\n## Possivelmente antigos\n\n"
+            . 'O prazo, ou a data mais recente da página, passou há mais de ' . (int) config('watch.stale_after_days') . " dias. Ainda vale?\n" . $out;
     }
 
     private function finding(PageScan $scan, WatchFinding $f): string

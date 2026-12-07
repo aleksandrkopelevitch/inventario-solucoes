@@ -66,6 +66,20 @@ final readonly class DateLiteral
         return $matches[0];
     }
 
+    /**
+     * The latest date written in `$text`, months included ("Crise - 03/2026").
+     * Years outside 2000–2100 are data, not dates: SAP writes "never" as 9999.
+     */
+    public static function newest(string $text): ?CarbonImmutable
+    {
+        preg_match_all('~\d{4}-\d{2}-\d{2}|(?<![\d/])\d{1,2}/\d{1,2}/\d{2,4}(?!\d)|(?<![\d/])\d{1,2}/\d{4}(?!\d)|(?:\d{1,2}\s+de\s+)?' . self::MONTH . '\.?\s*(?:/|de)\s*\d{4}~', Fold::text($text), $matches);
+
+        return collect($matches[0])
+            ->map(fn (string $literal): ?CarbonImmutable => self::parse($literal)?->at)
+            ->filter(fn (?CarbonImmutable $at): bool => $at !== null && $at->year >= 2000 && $at->year <= 2100)
+            ->max();
+    }
+
     /** As a reader in Brazil writes it. */
     public function label(): string
     {
