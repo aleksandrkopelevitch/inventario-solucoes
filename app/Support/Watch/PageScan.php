@@ -13,7 +13,7 @@ final class PageScan
     /** @var list<array{title: string, reason: string}> */
     public array $rejections = [];
 
-    /** @var array<string, int> section heading → clear-text credentials in it */
+    /** @var list<WatchSection> the sections with clear-text credentials in them */
     public array $exposed = [];
 
     public int $closed = 0;

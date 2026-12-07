@@ -7,13 +7,23 @@ use App\Models\DocumentationPage;
 use App\Support\Documentation\ModelJson;
 use App\Support\Watch\WatchSection;
 use Illuminate\Support\Facades\Cache;
+use Laravel\Ai\Exceptions\ProviderOverloadedException;
+use Laravel\Ai\Exceptions\RateLimitedException;
 use Laravel\Ai\Responses\AgentResponse;
+use Throwable;
 
 use function Laravel\Ai\agent;
 
 /** Asks the model what a page's candidate sections state. Returns its items unchecked. */
 class WatchExtractor
 {
+    /**
+     * Seconds to wait before asking a busy provider again. The first real run lost 9
+     * of 25 pages to "overloaded" answers, the page with the only deadline among
+     * them (2026-12-07), and nobody is waiting on this command.
+     */
+    private const WAITS = [5, 15, 45, 90];
+
     public function __construct(private readonly WatchPromptBuilder $prompts) {}
 
     /**
@@ -38,7 +48,7 @@ class WatchExtractor
         }
 
         // Twice: an unreadable answer is usually a one-off.
-        $items = $this->items($this->prompt($prompt)->text) ?? $this->items($this->prompt($prompt)->text);
+        $items = $this->items($this->ask($prompt)) ?? $this->items($this->ask($prompt));
 
         if ($items === null) {
             throw WatchExtractionFailed::unreadable();
@@ -47,6 +57,15 @@ class WatchExtractor
         Cache::put($key, $items, now()->addDays((int) config('watch.reply_cache_days')));
 
         return $items;
+    }
+
+    private function ask(string $prompt): string
+    {
+        return retry(
+            array_map(fn (int $seconds): int => $seconds * 1000, self::WAITS),
+            fn (): string => $this->prompt($prompt)->text,
+            when: fn (Throwable $e): bool => $e instanceof ProviderOverloadedException || $e instanceof RateLimitedException,
+        );
     }
 
     /** @return array<mixed>|null null when the reply is not the object it was asked for */

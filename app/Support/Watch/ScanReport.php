@@ -123,8 +123,12 @@ final class ScanReport
         $out = '';
 
         foreach ($this->scans as $scan) {
-            foreach ($scan->exposed as $heading => $count) {
-                $out .= '- ' . $this->pageName($scan) . " › {$heading}: {$count}\n";
+            foreach ($scan->exposed as $section) {
+                $out .= '- [' . $this->pageName($scan) . " › {$section->heading}](" . $this->url($scan, $section->anchor) . "):\n";
+
+                foreach (array_count_values($section->exposed) as $hint => $times) {
+                    $out .= "  - {$hint}" . ($times > 1 ? " ({$times} vezes)" : '') . "\n";
+                }
             }
         }
 

@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 6 · 2026-12-07 · phase 1a (the dry run) is coded, and not yet run against the real cadernos · history in §15
+Status: **in progress** · revision 7 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -536,7 +536,8 @@ PT-BR Markdown report to `storage/app/private/watch/` and touches no table. That
 how the prompt is calibrated before any mail goes out. It takes `--notebook=`
 (repeatable), `--page=`, `--limit=`, `--fresh` (ignore cached replies) and
 `--no-model` (measure what would be sent, for free), and it stops after five
-model failures in a row.
+model failures in a row. A busy provider is asked again after 5, 15, 45 and 90
+seconds before a page counts as failed.
 
 ## 8. Screen "Acompanhamento"
 
@@ -772,6 +773,15 @@ documentation and worked on by its editors.
 
 ## 15. Revision history
 
+- **r7, 2026-12-07.** First real runs. Volume: 425 pages, 169 with something to
+  ask, 175 calls, 762k characters. Four cadernos (arquitetura, integracoes-cyncly,
+  amigo-leo, endoflow) gave 26 items and no rejection: the 7 of Cyncly, the 7 of
+  the EndoFlow CATI, the Amigo Leo token and routine, and 10 that §1.2 did not
+  list. But 9 of 25 pages were lost to an overloaded provider, the SIAC deadline and the
+  Entra ID secret among them, so a busy provider is now asked again. An item links to its own
+  row instead of the first line cited, and an exposed credential is described by
+  what names it and its length. Seen and left for 1b: the same work written on two
+  pages comes back as two items.
 - **r6, 2026-12-07.** Matches the code of phase 1a. The model cites line numbers
   instead of quoting; PHP does all the date and period parsing; a bad literal
   costs the item that literal, not the item; derived dates are out. The tables

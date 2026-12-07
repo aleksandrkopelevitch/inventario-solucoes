@@ -34,11 +34,11 @@ final class ClearTextSecrets
 
     /**
      * @param  string  $context  words around the text that may name it: a column header, the rest of the row
-     * @return array{0: string, 1: int} the text without credentials, and how many look real
+     * @return array{0: string, 1: list<string>} the text without credentials, and a hint for each that looks real: what names it and its length, never the value
      */
     public static function redact(string $text, string $context = ''): array
     {
-        $exposed = 0;
+        $exposed = [];
 
         // `senha: Abc@123`, `"x-api-key": "…"`, `Authorization: Bearer …`,
         // `client_secret=…`. Folding keeps character offsets, so the match is
@@ -55,25 +55,28 @@ final class ClearTextSecrets
                     continue;
                 }
 
-                $exposed += self::looksReal($value) ? 1 : 0;
+                if (self::looksReal($value)) {
+                    $exposed[] = self::hint(self::label($match[1][0]), $value);
+                }
+
                 $text = mb_substr($text, 0, $start) . self::PLACEHOLDER . mb_substr($text, $start + $length);
             }
         }
 
         // A cell holding nothing but a value, under or beside a label.
-        $named = self::namesSecret($context);
-
-        if ($named && preg_match('/^\S{6,}$/u', $text) === 1 && self::couldBeSecret($text) && self::namesSecret($context, $text)) {
-            return [self::PLACEHOLDER, $exposed + (self::looksReal($text) ? 1 : 0)];
+        if (preg_match('/^\S{6,}$/u', $text) === 1 && self::couldBeSecret($text) && ($label = self::label($context, $text)) !== null) {
+            return [self::PLACEHOLDER, self::looksReal($text) ? [...$exposed, self::hint($label, $text)] : $exposed];
         }
 
-        if ($named || self::namesSecret($text)) {
-            $text = (string) preg_replace_callback(self::TOKEN, function (array $match) use (&$exposed): string {
+        if (($label = self::label($context) ?? self::label($text)) !== null) {
+            $text = (string) preg_replace_callback(self::TOKEN, function (array $match) use (&$exposed, $label): string {
                 if (! self::couldBeSecret($match[0]) || preg_match('/[A-Za-z]/', $match[0]) !== 1) {
                     return $match[0];
                 }
 
-                $exposed += self::looksOpaque($match[0]) ? 1 : 0;
+                if (self::looksOpaque($match[0])) {
+                    $exposed[] = self::hint($label, $match[0]);
+                }
 
                 return self::PLACEHOLDER;
             }, $text);
@@ -86,23 +89,32 @@ final class ClearTextSecrets
         return [$text, $exposed];
     }
 
-    /** Whether `$words` name a credential, not counting `$except` itself. */
-    private static function namesSecret(string $words, string $except = ''): bool
+    private static function hint(?string $label, string $value): string
+    {
+        return ($label ?? 'credencial') . ', ' . mb_strlen($value) . ' caracteres';
+    }
+
+    /**
+     * The word in `$words` that names a credential, not counting `$except`
+     * itself. Always one of our own words: it is printed in a report, and a word
+     * taken from the page could be the value.
+     */
+    private static function label(string $words, string $except = ''): ?string
     {
         $words = $except === '' ? $words : str_replace($except, ' ', $words);
 
-        if (preg_match('/(?<![a-z])' . self::LABEL . '(?![a-z])/u', Fold::text($words)) === 1) {
-            return true;
+        if (preg_match('/(?<![a-z])' . self::LABEL . '(?![a-z])/u', Fold::text($words), $match) === 1) {
+            return $match[0];
         }
 
         // Identifiers spelled as one word: `clientSecret`, `x-api-key`.
         foreach (preg_split('/[^\w-]+/u', $words, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
             if (LogRedactor::isSecretKey($word)) {
-                return true;
+                return 'credencial';
             }
         }
 
-        return false;
+        return null;
     }
 
     /** Has a digit, and is not a date, an address, a file or a placeholder. */

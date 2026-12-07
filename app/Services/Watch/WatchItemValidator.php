@@ -88,6 +88,10 @@ class WatchItemValidator
             return 'cita linhas demais para ser um item só';
         }
 
+        // The item's own line first: it is what the link, the quote and a
+        // replaced title should show, and the model cites in page order.
+        $home = $this->home($item, $cited, $lines);
+        $cited = [$home, ...array_values(array_diff($cited, [$home]))];
         $evidence = implode("\n", array_map(fn (int $n): string => $lines[$n][0]->text, $cited));
         $notes = [];
 
@@ -115,26 +119,52 @@ class WatchItemValidator
         $owner = $literal('owner', 'responsável');
 
         $title = $this->title($this->string($item, 'title'), $evidence, $notes);
-        $first = $lines[$cited[0]][1];
+        [$homeLine, $section] = $lines[$home];
 
         return new WatchFinding(
             kind: $kind,
             statement: $statement,
             title: $title,
             evidence: $evidence,
-            anchor: $first->anchor,
-            section: $first->heading,
+            anchor: $section->anchor,
+            section: $section->heading,
             due: $due,
             period: $period,
             lastDone: $lastDone,
             owners: $this->owners->resolve($owner, $evidence, ($item['owner_is_person'] ?? false) === true),
             status: $literal('status', 'status'),
             impact: $this->quotes($item, 'impact', $lines),
-            instructions: $this->quotes($item, 'instructions', $lines),
+            // A task's own row is the task, not how to do it.
+            instructions: array_values(array_diff($this->quotes($item, 'instructions', $lines), $homeLine->isRow() ? [$homeLine->text] : [])),
             contacts: $this->contacts($item, $lines),
             sourceNote: $literal('source_note', 'ressalva'),
             notes: $notes,
         );
+    }
+
+    /**
+     * Which of the cited lines IS the item, when the others only give context:
+     * the one with its status, owner, date or period, a table row before prose.
+     *
+     * @param  array<mixed>  $item
+     * @param  non-empty-list<int>  $cited
+     * @param  array<int, array{WatchLine, WatchSection}>  $lines
+     */
+    private function home(array $item, array $cited, array $lines): int
+    {
+        $rows = array_values(array_filter($cited, fn (int $n): bool => $lines[$n][0]->isRow()));
+
+        foreach (['status', 'owner', 'due', 'period'] as $key) {
+            $literal = $this->string($item, $key);
+
+            foreach ($literal === null ? [] : [...$rows, ...$cited] as $n) {
+                if ($this->contains($lines[$n][0]->text, $literal)) {
+                    return $n;
+                }
+            }
+        }
+
+        return count($rows) === 1 ? $rows[0] : $cited[0];
     }
 
     /** @param list<string> $notes */
