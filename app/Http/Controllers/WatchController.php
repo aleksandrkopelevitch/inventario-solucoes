@@ -51,6 +51,7 @@ class WatchController extends Controller
 
         return view('watch.index', [
             'filters' => $filters,
+            'opened'  => WatchItem::query()->find($request->integer('item')),
             // Only what the board has: an option that finds nothing is a dead end.
             'owners'    => Person::query()->whereIn('id', fn ($q) => $q->select('person_id')->from('watch_item_person'))->orderBy('name')->pluck('name', 'id'),
             'notebooks' => Notebook::query()->whereHas('pages', fn ($q) => $q->whereIn('id', (clone $onBoard)->select('documentation_page_id')))->orderBy('name')->pluck('name', 'id'),
@@ -69,7 +70,8 @@ class WatchController extends Controller
     {
         return $request->wantsJson()
             ? response()->json(['content' => view('watch.panels.item', ['item' => $item, 'filters' => $request->filters()])->render()])
-            : redirect()->route('watch.index');
+            // A mail's link: the board, with this card open.
+            : redirect()->route('watch.index', ['item' => $item->getKey()]);
     }
 
     public function checklist(WatchRequest $request, DocumentationPage $page, WatchColumn $column): JsonResponse

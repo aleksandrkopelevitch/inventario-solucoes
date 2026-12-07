@@ -25,7 +25,7 @@ non-technical readers, from a local copy synced every five minutes; any Leo
 account, and a magic link for people outside Leo), a **proactive watch**
 ("Acompanhamento", `/watch` — iSol reads the cadernos every night and keeps a board
 of open tasks, missing owners, expirations and routines, each with the page's own
-words), and an **MCP server**
+words, and mails what is due), and an **MCP server**
 (`POST /mcp`) that lets a chat client read all of it, those logs included — and
 lets a person who is an Editor create and edit the catalog and the cadernos
 through it, logged and revertible ("Alterações via MCP"), including a whole
@@ -97,7 +97,7 @@ if a rule you expect is not here, it is in one of these:
 | `ecosystem-map.md` | the `/map` canvas: solution level only, one arrow per pair, the hosting view |
 | `solution-relationships.md` | who talks to whom: `"solution"` bindings in `{% uml %}`, `uml_solution_links`, platform ("via") inference, manual interconnections and their override, the "Relacionamentos" card, the MCP's `set/remove_solution_relationship` |
 | `split-fiscal-dashboard.md` | the Split Fiscal dashboard (`/split-fiscal` + magic link): a local copy synced every 5 min, redacted at rest, the global 10 s refresh cooldown, the process map in `config/split_fiscal.php` |
-| `proactive-watch.md` | the proactive watch: `watch:scan` reads the cadernos for open tasks, missing owners and expirations and keeps the "Acompanhamento" board (`/watch`); lines as evidence, the validator, how a card is found again |
+| `proactive-watch.md` | the proactive watch: `watch:scan` reads the cadernos for open tasks, missing owners and expirations and keeps the "Acompanhamento" board (`/watch`); `watch:notify` mails what is due; lines as evidence, the validator, how a card is found again |
 
 When a rule changes, edit it where it lives. When adding one, give it a
 `paths:` list of globs that actually resolve — a glob pointing at a renamed file

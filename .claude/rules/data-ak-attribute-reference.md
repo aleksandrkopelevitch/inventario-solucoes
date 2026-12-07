@@ -77,3 +77,4 @@ All JS hooks use the `data-ak-*` prefix. Internal slots (`data-spinner`, `data-l
 | `data-ak-docs-copy` | `docs-copy.js` | "Copiar Markdown" button — reads `window.__akDocsGetMarkdown()` while editing, or the `data-ak-docs-markdown` textarea on the read-only view |
 | `data-ak-docs-markdown` | `docs-copy.js` | Hidden `<textarea>` with the raw Markdown, rendered only on the read-only view (no live editor there to query) |
 | `data-ak-watch-group="triage\|scheduled\|…"` | `watch-groups.js` | A column of "Acompanhamento" (a `<details>`); which ones a person opened or closed is kept in `localStorage`. Empty while a filter is on: always open, never remembered |
+| `data-ak-watch-open` | `watch-groups.js` | On a hidden side-panel trigger: clicked once on arrival, then `?item=` leaves the URL. How a mail's link opens its card |

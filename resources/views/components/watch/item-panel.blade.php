@@ -40,9 +40,12 @@
             <span class="font-semibold text-hot">{{ $flag }}.</span>
             {{ match ($item->page_state) {
                 \App\Enums\WatchPageState::Vanished  => 'O trecho citado não existe mais. Conclua ou descarte o item, se ele não vale mais.',
-                \App\Enums\WatchPageState::StillOpen => 'O item está concluído aqui, mas a página ainda o mostra em aberto.',
+                \App\Enums\WatchPageState::StillOpen => 'Não precisa fazer nada aqui: o item continua concluído. Quando puder, registre a resposta ou a conclusão na página, para quem for ler. O aviso some na leitura seguinte.',
                 default                               => 'Falta concluir na outra página, ou conclua aqui pelas duas.',
             } }}
+            @if ($canEdit && $item->page)
+                <a href="{{ route('notebooks.pages.edit', [$item->page->notebook, $item->page]) }}" target="_blank" rel="noopener" class="whitespace-nowrap text-accent hover:underline">Editar a página</a>
+            @endif
         </p>
     @endif
 

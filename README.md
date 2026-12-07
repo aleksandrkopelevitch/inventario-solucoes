@@ -247,11 +247,14 @@ toda madrugada e só relê as páginas alteradas.
 ```bash
 php artisan watch:scan                                 # lê o que mudou e atualiza o painel
 php artisan watch:scan --notebook=amigo-leo            # um caderno (a opção pode se repetir)
+php artisan watch:notify                               # envia o e-mail do dia, se houver novidade (--weekly: o resumo da semana)
 php artisan watch:scan --dry-run                       # simulação: lê tudo e só gera um relatório
 php artisan watch:scan --dry-run --no-model            # só mede: páginas e caracteres, sem consultar o modelo
 ```
 
-Os cadernos lidos são escolhidos na aba "Cadernos acompanhados". O relatório da
+Os e-mails saem às 8h: um resumo toda segunda-feira e, nos outros dias, só quando há
+novidade. Os destinatários ficam em `WATCH_MAIL_TO`, separados por vírgula; vazio não
+envia nada. Os cadernos lidos são escolhidos na aba "Cadernos acompanhados". O relatório da
 simulação fica em `storage/app/private/watch/`. Se parar no meio, rode de novo: o que o
 modelo já respondeu fica guardado por 7 dias (`--fresh` ignora isso). Em produção, com
 `sudo -u www-data`. Spec: `docs-and-specs/proactive-watch.md`.
