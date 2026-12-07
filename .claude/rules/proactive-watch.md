@@ -34,6 +34,8 @@ routines. Spec: `docs-and-specs/proactive-watch.md`. Only phase 1a exists:
   from the column, the line, or a SHORT cell of the same row: a sentence that
   mentions a secret had flagged the file name in the next column. Fixtures
   generate their keys; never paste a real one.
+- **A project phase is left out, and its title is listed.** The mark
+  (`project_phase`) is the model's, so it must stay visible in the report.
 - **Stems match at the start of a word** ("dependente" is not "pendente"). Widen
   them freely; narrow them only against the positives in the tests.
 - **The tests use a fake model.** They say what happens to an answer, not that

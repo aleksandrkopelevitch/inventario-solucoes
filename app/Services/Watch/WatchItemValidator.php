@@ -55,9 +55,22 @@ class WatchItemValidator
                 is_string($finding)                                => $scan->rejections[] = ['title' => is_array($item) ? Str::limit($this->string($item, 'title') ?? '(sem título)', 120) : '(sem título)', 'reason' => $finding],
                 $finding->statement === WatchStatement::Historical => $scan->historical++,
                 SourceStatus::isClosed($finding->status)           => $scan->closed++,
+                $this->isPhase($item, $finding)                    => $scan->phases[] = $finding->title,
                 default                                            => $scan->findings[] = $finding,
             };
         }
+    }
+
+    /**
+     * A phase of a project's schedule is followed in the project, not here (the
+     * user, 2026-12-07). The call is the model's, so the report lists the titles
+     * it left out. Something that expires is never a phase.
+     *
+     * @param  array<mixed>  $item
+     */
+    private function isPhase(array $item, WatchFinding $finding): bool
+    {
+        return ($item['project_phase'] ?? false) === true && $finding->kind === WatchKind::Task;
     }
 
     /**

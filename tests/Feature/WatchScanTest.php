@@ -356,6 +356,19 @@ it('discards what already happened', function () {
     expect($scan->findings)->toBe([])->and($scan->historical)->toBe(1);
 });
 
+it('leaves the phases of a project out, and nothing that expires', function () {
+    fakeWatchModel(watchReply(
+        watchItem(['title' => 'Realizar testes integrados', 'evidence' => [1], 'project_phase' => true]),
+        watchItem(['title' => 'Definir o contrato', 'evidence' => [2], 'project_phase' => false]),
+        watchItem(['title' => 'Renovar o certificado', 'evidence' => [3], 'kind' => 'expiration', 'project_phase' => true]),
+    ));
+
+    $scan = app(ScanPage::class)->handle(watchPage("- F7 Testes integrados: pendente\n- Contrato: a definir\n- O certificado vence em 10/03/2027"));
+
+    expect(array_column($scan->findings, 'title'))->toBe(['Definir o contrato', 'Renovar o certificado'])
+        ->and($scan->phases)->toBe(['Realizar testes integrados']);
+});
+
 it('never puts a credential in the prompt', function () {
     $model = fakeWatchModel();
     $key = watchFakeKey();
@@ -481,6 +494,30 @@ it('lists apart what the dates say is old', function () {
 
     expect($current)->toContain('Plano atual')->toContain('Plano sem data')->not->toContain('Plano antigo')->not->toContain('Entrega vencida')
         ->and($old)->toContain('- Plano antigo')->toContain('- Entrega vencida (prazo: 17/04/2026)');
+});
+
+it('takes a page retired by its own title as old, whatever its dates', function (string $title, bool $old) {
+    $page = watchPage("Revisto em 01/12/2026.\n\nPendente: confirmar os paths.");
+    $page->update(['title' => $title]);
+    fakeWatchModel(watchReply(watchItem(['evidence' => [2]])));
+
+    $scan = app(ScanPage::class)->handle($page);
+
+    expect($scan->isStale($scan->findings[0]))->toBe($old);
+})->with([
+    ['Integração Access One - [deprecated]', true],
+    ['Fluxo antigo (Obsoleto)', true],
+    ['Integração Access One', false],
+]);
+
+it('names the phases it left out', function () {
+    Storage::fake('local');
+    watchPage('F7 Testes integrados: pendente.');
+    fakeWatchModel(watchReply(watchItem(['title' => 'Realizar testes integrados', 'project_phase' => true])));
+
+    $this->artisan('watch:scan', ['--dry-run' => true])->assertSuccessful();
+
+    expect(watchReport())->toContain('| Fases de projeto (ignoradas) | 1 |')->toContain(': Realizar testes integrados')->not->toContain('## Tarefa em aberto');
 });
 
 it('reports what it found and writes to no table', function () {

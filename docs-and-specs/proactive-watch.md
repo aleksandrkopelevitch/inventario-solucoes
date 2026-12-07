@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 8 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
+Status: **in progress** · revision 9 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -200,6 +200,12 @@ Every item also records a `statement_type`: `fact`, `recommendation`,
 `open_question` or `historical`. A `historical` statement ("Os tokens anteriores
 venceram em 28/11") and a row already closed when first seen are discarded.
 
+**Phases of a project are not tasks** (the user, 2026-12-07): "F7 Testes
+integrados" or "Fase 3: pipelines de estoque" belongs to the project's own
+schedule. A pending decision, a meeting action or a go-live checklist item on a
+project page still is one. The model marks them (`project_phase`), PHP leaves
+them out, and the dry run lists their titles so a wrong mark can be seen.
+
 `ownerless_solution` covers every ACTIVE solution whatever its criticality,
 because criticality is mostly empty (§1.2). To keep 86 solutions from flooding
 the board, these are **one card per board, not one per solution**: "N soluções
@@ -223,10 +229,11 @@ procedure on the page, or on the card when the page cannot hold it.
 ### 3.3 Old items
 
 Pages about a past crisis or project keep their "pendente" forever. An item is
-**possibly old** when its deadline passed more than 90 days ago
+**possibly old** when its deadline passed more than 120 days ago
 (`watch.stale_after_days`) or, for a task with no deadline, when the newest date
 written on its page did. `updated_at` is not used: an import or a fixed comma
-changes it. A page without dates is never old.
+changes it. A page without dates is never old, unless its title says
+"deprecated" or "obsoleto": its tasks are then old whatever the dates.
 
 On the board these items do not enter the columns. They wait in a list grouped by
 page, "Possivelmente antigos", where a person brings back what is still open and
@@ -271,6 +278,7 @@ examples. The model answers with JSON in text, like the repo's other AI features
 - `due`, `period`, `last_done`, `owner`, `status` and `source_note`: copied from
   the cited lines, never converted or computed;
 - `owner_is_person`, which only chooses between two flags and never assigns;
+- `project_phase`, which leaves a task out (§3.1);
 - `contacts`: names as written;
 - one item per table row, done ones included, with the row's status.
 
@@ -791,8 +799,25 @@ documentation and worked on by its editors.
 - **Q3.** Lead times: is 90 days the right first warning for a yearly vendor
   token, and 14 for a task?
 
+- **Q4.** The first full run gave 212 current items, 132 of them open questions
+  (36 on the Inobag page alone). One card each would bury the rest. Proposal: the
+  open questions of one page that have neither owner nor date are ONE card, with
+  the questions as its checklist; giving one an owner or a date takes it out as a
+  card of its own. That run would have shown about 106 cards.
+
 ## 15. Revision history
 
+- **r9, 2026-12-07.** First complete run: 425 pages, 372 items (160 of them
+  possibly old), no page failed, no rejection. Against §1.2: the 23 open tasks,
+  both expirations (SIAC is a task, due 18/12/2026) and the routine were found,
+  and none of the negatives. Missed: the "rotação trimestral" of the Cortecloud
+  credentials (the prompt now asks for a recommendation that has a period) and
+  the wildcard certificate, which no page dates and is left to a manual item
+  (§6.3). The certificates of the PDV (S-01) were found, among the old ones. Also
+  changed: project phases are left out (§3.1), steps of a guide are not tasks, a
+  question repeated at the end of its page is one item, and old means 120 days
+  instead of 90, which had hidden the open actions of the CATI of 26/08. Q4 is
+  new. The new prompt has not run on the real cadernos yet.
 - **r8, 2026-12-07.** A run over everything stopped at 125 of 425 pages (provider
   overloaded; the version before r7's retries) with 85 items, most of them from
   crisis and project pages of January to April. Old items are now listed apart

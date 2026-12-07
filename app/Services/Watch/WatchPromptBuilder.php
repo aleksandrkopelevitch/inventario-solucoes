@@ -47,9 +47,13 @@ class WatchPromptBuilder
         - Status de um processo de negócio: chamado "Pendente Fornecedor", pedido
           "aguardando pagamento", cotação que expira em 24 h.
         - Regras gerais sem trabalho concreto: "senhas devem ser trocadas
-          periodicamente conforme a política".
+          periodicamente conforme a política". Com um período escrito ("rotação
+          trimestral das credenciais"), é `recurring`, com `recommendation`.
         - Comportamento do produto de um fornecedor.
-        - Fases, critérios e descrições de um plano que já aparecem como tarefa.
+        - Critérios e descrições de um plano que já aparecem como tarefa.
+        - Passos de um guia ou de um desenho técnico, que se repetem a cada uso ou
+          só explicam a solução: "Configurar pipeline, ver § 4.1", "Carga inicial:
+          GET /boards e gravar no Object Store".
 
         Na dúvida entre apontar e não apontar uma TAREFA de verdade, aponte. Na
         dúvida sobre ser uma tarefa, e não uma descrição, não aponte.
@@ -68,6 +72,7 @@ class WatchPromptBuilder
           "last_done": "a data da última vez, como está escrita" | null,
           "owner": "o responsável como está escrito" | null,
           "owner_is_person": true | false,
+          "project_phase": true | false,
           "status": "o status como está escrito" | null,
           "impact": [linhas que dizem o que para se isso falhar],
           "instructions": [linhas que dizem como fazer],
@@ -85,10 +90,17 @@ class WatchPromptBuilder
           com o `status` da linha. `owner` é a célula do responsável INTEIRA.
         - `owner_is_person`: true se o trecho cita alguma pessoa; false se cita só
           área, time ou empresa.
+        - `project_phase`: true se o item é uma fase, etapa, sprint ou entrega do
+          CRONOGRAMA de um projeto: "F7 Testes integrados", "Fase 3: pipelines de
+          estoque", "Executar a Sprint 0", "Go-live por cenário". false para
+          pendência, decisão, ação de reunião e item que falta para entrar em
+          produção, mesmo numa página de projeto.
         - `recommendation`: a página recomenda, ninguém assumiu. `open_question`: a
           página pergunta ou diz que falta confirmar. `historical`: já aconteceu.
         - A mesma coisa em várias linhas é UM item, com todas as linhas em
-          `evidence`. Ambientes com a mesma data (PRD e HML) também.
+          `evidence`. Ambientes com a mesma data (PRD e HML) também. É comum a
+          página citar a pendência no meio do texto e repeti-la na lista de
+          perguntas do fim: continua sendo UM item.
         - Não escreva no título nada que as linhas não digam.
         PROMPT;
     }
