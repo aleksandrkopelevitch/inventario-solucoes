@@ -341,7 +341,8 @@ Http::gitbook()->get('/spaces/' . $id . '/content/pages');
   Note the LLM calls are not here: every AI feature (the documentation
   assistant and its UML drafts) goes through the `laravel/ai` package, keyed
   off `config/services.php` (`services.documentation_ai.*` and friends), never
-  through `Http::`.
+  through `Http::`. The call itself is `DocumentationAgent::ask()`, which also
+  states how much the model thinks, since that default changes with the model.
 
 Two traps live in that macro, both found the hard way on the first real import:
 

@@ -4,6 +4,7 @@ namespace App\Services\Watch;
 
 use App\Exceptions\WatchExtractionFailed;
 use App\Models\DocumentationPage;
+use App\Support\Documentation\DocumentationAgent;
 use App\Support\Documentation\ModelJson;
 use App\Support\Watch\WatchSection;
 use Illuminate\Support\Facades\Cache;
@@ -11,8 +12,6 @@ use Laravel\Ai\Exceptions\ProviderOverloadedException;
 use Laravel\Ai\Exceptions\RateLimitedException;
 use Laravel\Ai\Responses\AgentResponse;
 use Throwable;
-
-use function Laravel\Ai\agent;
 
 /** Asks the model what a page's candidate sections state. Returns its items unchecked. */
 class WatchExtractor
@@ -39,6 +38,7 @@ class WatchExtractor
         $key = 'watch:reply:' . hash('sha256', implode("\0", [
             config('services.documentation_ai.provider'),
             config('services.documentation_ai.model'),
+            config('services.documentation_ai.thinking'),
             $this->prompts->systemPrompt(),
             $prompt,
         ]));
@@ -79,11 +79,10 @@ class WatchExtractor
     /** Protected so tests can substitute the real API call with a test double. */
     protected function prompt(string $prompt): AgentResponse
     {
-        return agent(instructions: $this->prompts->systemPrompt())->prompt(
+        return DocumentationAgent::ask(
+            $this->prompts->systemPrompt(),
             $prompt,
-            provider: config('services.documentation_ai.provider'),
-            model: config('services.documentation_ai.model'),
-            timeout: (int) config('services.documentation_ai.timeout'),
+            (int) config('services.documentation_ai.timeout'),
         );
     }
 }

@@ -3,14 +3,13 @@
 namespace App\Services\Documentation;
 
 use App\Exceptions\UmlDraftFailed;
+use App\Support\Documentation\DocumentationAgent;
 use App\Support\Documentation\ModelJson;
 use App\Support\Documentation\UmlDiagram;
 use App\Support\Documentation\UmlSolutionBindings;
 use App\Support\GitbookRenderer;
 use Illuminate\Http\Client\ConnectionException;
 use Laravel\Ai\Responses\AgentResponse;
-
-use function Laravel\Ai\agent;
 
 /**
  * Proposes the JSON body of a "Diagrama UML" block — from the page, from what
@@ -138,11 +137,10 @@ class UmlDraftService
     /** Protected so tests can substitute the real API call with a test double. */
     protected function prompt(string $type, string $prompt): AgentResponse
     {
-        return agent(instructions: $this->prompts->systemPrompt($type))->prompt(
+        return DocumentationAgent::ask(
+            $this->prompts->systemPrompt($type),
             $prompt,
-            provider: config('services.documentation_ai.provider'),
-            model: config('services.documentation_ai.model'),
-            timeout: (int) config('services.documentation_ai.uml_timeout'),
+            (int) config('services.documentation_ai.uml_timeout'),
         );
     }
 }
