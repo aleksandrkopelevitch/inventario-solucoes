@@ -9,7 +9,7 @@ use App\View\Components\Concerns\Renderable;
 use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
 
-/** "Ensinar o iSol", inside the panel of an item dismissed as "Não é tarefa": why, then the rule, then done. */
+/** "Ensinar o iSol", inside the panel of an item dismissed as "Não é para o iSol acompanhar": why, then the rule, then done. */
 class Teach extends Component
 {
     use Renderable;

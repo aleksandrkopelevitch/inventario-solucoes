@@ -28,7 +28,7 @@
                                     <span class="block truncate text-xs text-muted">{{ $item->page ? $item->page->notebook->name . ' · ' . $item->page->title : 'Página removida' }}</span>
                                 </a>
                                 @can('update', $item)
-                                    <x-forms.button variant="glass" class="shrink-0 !px-3 !py-1.5 !text-xs" data-ak-ajax="watch-rule-action" data-ak-action="{{ route('watch.restore', $item) }}">Isto era uma tarefa</x-forms.button>
+                                    <x-forms.button variant="glass" class="shrink-0 !px-3 !py-1.5 !text-xs" data-ak-ajax="watch-rule-action" data-ak-action="{{ route('watch.restore', $item) }}">Isto é para acompanhar</x-forms.button>
                                 @endcan
                             </li>
                         @endforeach
@@ -38,6 +38,6 @@
         </section>
     @empty
         <x-ui.empty-state illustration="docs" title="Nenhuma regra ainda"
-            description="Descarte um item como &quot;Não é tarefa&quot; e use &quot;Ensinar o iSol&quot; para explicar por quê." />
+            description="Descarte um item como &quot;Não é para o iSol acompanhar&quot; e use &quot;Ensinar o iSol&quot; para explicar por quê." />
     @endforelse
 </div>

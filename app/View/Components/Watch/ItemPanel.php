@@ -41,7 +41,7 @@ class ItemPanel extends Component
             'teachable' => $canEdit && $this->item->dismissed_reason === WatchDismissal::NotATask && $this->item->origin === WatchOrigin::Extracted
                 && $this->item->page !== null && $this->item->heldBy === null,
             'columns'    => WatchColumn::cases(),
-            'dismissals' => WatchDismissal::cases(),
+            'dismissals' => WatchDismissal::choices(),
             'stale'      => WatchItem::query()->stale()->whereKey($this->item->getKey())->exists(),
             'similar'    => $canEdit ? SimilarItems::of($this->item) : collect(),
             // Live, and only for whoever may open the catalog.

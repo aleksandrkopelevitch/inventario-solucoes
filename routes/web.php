@@ -34,6 +34,7 @@ use App\Http\Controllers\SplitFiscalController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WatchController;
 use App\Http\Controllers\WatchNotebookController;
+use App\Http\Controllers\WatchOutsideController;
 use App\Http\Controllers\WatchOwnerController;
 use App\Http\Controllers\WatchRuleController;
 use App\Models\Solution;
@@ -371,6 +372,8 @@ Route::middleware('auth')->group(function () {
         Route::post('move', [WatchController::class, 'move'])->name('move-selection');
         Route::get('stale', [WatchController::class, 'stale'])->name('stale');
         Route::post('stale/{page:id}', [WatchController::class, 'stalePage'])->name('stale.page');
+        Route::get('outside', [WatchOutsideController::class, 'index'])->name('outside');
+        Route::post('outside', [WatchOutsideController::class, 'update'])->name('outside.review');
         Route::get('pages/{page:id}/questions/{column}', [WatchController::class, 'checklist'])->name('checklist');
         Route::get('rules', [WatchRuleController::class, 'index'])->name('rules');
         Route::delete('rules/{rule}', [WatchRuleController::class, 'destroy'])->name('rules.destroy');

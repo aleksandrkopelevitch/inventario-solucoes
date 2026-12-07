@@ -6,10 +6,10 @@
         <p class="mt-1.5 break-words text-sm text-body">{{ $rule->text }}</p>
         <p class="mt-1 text-xs text-muted">{{ $rule->reach() }} · <a href="{{ route('watch.rules') }}" class="text-accent hover:underline">Ver as regras</a></p>
     @elseif ($draft === null)
-        <p class="mt-1 text-sm text-body">Explique o erro, e textos parecidos deixam de virar item.</p>
+        <p class="mt-1 text-sm text-body">Explique o motivo, e textos parecidos deixam de virar item.</p>
         <form id="watch-teach-form" class="mt-3 space-y-3">
             @csrf
-            <x-forms.field label="Por que isto não é uma tarefa?" for="watch-why">
+            <x-forms.field label="Por que o iSol não deve acompanhar isto?" for="watch-why">
                 <x-forms.textarea id="watch-why" name="why" rows="2" maxlength="500" placeholder="Ex.: é o status de um chamado do fornecedor, não uma pendência nossa">{{ $item->dismissed_note }}</x-forms.textarea>
             </x-forms.field>
             <x-forms.field label="Vale para" for="watch-scope">
@@ -34,7 +34,7 @@
                 <p class="text-sm text-body">Nenhum outro item do painel se encaixa nela.</p>
             @else
                 <div>
-                    <p class="mb-2 text-sm text-body">Esta regra também tira do painel {{ $draft['items']->count() === 1 ? 'este item' : 'estes ' . $draft['items']->count() . ' itens' }}. Desmarque o que for tarefa de verdade:</p>
+                    <p class="mb-2 text-sm text-body">Esta regra também tira do painel {{ $draft['items']->count() === 1 ? 'este item' : 'estes ' . $draft['items']->count() . ' itens' }}. Desmarque o que deve continuar:</p>
                     <ul class="divide-y divide-line rounded-field border border-line bg-surface">
                         @foreach ($draft['items'] as $other)
                             <li class="flex items-start gap-3 px-3.5 py-2.5">

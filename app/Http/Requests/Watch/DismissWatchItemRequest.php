@@ -10,7 +10,7 @@ class DismissWatchItemRequest extends WatchActionRequest
     public function rules(): array
     {
         return [...parent::rules(),
-            'reason' => ['required', Rule::enum(WatchDismissal::class)],
+            'reason' => ['required', Rule::enum(WatchDismissal::class)->only(WatchDismissal::choices())],
             'note'   => ['nullable', 'string', 'max:500'],
         ];
     }

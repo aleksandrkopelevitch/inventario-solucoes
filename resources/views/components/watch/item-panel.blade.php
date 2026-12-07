@@ -14,7 +14,7 @@
     <div>
         <h3 class="font-display text-xl font-semibold leading-snug text-ink">{{ $item->title }}</h3>
         <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-            <span class="rounded-full bg-accent-soft px-2.5 py-1 font-semibold text-accent">{{ $item->dismissed_at ? 'Descartado' : $item->board_column->label() }}</span>
+            <span class="rounded-full bg-accent-soft px-2.5 py-1 font-semibold text-accent">{{ match (true) { $item->dismissed_reason === \App\Enums\WatchDismissal::OutOfScope => 'Fora do critério', $item->dismissed_at !== null => 'Descartado', default => $item->board_column->label() } }}</span>
             @if ($item->due_at)
                 <span @class(['rounded-full px-2.5 py-1 font-semibold', 'bg-crit-soft text-crit' => $item->isOverdue(), 'bg-raised text-ink' => ! $item->isOverdue()])>
                     {{ $item->dueLabel() }}{{ $item->dueDistance() ? ' · ' . $item->dueDistance() : '' }}
@@ -34,6 +34,10 @@
             @endif
         </div>
     </div>
+
+    @if ($item->risk)
+        <p class="text-sm text-body"><span class="font-semibold text-ink">Avaliação do iSol:</span> {{ $item->risk->label() }}.</p>
+    @endif
 
     @if ($flag && $item->dismissed_at === null)
         <p class="rounded-field border border-hot-line bg-hot-soft px-3.5 py-2.5 text-sm text-body">
@@ -69,7 +73,7 @@
     @endif
 
     @if ($canEdit && $item->dismissed_at)
-        <x-forms.button variant="glass" data-ak-ajax="watch-item-action" data-ak-action="{{ $to('restore') }}">{{ $item->heldBy ? 'Isto era uma tarefa' : 'Trazer de volta ao painel' }}</x-forms.button>
+        <x-forms.button variant="glass" data-ak-ajax="watch-item-action" data-ak-action="{{ $to('restore') }}">{{ $item->heldBy ? 'Isto é para acompanhar' : 'Trazer de volta ao painel' }}</x-forms.button>
     @elseif ($canEdit && ! $item->joinedTo)
         <div>
             <p class="mb-2 text-xs font-semibold text-muted">Mover para</p>

@@ -241,8 +241,9 @@ php artisan documentation:solution-links  # refaz o índice de relacionamentos a
   quando os relacionamentos chegaram).
 
 **iSol proativo.** Lê os cadernos e mantém o painel "Acompanhamento" (`/watch`): as
-tarefas em aberto, o que está sem responsável, o que vence e as rotinas. Roda sozinho
-toda madrugada e só relê as páginas alteradas.
+tarefas em aberto, o que está sem responsável, o que vence e as rotinas. Só entra a tarefa
+que pode prejudicar um sistema em uso; as outras ficam na aba "Fora do critério". Roda
+sozinho toda madrugada e só relê as páginas alteradas (`--all` relê todas).
 
 ```bash
 php artisan watch:scan                                 # lê o que mudou e atualiza o painel

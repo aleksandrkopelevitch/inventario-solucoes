@@ -3,6 +3,7 @@
 namespace App\Services\Watch;
 
 use App\Enums\WatchColumn;
+use App\Enums\WatchEventType;
 use App\Enums\WatchKind;
 use App\Enums\WatchOrigin;
 use App\Enums\WatchPageState;
@@ -143,13 +144,15 @@ class DigestBuilder
         return $alerts->only($shown)->map(fn (WatchItem $item): string => (string) DueStep::of($item))->all();
     }
 
-    /** What iSol found since the last mail. A next cycle is not news, nor is what a person typed. */
+    /** What iSol found, or brought back, since the last mail. A next cycle is not news, nor is what a person typed. */
     private function fresh(): Collection
     {
         $since = WatchMail::query()->max('sent_at');
 
         return $since === null ? collect() : $this->open()
-            ->where('created_at', '>', $since)
+            ->where(fn (Builder $q) => $q
+                ->where('created_at', '>', $since)
+                ->orWhereHas('events', fn (Builder $e) => $e->where('type', WatchEventType::Restored)->whereNull('user_id')->where('created_at', '>', $since)))
             ->where('origin', '<>', WatchOrigin::Manual)
             ->whereNull('previous_item_id')
             ->orderBy('id')
@@ -250,6 +253,8 @@ class DigestBuilder
             [$on()->open()->where('page_state', WatchPageState::Vanished)->count(), 'item cujo trecho sumiu da página', 'itens cujo trecho sumiu da página', $index],
             [$on()->where('page_state', WatchPageState::StillOpen)->count(), 'item concluído que a página ainda mostra em aberto', 'itens concluídos que a página ainda mostra em aberto', $index],
             [WatchItem::query()->watched()->whereNotNull('dismissed_by_rule_id')->where('created_at', '>=', now()->subDays(7))->count(), 'item novo que uma regra segurou', 'itens novos que as regras seguraram', route('watch.rules')],
+            [WatchItem::query()->outside()->count(), 'item do painel fora do critério, para rever', 'itens do painel fora do critério, para rever', route('watch.outside')],
+            [WatchItem::query()->setAside()->where('created_at', '>=', now()->subDays(7))->count(), 'item novo que ficou fora do critério', 'itens novos que ficaram fora do critério', route('watch.outside')],
             [WatchItem::query()->watched()->stale()->count(), 'item possivelmente antigo', 'itens possivelmente antigos', route('watch.stale')],
             [WatchPageScan::query()->whereNotNull('error')->whereHas('page.notebook', fn (Builder $q) => $q->where('watch_enabled', true))->count(), 'página que o iSol não conseguiu ler', 'páginas que o iSol não conseguiu ler', route('watch.notebooks')],
         ])->filter(fn (array $row): bool => $row[0] > 0)

@@ -61,6 +61,35 @@ class WatchPromptBuilder
         Na dúvida entre apontar e não apontar uma TAREFA de verdade, aponte. Na
         dúvida sobre ser uma tarefa, e não uma descrição, não aponte.
 
+        ## O risco de cada tarefa
+
+        A equipe acompanha o que pode prejudicar o funcionamento dos sistemas, e não
+        as tarefas internas de cada aplicação ou projeto. Devolva TODAS as tarefas e
+        diga em `risk` o que acontece se ninguém fizer cada uma:
+
+        - `system`: um sistema EM USO pode parar, falhar, perder dados ou ficar
+          irregular: "Atualizar o SIAC em produção até 18/12/2026", "Definir o backup
+          fora do volume", "Confirmar se a integração usa a base de teste em
+          produção", "Corrigir o timeout que derruba o pagamento".
+        - `exposure`: dados ou senhas ficam expostos: "Trocar a senha de produção que
+          está no repositório", "Remover o token fixo do código".
+        - `ownerless`: um sistema fica sem quem responda por ele: "Definir quem mantém
+          o código", "Definir quem dá suporte à aplicação".
+        - `project`: falta para um sistema ou integração que, pela página, AINDA NÃO
+          está em uso, e não ameaça outro que já está: "Definir a regra de login dos
+          colaboradores" no desenho de uma integração nova.
+        - `internal`: nada disso. Melhoria, mudança de tela, de fluxo ou de regra,
+          nome ou formato de campo, processo da equipe, documento, apresentação,
+          reunião: "Mudar o status 'Em Atendimento' para o momento em que o chamado é
+          assumido", "Definir o formato da descrição do cliente", "Enviar o link da
+          documentação aos participantes", "Preparar a apresentação".
+        - `unsure`: pode prejudicar um sistema em uso, mas a página não deixa claro.
+
+        O que conta é a consequência, e não o assunto: uma tarefa com prazo, status ou
+        responsável também pode ser `internal`. Se a página não diz que o sistema
+        ainda não está em uso, considere que está. Entre `internal` e um risco de
+        verdade, na dúvida, use `unsure`.
+
         ## Como responder
 
         Só um objeto JSON, dentro de um bloco ```json, sem texto antes ou depois:
@@ -76,6 +105,7 @@ class WatchPromptBuilder
           "owner": "o responsável como está escrito" | null,
           "owner_is_person": true | false,
           "project_phase": true | false,
+          "risk": "system" | "exposure" | "ownerless" | "project" | "internal" | "unsure" | null,
           "status": "o status como está escrito" | null,
           "impact": [linhas que dizem o que para se isso falhar],
           "instructions": [linhas que dizem como fazer],
@@ -98,6 +128,7 @@ class WatchPromptBuilder
           estoque", "Executar a Sprint 0", "Go-live por cenário". false para
           pendência, decisão, ação de reunião e item que falta para entrar em
           produção, mesmo numa página de projeto.
+        - `risk`: obrigatório em `task`; null em `expiration` e `recurring`.
         - `recommendation`: a página recomenda, ninguém assumiu. `open_question`: a
           página pergunta ou diz que falta confirmar. `historical`: já aconteceu.
         - A mesma coisa em várias linhas é UM item, com todas as linhas em

@@ -49,6 +49,10 @@ routines, and keeps them on a board, "Acompanhamento" (`/watch`). Spec:
   generate their keys; never paste a real one.
 - **A project phase is left out, and its title is listed.** The mark
   (`project_phase`) is the model's, so it must stay visible in the report.
+- **The board is for what can harm a system** (`WatchRisk`, the user's call), not for the
+  inner work of each application. The model judges each task, PHP decides what that
+  means, and no judgement means Triagem. It does not use the catalog's `status`: systems
+  in production are still "Planejado" there.
 - **Stems match at the start of a word** ("dependente" is not "pendente"). Widen
   them freely; narrow them only against the positives in the tests.
 - **The tests use a fake model.** They say what happens to an answer, not that
@@ -97,6 +101,14 @@ routines, and keeps them on a board, "Acompanhamento" (`/watch`). Spec:
 - **`before` present means dragged** (empty: last); absent, a move from the panel, which
   leaves the item unplaced, at the top.
 - **A filtered board still renders its empty columns**: they are where a card is dropped.
+
+### Fora do critério — iSol leaves out, only a person takes away
+
+- **A new task outside the criterion is a card dismissed as `OutOfScope`**, listed in its
+  tab. A card already on the board only leaves by a person's answer (`ReviewOutside`),
+  and one a person touched (`kept_at`) is never even offered.
+- **It comes back by itself** when a later reading gives it a real risk, not on a doubt,
+  and the next mail says so. What a person dismissed never does.
 
 ### Rules ("Ensinar o iSol") — what one may not do matters more than what it does
 

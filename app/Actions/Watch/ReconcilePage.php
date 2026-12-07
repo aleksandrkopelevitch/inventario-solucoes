@@ -3,10 +3,12 @@
 namespace App\Actions\Watch;
 
 use App\Enums\WatchColumn;
+use App\Enums\WatchDismissal;
 use App\Enums\WatchEventType;
 use App\Enums\WatchKind;
 use App\Enums\WatchOrigin;
 use App\Enums\WatchPageState;
+use App\Enums\WatchRisk;
 use App\Enums\WatchStatement;
 use App\Models\WatchItem;
 use App\Models\WatchPageScan;
@@ -64,11 +66,11 @@ class ReconcilePage
             ->get()
             ->all();
 
-        // A rule only stops NEW cards. One that is on the board is there because
-        // somebody left it, and is kept up to date like any other.
+        // A rule and the criterion only stop NEW cards. One that is on the board is kept
+        // up to date like any other, until a person takes it out.
         $rules = array_column($scan->held, 1);
         $unruled = count($scan->findings);
-        $read = [...$scan->findings, ...array_column($scan->held, 0)];
+        $read = [...$scan->findings, ...array_column($scan->held, 0), ...$scan->outside];
         $open = count($read);
         $findings = [...$read, ...$scan->done];
         $pairs = ItemPairing::match($cards, $findings);
@@ -101,7 +103,12 @@ class ReconcilePage
 
         foreach ($fresh as $f => $finding) {
             $card = $this->create($finding, $scan);
-            $f < $unruled ? $created++ : $this->board->hold($card, $rules[$f - $unruled]);
+
+            match (true) {
+                $finding->isOutside() => $this->board->setAside($card),
+                $f < $unruled         => $created++,
+                default               => $this->board->hold($card, $rules[$f - $unruled]),
+            };
         }
 
         return $created;
@@ -162,9 +169,15 @@ class ReconcilePage
     {
         $facts = $this->facts($finding, $scan);
 
+        // The project went live, or got a date: what did not matter now does.
+        if (! $done && $this->isBack($card, $finding, $scan)) {
+            $this->board->readmit($card, Placement::of($finding, $this->due($finding)[0]), $finding->risk);
+        }
+
         // Out of the board for good; only kept recognisable.
         if ($card->dismissed_at !== null) {
             $card->update($facts);
+            $this->state($card, WatchPageState::InSync);
 
             return;
         }
@@ -207,6 +220,14 @@ class ReconcilePage
         }
     }
 
+    /** Only what iSol itself left out comes back, and not on a doubt: that would undo a person's review. */
+    private function isBack(WatchItem $card, WatchFinding $finding, PageScan $scan): bool
+    {
+        return $card->dismissed_reason === WatchDismissal::OutOfScope
+            && $finding->risk !== WatchRisk::Unsure
+            && in_array($finding, $scan->findings, true);
+    }
+
     private function create(WatchFinding $finding, PageScan $scan): WatchItem
     {
         [$due, $precision] = $this->due($finding);
@@ -233,6 +254,7 @@ class ReconcilePage
     {
         return [
             'statement'            => $finding->statement,
+            'risk'                 => $finding->risk,
             'section_anchor'       => $finding->anchor,
             'section'              => $finding->section,
             'evidence'             => $finding->evidence,
@@ -281,8 +303,8 @@ class ReconcilePage
             $card->log(WatchEventType::Page, 'O trecho não está mais na página');
         }
 
-        // What a rule holds may come back, and then this matters again.
-        $this->state($card, $card->isOpen() || $card->dismissed_by_rule_id !== null ? WatchPageState::Vanished : WatchPageState::InSync);
+        // What iSol itself keeps out may come back, and then this matters again.
+        $this->state($card, $card->isOpen() || $card->dismissed_by_rule_id !== null || $card->dismissed_reason === WatchDismissal::OutOfScope ? WatchPageState::Vanished : WatchPageState::InSync);
     }
 
     private function state(WatchItem $card, WatchPageState $state): void

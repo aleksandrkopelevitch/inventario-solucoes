@@ -24,9 +24,11 @@ use App\View\Components\Watch\Board;
 use App\View\Components\Watch\Checklist;
 use App\View\Components\Watch\FilterChips;
 use App\View\Components\Watch\ItemPanel;
+use App\View\Components\Watch\Outside;
 use App\View\Components\Watch\ResultsCount;
 use App\View\Components\Watch\Rules;
 use App\View\Components\Watch\StalePages;
+use App\View\Components\Watch\TabCount;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -206,7 +208,7 @@ class WatchController extends Controller
     }
 
     /**
-     * The client skips a slot that is not on its page, so both tabs are answered.
+     * The client skips a slot that is not on its page, so every tab is answered.
      *
      * @return list<array{id: string, content: string}>
      */
@@ -218,6 +220,8 @@ class WatchController extends Controller
             Board::slot($filters),
             ResultsCount::slot($filters),
             StalePages::slot(),
+            Outside::slot(),
+            ...TabCount::slots(),
             ...($item === null ? [] : [ItemPanel::slot($item->fresh(), $filters)]),
         ];
     }

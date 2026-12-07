@@ -3,6 +3,7 @@
 namespace App\Services\Watch;
 
 use App\Enums\WatchKind;
+use App\Enums\WatchRisk;
 use App\Enums\WatchStatement;
 use App\Models\WatchRule;
 use App\Support\Fold;
@@ -60,6 +61,8 @@ class WatchItemValidator
                 $finding->statement === WatchStatement::Historical => $scan->historical++,
                 SourceStatus::isClosed($finding->status)           => $this->close($scan, $finding),
                 $this->isPhase($item, $finding)                    => $scan->phases[] = $finding->title,
+                // Before the rules, so switching one off never brings these to the board.
+                $finding->isOutside() => $scan->outside[] = $finding,
                 // A rule that was not given, or is about another kind, hides nothing.
                 $rule?->kind === $finding->kind => $scan->held[] = [$finding, $rule],
                 default                         => $scan->findings[] = $finding,
@@ -171,6 +174,8 @@ class WatchItemValidator
             notes: $notes,
             hashes: array_map(fn (int $n): string => $lines[$n][0]->hash(), $cited),
             key: $homeLine->key(),
+            // Only a task is judged. One the model did not judge goes to a person.
+            risk: $kind === WatchKind::Task ? WatchRisk::tryFrom((string) $this->string($item, 'risk')) ?? WatchRisk::Unsure : null,
         );
     }
 

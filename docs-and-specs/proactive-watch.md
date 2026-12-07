@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 16 · 2026-12-07 · phase 1 is coded: reading (1a), the board (1b, 1c), rules (1d) and mails (1e) · history in §15
+Status: **in progress** · revision 17 · 2026-12-07 · phase 1 is coded: reading (1a), the board (1b, 1c), rules (1d) and mails (1e) · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -11,8 +11,9 @@ documentation and catalog, and speak first about:
   announced ahead of time with what the page says to do and whom to call;
 - **recurring tasks** a person must perform, announced before they are due.
 
-Open tasks and missing owners are the core, beside expirations (the user's
-call, 2026-12-07). Everything lands on one screen, **"Acompanhamento"**, seen as
+Open tasks and missing owners are the core, beside expirations, as long as they can
+harm a system: the inner work of each application stays out (§3.5; both the user's
+calls, 2026-12-07). Everything lands on one screen, **"Acompanhamento"**, seen as
 a Kanban board or as a grouped list (§8), and phase 1 also mails it to
 `aleksandr.kopelevitch@leomadeiras.com.br` (§7).
 
@@ -23,7 +24,7 @@ project that will be added to iSol later. §9.1 keeps the one seam it needs.
 The rule that shapes the design comes from the request itself: **nothing is
 invented.** Every extracted item carries a verbatim quote from a page, and a
 date, a period or an owner that is not written in that quote is rejected before
-it is stored (§4.4). When iSol still gets one wrong, "Não é tarefa" on the card
+it is stored (§4.4). When iSol still gets one wrong, "Não é para o iSol acompanhar" on the card
 teaches it a rule (§4.6).
 
 ---
@@ -254,6 +255,36 @@ Uniformes (36)". That run would have shown about 106 cards.
 - A question that gets an owner or a date, on the page or on the screen, leaves
   the checklist and becomes a card.
 
+### 3.5 What belongs on the board
+
+"Não podemos ficar controlando tarefas internas dos apps. Queremos controlar atividades
+críticas que possam prejudicar o funcionamento dos mesmos" (the user, 2026-12-07, about
+an EndoFlow screen change). So the model says what happens if nobody does each task:
+
+| `risk` | meaning | where it goes |
+|---|---|---|
+| `system` | a system in use may stop, fail, lose data or become irregular | board |
+| `exposure` | data or passwords stay exposed | board |
+| `ownerless` | a system is left with nobody to answer for it | board |
+| `unsure`, or no answer | it may, and the page does not make it clear | Triagem |
+| `project` | missing for something not in use yet, and no threat to what is | board with a date, else left out |
+| `internal` | none of these: a change of screen or rule, a field, a document, a meeting | left out |
+
+Expirations and routines are not judged. A system counts as in use unless the page says
+otherwise. The catalog's status is not used: Entra ID and Viasoft are "Planejado" there.
+
+**Nothing disappears.** What is left out is a card dismissed as `out_of_scope`, listed
+with its reason in the **"Fora do critério"** tab, where a person can bring it to the
+board. The Monday mail counts the week's. When a later reading gives it a real risk or,
+for a project, a date, it returns by itself and is mailed as new.
+
+**What is on the board leaves only by a person's answer.** The same tab lists first the
+open cards that would not enter today and that nobody has touched, all ticked. The ticked
+leave; the others are confirmed and not asked about again.
+
+The risk left here: a project goes live, its page is not edited, and what was pending
+stays out.
+
 ## 4. Extraction
 
 ### 4.1 Scope
@@ -292,7 +323,7 @@ examples. The model answers with JSON in text, like the repo's other AI features
 - `due`, `period`, `last_done`, `owner`, `status` and `source_note`: copied from
   the cited lines, never converted or computed;
 - `owner_is_person`, which only chooses between two flags and never assigns;
-- `project_phase`, which leaves a task out (§3.1);
+- `project_phase`, which leaves a task out (§3.1), and `risk` (§3.5);
 - `contacts`: names as written;
 - one item per table row, done ones included, with the row's status.
 
@@ -384,9 +415,9 @@ person: a wrong join hides a task.
 
 ### 4.6 Learning from corrections
 
-**The gesture.** "Descartar" asks why: **Não é tarefa**, Já foi resolvido, Não se
+**The gesture.** "Descartar" asks why: **Não é para o iSol acompanhar**, Já foi resolvido, Não se
 aplica mais, Duplicado. The last three are about this item and teach nothing.
-"Não é tarefa" (on an expiration, "Não é um vencimento") dismisses the card at
+The first one dismisses the card at
 once and offers **"Ensinar o iSol"**:
 
 1. The person says why in one sentence: "isso é status de chamado do
@@ -411,12 +442,12 @@ The rules go in the page's prompt and not in the system prompt, so a page that n
 reaches keeps its cached reply. PHP then checks that the rule is active, in scope and covers that
 `kind`. If any check fails, the item goes to the board as usual. A rule only stops new
 cards: one already on the board stays until a person dismisses it. A rule covers
-only the kind it was taught on, so "não é tarefa" can never hide an expiration,
+only the kind it was taught on, so one taught on a task can never hide an expiration,
 and no rule can hide an `exposed_literal`.
 
 **How a bad rule is noticed.** The fear here is a rule that is too broad and hides
 real work. Each item held back is stored as a card dismissed by the rule, and the **"Regras"** tab shows every
-rule with its author, scope, count and the items it held. "Isto era uma tarefa"
+rule with its author, scope, count and the items it held. "Isto é para acompanhar"
 on one of them puts it on the board and saves it as a counter-example. The
 Monday mail gives the week's count. Switching a rule off brings back what it was
 holding.
@@ -445,7 +476,7 @@ general rules of §4.3 stay in the code's prompt, since they change with it.
 so a rule works from the next scan on and stops when it is switched off. Rules
 lower the error rate and do not bring it to zero. `watch:evaluate` shows the effect:
 it reads the pages behind the board again with the current prompt, rules and model,
-stores nothing, and lists the items it no longer finds, the "Não é tarefa" that came
+stores nothing, and lists the items outside the criterion, the ones it no longer finds, the wrong ones that came
 back and what the board does not have. It is run when any of the three changes.
 
 At most 40 active rules reach one prompt, the narrowest scopes first.
@@ -602,7 +633,7 @@ moving, assigning, labelling and creating need `canEdit(Documentation)`; the
 
 | column | what is in it | how an item gets there |
 |---|---|---|
-| **Triagem** | detected, waiting for a person to look | recommendations, open questions, exposed credentials, the catalog card, undated facts that name no person |
+| **Triagem** | detected, waiting for a person to look | recommendations, open questions, tasks of unclear risk, exposed credentials, the catalog card, undated facts that name no person |
 | **Programado** | nothing to do yet | dated items beyond their first threshold (the Amigo Leo token, until 60 days before) |
 | **A fazer** | should be started | `watch:scan` moves items here from Programado at the first threshold; new facts that name a person or have a near date |
 | **Em andamento** | somebody is on it | by hand; on detection, when the page says "Em andamento" or "Em análise" |
@@ -694,7 +725,7 @@ items. Switching one off hides its items; switching it on brings them back.
 ### 8.6 "Regras"
 
 What iSol was taught (§4.6): each rule's text, scope, author, date, how many items
-it is holding and which. Actions: switch off, and "Isto era uma tarefa" on a
+it is holding and which. Actions: switch off, and "Isto é para acompanhar" on a
 held item. Everyone who sees the board can read it.
 
 ## 9. What comes after phase 1
@@ -763,7 +794,7 @@ write log.
 - **Owner resolution**: each row of §4.4's table, plus "a confirmar" in another
   cell of the same row and a list with one unknown name.
 - **Rules**: a candidate skipped by a rule in scope is stored under it and is not on the board; one skipped by an unknown, disabled, out-of-scope or wrong-kind rule gets
-  its card; switching a rule off brings its items back; "Isto era uma tarefa"
+  its card; switching a rule off brings its items back; "Isto é para acompanhar"
   creates the card; an Editor cannot save a rule for the whole documentation;
   the other dismissal reasons create no rule.
 - **Pre-filter**: every §1.2 positive section passes, and a page with only code
@@ -837,6 +868,10 @@ Also settled on 2026-12-07, before 1b:
 
 ## 15. Revision history
 
+- **r17, 2026-12-07.** The criterion (§3.5): only what can harm a system is followed.
+  "Não é tarefa" became "Não é para o iSol acompanhar". The new prompt has not run on the
+  real cadernos yet: `watch:evaluate` first, then `watch:scan --all`, which judges the
+  cards already on the board.
 - **r16, 2026-12-07.** Rules (1d), ahead of the first weeks of use, by the user's choice.
   No `watch_rule_hits` table: what a rule holds is cards that point at it, so it is
   found again, restored and kept in the history like any other.
