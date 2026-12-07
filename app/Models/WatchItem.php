@@ -8,6 +8,7 @@ use App\Enums\WatchEventType;
 use App\Enums\WatchKind;
 use App\Enums\WatchOrigin;
 use App\Enums\WatchPageState;
+use App\Enums\WatchRisk;
 use App\Enums\WatchStatement;
 use App\Support\Documentation\ReaderUrls;
 use App\Support\Watch\DateLiteral;
@@ -40,7 +41,7 @@ class WatchItem extends Model
     public const DONE_DAYS = 30;
 
     protected $fillable = [
-        'kind', 'statement', 'origin', 'title',
+        'kind', 'statement', 'risk', 'origin', 'title',
         'documentation_page_id', 'solution_id', 'section_anchor', 'section',
         'evidence', 'evidence_hashes', 'fingerprint', 'line_key',
         'impact', 'instructions', 'contacts', 'source_note', 'source_status', 'source_owner', 'source_names_someone',
@@ -59,6 +60,7 @@ class WatchItem extends Model
         return [
             'kind'                 => WatchKind::class,
             'statement'            => WatchStatement::class,
+            'risk'                 => WatchRisk::class,
             'origin'               => WatchOrigin::class,
             'board_column'         => WatchColumn::class,
             'page_state'           => WatchPageState::class,
@@ -177,11 +179,30 @@ class WatchItem extends Model
             ->whereNotIn('id', self::query()->stale()->select('id'));
     }
 
+    /** On the board, untouched, and it would not enter today (WatchRisk): a person says whether it leaves. */
+    public function scopeOutside(Builder $query): void
+    {
+        $query->onBoard()->open()
+            ->where('origin', WatchOrigin::Extracted)
+            ->whereNotNull('documentation_page_id')
+            ->where('kind', WatchKind::Task)
+            ->whereNull('kept_at')
+            ->where(fn (Builder $q) => $q
+                ->where('risk', WatchRisk::Internal)
+                ->orWhere(fn (Builder $project) => $project->where('risk', WatchRisk::Project)->whereNull('due_at')));
+    }
+
+    /** Left out by the criterion, while the page still says it. */
+    public function scopeSetAside(Builder $query): void
+    {
+        $query->watched()->where('dismissed_reason', WatchDismissal::OutOfScope)->where('page_state', '<>', WatchPageState::Vanished);
+    }
+
     /** What the screen lists before its filters: the columns, or what was dismissed. @param array<string, mixed> $filters */
     public function scopeForState(Builder $query, array $filters): void
     {
         ($filters['state'] ?? null) === 'dismissed'
-            ? $query->watched()->whereNotNull('dismissed_at')
+            ? $query->watched()->whereNotNull('dismissed_at')->where('dismissed_reason', '<>', WatchDismissal::OutOfScope)
             : $query->onBoard();
     }
 

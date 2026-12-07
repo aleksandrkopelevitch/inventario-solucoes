@@ -32,6 +32,9 @@ final class PageScan
     /** @var list<array{WatchFinding, WatchRule}> items a rule says are none, with the rule */
     public array $held = [];
 
+    /** @var list<WatchFinding> tasks that cannot harm a system */
+    public array $outside = [];
+
     public int $closed = 0;
 
     public int $historical = 0;

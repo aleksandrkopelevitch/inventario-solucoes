@@ -42,6 +42,7 @@ final class ScanReport
             'Já concluídos (ignorados)'       => array_sum(array_map(fn (PageScan $s): int => $s->closed, $this->scans)),
             'Históricos (ignorados)'          => array_sum(array_map(fn (PageScan $s): int => $s->historical, $this->scans)),
             'Fases de projeto (ignoradas)'    => array_sum(array_map(fn (PageScan $s): int => count($s->phases), $this->scans)),
+            'Fora do critério'                => array_sum(array_map(fn (PageScan $s): int => count($s->outside), $this->scans)),
             'Segurados por regras'            => array_sum(array_map(fn (PageScan $s): int => count($s->held), $this->scans)),
             'Recusados pela validação'        => array_sum(array_map(fn (PageScan $s): int => count($s->rejections), $this->scans)),
             'Páginas com credencial exposta'  => count(array_filter($this->scans, fn (PageScan $s): bool => $s->exposed !== [])),
@@ -70,7 +71,7 @@ final class ScanReport
             $out .= $this->kindSection($kind);
         }
 
-        return $out . $this->staleSection() . $this->ownerlessSection() . $this->phasesSection() . $this->heldSection() . $this->rejectionsSection() . $this->failuresSection();
+        return $out . $this->staleSection() . $this->ownerlessSection() . $this->outsideSection() . $this->phasesSection() . $this->heldSection() . $this->rejectionsSection() . $this->failuresSection();
     }
 
     private function kindSection(WatchKind $kind): string
@@ -131,6 +132,7 @@ final class ScanReport
             $f->owners->people !== [] ? implode(' e ', $f->owners->people) : null,
             $f->status ? 'status: ' . $f->status : null,
             $f->statement->label(),
+            $f->risk?->label(),
         ]);
 
         $out = "\n- **{$f->title}**\n"
@@ -169,6 +171,20 @@ final class ScanReport
         return $this->ownerless->isEmpty() ? '' : "\n## Soluções ativas sem responsável ({$this->ownerless->count()})\n\n"
             . "Nenhuma pessoa como owner técnico, gestor ou suporte.\n\n"
             . $this->ownerless->map(fn (Solution $s): string => "- [{$s->name}](" . route('solutions.show', $s) . ')')->implode("\n") . "\n";
+    }
+
+    /** The call is the model's, so each one is listed with its reason. */
+    private function outsideSection(): string
+    {
+        $out = '';
+
+        foreach ($this->scans as $scan) {
+            foreach ($scan->outside as $finding) {
+                $out .= '- ' . $this->pageName($scan) . ": {$finding->title} ({$finding->risk?->label()})\n";
+            }
+        }
+
+        return $out === '' ? '' : "\n## Fora do critério\n\nTarefas que não ameaçam um sistema em uso. Não entram no painel, e ficam na aba \"Fora do critério\".\n\n" . $out;
     }
 
     /** Titles only: enough to see whether a real task was taken for a phase. */

@@ -51,7 +51,7 @@ function watchReply(array ...$items): string
 
 function watchItem(array $with = []): array
 {
-    return [...['kind' => 'task', 'statement' => 'fact', 'title' => 'Fazer algo', 'evidence' => [1]], ...$with];
+    return [...['kind' => 'task', 'statement' => 'fact', 'title' => 'Fazer algo', 'evidence' => [1], 'risk' => 'system'], ...$with];
 }
 
 function watchPage(string $markdown, array $notebook = []): DocumentationPage

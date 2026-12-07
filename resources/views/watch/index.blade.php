@@ -15,7 +15,7 @@
 <x-layouts.layout title="Acompanhamento">
     <x-ui.hero-panel compact class="mb-6">
         <x-ui.page-header eyebrow="Governança" title="Acompanhamento"
-            description="O que os cadernos deixam por fazer: tarefas em aberto, vencimentos e rotinas. O iSol lê as páginas toda madrugada e cita o trecho de onde tirou cada item.">
+            description="O que pode prejudicar os sistemas se ninguém fizer: tarefas em aberto, vencimentos e rotinas. O iSol lê as páginas toda madrugada e cita o trecho de onde tirou cada item.">
             <x-slot:count><x-watch.results-count :filters="$filters" /></x-slot:count>
             <x-slot:actions>
                 @if ($overdue > 0)

@@ -42,8 +42,8 @@ class WatchEvaluateCommand extends Command
             return self::FAILURE;
         }
 
-        $sections = ['lost' => '', 'back' => '', 'extra' => '', 'failed' => ''];
-        $counts = ['pages' => 0, 'expected' => 0, 'lost' => 0, 'back' => 0, 'extra' => 0, 'failed' => 0];
+        $sections = ['outside' => '', 'lost' => '', 'back' => '', 'extra' => '', 'failed' => ''];
+        $counts = ['pages' => 0, 'expected' => 0, 'outside' => 0, 'lost' => 0, 'back' => 0, 'extra' => 0, 'failed' => 0];
         $failures = 0;
         $bar = $this->output->createProgressBar($total);
 
@@ -54,10 +54,10 @@ class WatchEvaluateCommand extends Command
             $counts['pages']++;
             $counts['expected'] += $result['expected'];
 
-            foreach (['lost', 'back', 'extra'] as $key) {
+            foreach (['outside', 'lost', 'back', 'extra'] as $key) {
                 $counts[$key] += count($result[$key]);
                 $sections[$key] .= implode('', array_map(
-                    fn (WatchItem|WatchFinding $item): string => "- {$name}: **{$item->title}**" . ($item instanceof WatchItem && $item->confirmed_at !== null ? ' (confirmado)' : '') . "\n  - " . str_replace("\n", ' … ', mb_strimwidth((string) $item->evidence, 0, 300, '…')) . "\n",
+                    fn (WatchItem|WatchFinding $item): string => "- {$name}: **{$item->title}**" . ($item instanceof WatchItem && $item->confirmed_at !== null ? ' (confirmado)' : '') . ($item->risk === null ? '' : " · {$item->risk->label()}") . "\n  - " . str_replace("\n", ' … ', mb_strimwidth((string) $item->evidence, 0, 300, '…')) . "\n",
                     $result[$key],
                 ));
             }
@@ -89,8 +89,9 @@ class WatchEvaluateCommand extends Command
         $labels = [
             'pages'    => 'Páginas relidas',
             'expected' => 'Itens que deveriam ser encontrados',
+            'outside'  => 'No painel, e fora do critério',
             'lost'     => 'Não encontrados desta vez',
-            'back'     => 'Descartados como "Não é tarefa" que voltaram',
+            'back'     => 'Descartados como "Não é para o iSol acompanhar" que voltaram',
             'extra'    => 'Encontrados que o painel não tem',
             'failed'   => 'Páginas que falharam',
         ];

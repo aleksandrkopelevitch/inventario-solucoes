@@ -8,6 +8,7 @@ use App\Enums\WatchEventType;
 use App\Enums\WatchKind;
 use App\Enums\WatchOrigin;
 use App\Enums\WatchPageState;
+use App\Enums\WatchRisk;
 use App\Enums\WatchStatement;
 use App\Models\Person;
 use App\Models\User;
@@ -108,9 +109,23 @@ class WatchBoard
         $item->log(WatchEventType::Restored, 'A regra que o descartava foi desligada', $by);
     }
 
+    /** It cannot harm a system. iSol's call on a new item; a person's on one that was on the board. */
+    public function setAside(WatchItem $item, ?User $by = null): void
+    {
+        $item->forceFill(['dismissed_at' => now(), 'dismissed_reason' => WatchDismissal::OutOfScope])->save();
+        $item->log(WatchEventType::Dismissed, 'Fora do critério' . ($item->risk === null ? '' : ": {$item->risk->label()}"), $by);
+    }
+
+    /** A later reading says it matters after all. */
+    public function readmit(WatchItem $item, WatchColumn $to, ?WatchRisk $risk): void
+    {
+        $item->forceFill(['dismissed_at' => null, 'dismissed_reason' => null, 'board_column' => $to, 'position' => null])->save();
+        $item->log(WatchEventType::Restored, 'De volta ao painel pela nova leitura da página' . ($risk === null ? '' : ": {$risk->label()}"));
+    }
+
     public function restore(WatchItem $item, User $by): void
     {
-        // "Isto era uma tarefa": the rule learns what it must not hide.
+        // "Isto é para acompanhar": the rule learns what it must not hide.
         $item->heldBy()->first()?->spare($item);
         $item->forceFill(['dismissed_by_rule_id' => null, 'dismissed_at' => null, 'dismissed_reason' => null, 'dismissed_note' => null, 'kept_at' => now()])->save();
         $item->log(WatchEventType::Restored, 'Trazido de volta ao painel', $by);

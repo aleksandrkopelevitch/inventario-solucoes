@@ -19,7 +19,7 @@ class EvaluatePage
 {
     public function __construct(private readonly ScanPage $scan) {}
 
-    /** @return array{scan: PageScan, expected: int, lost: list<WatchItem>, back: list<WatchItem>, extra: list<WatchFinding>} */
+    /** @return array{scan: PageScan, expected: int, lost: list<WatchItem>, back: list<WatchItem>, extra: list<WatchFinding>, outside: list<WatchFinding>} */
     public function handle(DocumentationPage $page): array
     {
         $scan = $this->scan->handle($page, fresh: true);
@@ -37,7 +37,7 @@ class EvaluatePage
             ->all();
 
         $held = array_column($scan->held, 0);
-        $read = [...$scan->findings, ...$held, ...$scan->done];
+        $read = [...$scan->findings, ...$held, ...$scan->outside, ...$scan->done];
         $pairs = ItemPairing::match($cards, $read);
         $cited = array_merge(...array_map(fn (WatchFinding $f): array => $f->hashes, $read), ...[[]]);
         $known = array_merge(...array_map(fn (WatchItem $card): array => [$card->fingerprint, ...$card->evidence_hashes ?? []], $cards), ...[[]]);
@@ -50,9 +50,11 @@ class EvaluatePage
             'scan'     => $scan,
             'expected' => $scan->error === null ? count($expected) : 0,
             // Its line inside another item is the same text split another way.
-            'lost'  => $scan->error !== null ? [] : array_values(array_filter($expected, fn (WatchItem $card, int $c): bool => ! in_array($c, $pairs, true) && ! in_array($card->fingerprint, $cited, true), ARRAY_FILTER_USE_BOTH)),
-            'back'  => array_values(array_intersect_key($wrong, array_flip($asItem))),
-            'extra' => array_values(array_filter(array_diff_key($scan->findings, $pairs), fn (WatchFinding $f): bool => array_diff($f->hashes, $known) !== [])),
+            'lost' => $scan->error !== null ? [] : array_values(array_filter($expected, fn (WatchItem $card, int $c): bool => ! in_array($c, $pairs, true) && ! in_array($card->fingerprint, $cited, true), ARRAY_FILTER_USE_BOTH)),
+            'back' => array_values(array_intersect_key($wrong, array_flip($asItem))),
+            // On the board and untouched: what the criterion would offer to take out.
+            'outside' => array_values(array_filter($read, fn (WatchFinding $f, int $i): bool => in_array($f, $scan->outside, true) && isset($pairs[$i]) && $cards[$pairs[$i]]->isOpen() && $cards[$pairs[$i]]->kept_at === null, ARRAY_FILTER_USE_BOTH)),
+            'extra'   => array_values(array_filter(array_diff_key($scan->findings, $pairs), fn (WatchFinding $f): bool => array_diff($f->hashes, $known) !== [])),
         ];
     }
 }

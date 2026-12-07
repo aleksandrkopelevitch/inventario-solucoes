@@ -3,6 +3,7 @@
 namespace App\Support\Watch;
 
 use App\Enums\WatchKind;
+use App\Enums\WatchRisk;
 use App\Enums\WatchStatement;
 
 /** One item that survived the validator: everything in it is on the page, or computed from what is. */
@@ -34,7 +35,14 @@ final readonly class WatchFinding
         public array $notes,
         public array $hashes,
         public ?string $key,
+        public ?WatchRisk $risk = null,
     ) {}
+
+    /** Work that cannot harm a system: kept, and off the board. */
+    public function isOutside(): bool
+    {
+        return $this->risk?->isOutside($this->due !== null) ?? false;
+    }
 
     /** The flags of spec §3.2, in the words the screen will use. @return list<string> */
     public function missing(): array

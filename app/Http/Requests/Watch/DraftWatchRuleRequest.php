@@ -36,12 +36,12 @@ class DraftWatchRuleRequest extends WatchActionRequest
     public function messages(): array
     {
         return [
-            'why.required' => 'Explique por que isto não é uma tarefa.',
+            'why.required' => 'Explique por que o iSol não deve acompanhar isto.',
             'why.min'      => 'Explique com um pouco mais de detalhe.',
         ];
     }
 
-    /** Only "Não é tarefa" says iSol read the page wrong, and only a page can be read wrong. */
+    /** Only this reason says iSol should not have brought the item, and only a page can teach it. */
     public function after(): array
     {
         return [function (Validator $validator): void {
@@ -49,7 +49,7 @@ class DraftWatchRuleRequest extends WatchActionRequest
             $item = $this->route('item');
 
             if ($item->dismissed_reason !== WatchDismissal::NotATask || $item->origin !== WatchOrigin::Extracted || $item->page === null) {
-                $validator->errors()->add('item', 'Só dá para ensinar a partir de um item descartado como "Não é tarefa".');
+                $validator->errors()->add('item', 'Só dá para ensinar a partir de um item descartado como "Não é para o iSol acompanhar".');
             }
         }];
     }

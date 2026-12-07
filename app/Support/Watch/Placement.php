@@ -4,6 +4,7 @@ namespace App\Support\Watch;
 
 use App\Enums\WatchColumn;
 use App\Enums\WatchKind;
+use App\Enums\WatchRisk;
 use App\Enums\WatchStatement;
 use App\Models\WatchItem;
 use App\Support\Fold;
@@ -23,6 +24,7 @@ final class Placement
 
         return match (true) {
             $finding->statement !== WatchStatement::Fact                      => WatchColumn::Triage,
+            $finding->risk === WatchRisk::Unsure                              => WatchColumn::Triage,
             preg_match(self::WAITING, $status) === 1                          => WatchColumn::Waiting,
             preg_match(self::IN_PROGRESS, $status) === 1                      => WatchColumn::InProgress,
             $due !== null                                                     => self::byDate($finding->kind, $due),
