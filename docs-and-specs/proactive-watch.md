@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 15 · 2026-12-07 · 1a (reading), 1b and 1c (the board, as a list and a Kanban) and 1e (the mails) are coded; 1d is not · history in §15
+Status: **in progress** · revision 16 · 2026-12-07 · phase 1 is coded: reading (1a), the board (1b, 1c), rules (1d) and mails (1e) · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -391,12 +391,14 @@ once and offers **"Ensinar o iSol"**:
 
 1. The person says why in one sentence: "isso é status de chamado do
    Freshservice, não uma pendência nossa".
-2. The model drafts a rule from the sentence and the quote, in PT-BR, with a
-   suggested scope: **esta página**, **este caderno** or **toda a documentação**.
+   They also choose how far it holds: **esta página**, **este caderno** (the default)
+   or **toda a documentação**.
+2. The model drafts a rule from the sentence and the quote, in PT-BR.
 3. iSol shows what the rule would do: "Esta regra também tiraria estes 4 itens do
-   painel", listed. This is one model call over the open items in scope.
+   painel", listed. It is the same model call,
+   over the open items in scope. One that a person confirmed is out of its reach.
 4. The person edits, unticks what should stay, and saves. The ticked items are
-   dismissed by the rule, and an unticked one is kept with the rule as a
+   dismissed by the rule; an unticked one is confirmed, and the rule keeps it as a
    counter-example.
 
 Skipping "Ensinar o iSol" is fine: the item stays dismissed (§4.5), and only
@@ -404,14 +406,16 @@ similar ones may come back.
 
 **How a rule acts.** Active rules in scope are added to the extraction prompt,
 each with its id, its quote and its counter-examples. The model does not drop a
-candidate in silence: it returns it under `skipped`, with the rule's id and the
-evidence. PHP then checks that the rule is active, in scope and covers that
-`kind`. If any check fails, the item goes to the board as usual. A rule covers
+candidate in silence: it returns it like any other, with the rule's id.
+The rules go in the page's prompt and not in the system prompt, so a page that none
+reaches keeps its cached reply. PHP then checks that the rule is active, in scope and covers that
+`kind`. If any check fails, the item goes to the board as usual. A rule only stops new
+cards: one already on the board stays until a person dismisses it. A rule covers
 only the kind it was taught on, so "não é tarefa" can never hide an expiration,
 and no rule can hide an `exposed_literal`.
 
 **How a bad rule is noticed.** The fear here is a rule that is too broad and hides
-real work. Each item held back is stored, and the **"Regras"** tab shows every
+real work. Each item held back is stored as a card dismissed by the rule, and the **"Regras"** tab shows every
 rule with its author, scope, count and the items it held. "Isto era uma tarefa"
 on one of them puts it on the board and saves it as a counter-example. The
 Monday mail gives the week's count. Switching a rule off brings back what it was
@@ -421,8 +425,9 @@ holding.
 rule for the whole documentation needs an admin.
 
 **When pages are read again.** A new rule needs no rescan, since step 3 already
-dealt with the open items. Switching one off re-queues only the pages where it
-held something.
+dealt with the open items. Neither does switching one off: the cards it held are
+there, and come back unless their text is gone from the page. It is not switched on
+again; teaching it anew shows its effect first.
 
 **Why the database and not a Markdown file.**
 
@@ -433,18 +438,17 @@ held something.
 | shows what each rule hid | yes | no | no |
 | preview before it takes effect | yes | no | no |
 
-The rules are still plain sentences, and "Regras" can copy them as Markdown. The
+The rules are still plain sentences. The
 general rules of §4.3 stay in the code's prompt, since they change with it.
 
 **What this is not.** The model is not trained. It reads the rules on every scan,
 so a rule works from the next scan on and stops when it is switched off. Rules
-lower the error rate and do not bring it to zero. To see the effect, every
-confirmed item and every "Não é tarefa" is also a labelled example:
-`watch:evaluate` replays them against the current prompt, rules and model and
-lists what changed. It is run before changing any of the three.
+lower the error rate and do not bring it to zero. `watch:evaluate` shows the effect:
+it reads the pages behind the board again with the current prompt, rules and model,
+stores nothing, and lists the items it no longer finds, the "Não é tarefa" that came
+back and what the board does not have. It is run when any of the three changes.
 
-At most 40 active rules reach one prompt, the narrowest scopes first. Past that,
-"Regras" asks for similar ones to be merged.
+At most 40 active rules reach one prompt, the narrowest scopes first.
 
 ## 5. Data
 
@@ -465,20 +469,16 @@ The migration is the reference. What is not obvious from it:
 - **`joined_to_id`** points at the card that answers for this one.
 
 The column and the review fields are not fillable: they change through `WatchBoard`,
-which also writes the history. Still to come: `dismissed_by_rule_id`
-(1d), and, if they are ever asked for, `lead_days` and `snoozed_until`.
+which also writes the history. **`dismissed_by_rule_id`** is the rule keeping an item
+off the board. If they are ever asked for: `lead_days` and `snoozed_until`.
 
 ### The other tables
 
 - **`watch_item_person`**: the owners, one or more; unique per pair, both sides
   `constrained()->cascadeOnDelete()`.
-- **`watch_rules`**: `text` (PT-BR), `kind`, `scope` (page, notebook, all),
-  `notebook_id` / `documentation_page_id` (nullable, `cascadeOnDelete`),
-  `example_evidence`, `counter_examples` (json), `source_item_id`, `created_by`,
-  `disabled_at`, `disabled_by`.
-- **`watch_rule_hits`**: `watch_rule_id`, `documentation_page_id`,
-  `section_anchor`, `title`, `evidence`, `fingerprint`, `last_seen_at`; unique
-  `(watch_rule_id, fingerprint)`. What each rule is holding back.
+- **`watch_rules`**: `text` (PT-BR), `kind`, `scope` (page, notebook, all), the caderno
+  and page it was taught on, `example`, `counter_examples` (json), `source_item_id`,
+  who wrote it, and who switched it off and when.
 - **`watch_labels`**: `name` (unique, folded), `color` (from a fixed palette).
   Pivot `watch_item_label`, unique per pair.
 - **`watch_item_events`**: `user_id` (null when iSol did it), `type` and `text`,
@@ -694,8 +694,8 @@ items. Switching one off hides its items; switching it on brings them back.
 ### 8.6 "Regras"
 
 What iSol was taught (§4.6): each rule's text, scope, author, date, how many items
-it is holding and which. Actions: edit, switch off, "Isto era uma tarefa" on a
-held item, "Copiar como Markdown". Everyone who sees the board can read it.
+it is holding and which. Actions: switch off, and "Isto era uma tarefa" on a
+held item. Everyone who sees the board can read it.
 
 ## 9. What comes after phase 1
 
@@ -762,8 +762,7 @@ write log.
   item citing no line or one that was not sent is rejected.
 - **Owner resolution**: each row of §4.4's table, plus "a confirmar" in another
   cell of the same row and a list with one unknown name.
-- **Rules**: a candidate skipped by a rule in scope is stored as a hit and gets no
-  card; one skipped by an unknown, disabled, out-of-scope or wrong-kind rule gets
+- **Rules**: a candidate skipped by a rule in scope is stored under it and is not on the board; one skipped by an unknown, disabled, out-of-scope or wrong-kind rule gets
   its card; switching a rule off brings its items back; "Isto era uma tarefa"
   creates the card; an Editor cannot save a rule for the whole documentation;
   the other dismissal reasons create no rule.
@@ -794,7 +793,7 @@ write log.
 | 1a (coded) | `config/watch.php`, page reader, pre-filter, redaction, prompt, validator, `watch:scan --dry-run` | the dry run yields the 23 open tasks and the other §1.2 positives, and none of the negatives |
 | 1b (coded) | migrations, models, reconciliation, old items (§3.3), checklists (§3.4), joining repeated ones (§4.5), list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
 | 1c (coded) | Kanban view over the same data, drag in both views | the switch keeps filters and panel |
-| 1d | "Ensinar o iSol", "Regras", `watch:evaluate` | a false task dismissed with a rule does not come back on another page in scope |
+| 1d (coded) | "Ensinar o iSol", "Regras", `watch:evaluate` | a false task dismissed with a rule does not come back on another page in scope |
 | 1e (coded) | `watch:notify` daily and weekly, schedule, `WATCH_MAIL_TO` | the first Monday mail arrives |
 | 2 | §9.2 session warning, §9.3 TLS, §9.4 telling the owner | |
 | 3 | §9.1 Log Analyzer, once it is in iSol; §9.5 catalog and MCP | |
@@ -804,7 +803,8 @@ and contact pickers of a manual item, routines typed by hand, the catalog's peop
 under "Quem acionar" (the panel shows the page's own words), the solution and origin
 filters.
 
-Left out of 1e: "Adiar", thresholds per item, and what the rules held back (1d).
+Left out of 1e: "Adiar", and thresholds per item. Left out of 1d:
+editing a rule and copying them as Markdown.
 
 The list comes before the Kanban because it is the cheaper half and already
 delivers the core. The rules come before the mails, so the first weeks of
@@ -837,6 +837,9 @@ Also settled on 2026-12-07, before 1b:
 
 ## 15. Revision history
 
+- **r16, 2026-12-07.** Rules (1d), ahead of the first weeks of use, by the user's choice.
+  No `watch_rule_hits` table: what a rule holds is cards that point at it, so it is
+  found again, restored and kept in the history like any other.
 - **r15, 2026-12-07.** The Kanban and dragging (1c). No `?view=`: both views are one
   markup. The AI features moved to Gemini 4 Hydrogen; a page is read again only when its
   text changes, so the board was not rebuilt by it.

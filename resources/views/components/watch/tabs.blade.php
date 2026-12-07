@@ -1,9 +1,10 @@
-{{-- The three views of "Acompanhamento". The old ones carry their count: it is a pile somebody has to look at. --}}
+{{-- The views of "Acompanhamento". The old ones carry their count: it is a pile somebody has to look at. --}}
 @php
     $stale = \App\Models\WatchItem::query()->watched()->stale()->count();
     $tabs = array_filter([
         ['watch.index', 'Painel', null],
         ['watch.stale', 'Possivelmente antigos', $stale],
+        ['watch.rules', 'Regras', null],
         auth()->user()?->can('administer', \App\Models\WatchItem::class) ? ['watch.notebooks', 'Cadernos acompanhados', null] : null,
     ]);
 @endphp

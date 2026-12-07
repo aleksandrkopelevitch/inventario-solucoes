@@ -104,6 +104,12 @@ class WatchItem extends Model
         return $this->belongsToMany(WatchLabel::class, 'watch_item_label')->orderBy('name');
     }
 
+    /** The rule keeping it off the board. @return BelongsTo<WatchRule, $this> */
+    public function heldBy(): BelongsTo
+    {
+        return $this->belongsTo(WatchRule::class, 'dismissed_by_rule_id');
+    }
+
     /** @return HasMany<WatchItemEvent, $this> */
     public function events(): HasMany
     {

@@ -42,6 +42,7 @@ final class ScanReport
             'Já concluídos (ignorados)'       => array_sum(array_map(fn (PageScan $s): int => $s->closed, $this->scans)),
             'Históricos (ignorados)'          => array_sum(array_map(fn (PageScan $s): int => $s->historical, $this->scans)),
             'Fases de projeto (ignoradas)'    => array_sum(array_map(fn (PageScan $s): int => count($s->phases), $this->scans)),
+            'Segurados por regras'            => array_sum(array_map(fn (PageScan $s): int => count($s->held), $this->scans)),
             'Recusados pela validação'        => array_sum(array_map(fn (PageScan $s): int => count($s->rejections), $this->scans)),
             'Páginas com credencial exposta'  => count(array_filter($this->scans, fn (PageScan $s): bool => $s->exposed !== [])),
             'Soluções ativas sem responsável' => $this->ownerless->count(),
@@ -69,7 +70,7 @@ final class ScanReport
             $out .= $this->kindSection($kind);
         }
 
-        return $out . $this->staleSection() . $this->ownerlessSection() . $this->phasesSection() . $this->rejectionsSection() . $this->failuresSection();
+        return $out . $this->staleSection() . $this->ownerlessSection() . $this->phasesSection() . $this->heldSection() . $this->rejectionsSection() . $this->failuresSection();
     }
 
     private function kindSection(WatchKind $kind): string
@@ -182,6 +183,19 @@ final class ScanReport
         }
 
         return $out === '' ? '' : "\n## Fases de projeto (ignoradas)\n\nNão entram no painel: o projeto já as acompanha.\n\n" . $out;
+    }
+
+    private function heldSection(): string
+    {
+        $out = '';
+
+        foreach ($this->scans as $scan) {
+            foreach ($scan->held as [$finding, $rule]) {
+                $out .= '- ' . $this->pageName($scan) . ": {$finding->title} (regra: {$rule->text})\n";
+            }
+        }
+
+        return $out === '' ? '' : "\n## Segurados por regras\n\n" . $out;
     }
 
     private function rejectionsSection(): string

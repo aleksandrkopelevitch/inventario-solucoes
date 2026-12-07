@@ -64,8 +64,13 @@ class ReconcilePage
             ->get()
             ->all();
 
-        $open = count($scan->findings);
-        $findings = [...$scan->findings, ...$scan->done];
+        // A rule only stops NEW cards. One that is on the board is there because
+        // somebody left it, and is kept up to date like any other.
+        $rules = array_column($scan->held, 1);
+        $unruled = count($scan->findings);
+        $read = [...$scan->findings, ...array_column($scan->held, 0)];
+        $open = count($read);
+        $findings = [...$read, ...$scan->done];
         $pairs = ItemPairing::match($cards, $findings);
 
         foreach ($pairs as $f => $c) {
@@ -73,7 +78,7 @@ class ReconcilePage
         }
 
         $gone = $this->unread(array_diff_key($cards, array_flip($pairs)), $scan);
-        $fresh = $this->unknown(array_diff_key($scan->findings, $pairs), $cards);
+        $fresh = $this->unknown(array_diff_key($read, $pairs), $cards);
 
         // A reworded line: one card without its text, one text without a card.
         foreach ($gone as $c => $card) {
@@ -92,11 +97,14 @@ class ReconcilePage
             $this->vanish($card);
         }
 
-        foreach ($fresh as $finding) {
-            $this->create($finding, $scan);
+        $created = 0;
+
+        foreach ($fresh as $f => $finding) {
+            $card = $this->create($finding, $scan);
+            $f < $unruled ? $created++ : $this->board->hold($card, $rules[$f - $unruled]);
         }
 
-        return count($fresh);
+        return $created;
     }
 
     /**
@@ -199,7 +207,7 @@ class ReconcilePage
         }
     }
 
-    private function create(WatchFinding $finding, PageScan $scan): void
+    private function create(WatchFinding $finding, PageScan $scan): WatchItem
     {
         [$due, $precision] = $this->due($finding);
 
@@ -216,6 +224,8 @@ class ReconcilePage
         $card->forceFill(['board_column' => Placement::of($finding, $due)])->save();
         $card->log(WatchEventType::Detected, 'Encontrado na página');
         $this->board->assign($card, array_keys($finding->owners->people));
+
+        return $card;
     }
 
     /** @return array<string, mixed> what the page owns, whoever works on the item */
@@ -271,7 +281,8 @@ class ReconcilePage
             $card->log(WatchEventType::Page, 'O trecho não está mais na página');
         }
 
-        $this->state($card, $card->isOpen() ? WatchPageState::Vanished : WatchPageState::InSync);
+        // What a rule holds may come back, and then this matters again.
+        $this->state($card, $card->isOpen() || $card->dismissed_by_rule_id !== null ? WatchPageState::Vanished : WatchPageState::InSync);
     }
 
     private function state(WatchItem $card, WatchPageState $state): void

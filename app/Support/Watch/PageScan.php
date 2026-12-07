@@ -4,6 +4,7 @@ namespace App\Support\Watch;
 
 use App\Enums\WatchKind;
 use App\Models\DocumentationPage;
+use App\Models\WatchRule;
 use App\Support\Fold;
 use Carbon\CarbonImmutable;
 
@@ -27,6 +28,9 @@ final class PageScan
 
     /** @var list<WatchLine> every line of the page, read by the model or not */
     public array $lines = [];
+
+    /** @var list<array{WatchFinding, WatchRule}> items a rule says are none, with the rule */
+    public array $held = [];
 
     public int $closed = 0;
 

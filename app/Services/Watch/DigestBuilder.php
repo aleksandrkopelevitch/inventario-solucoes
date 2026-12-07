@@ -249,6 +249,7 @@ class DigestBuilder
             [$on()->open()->where('kind', WatchKind::ExposedCredential)->count(), 'página com credencial em texto aberto', 'páginas com credencial em texto aberto', route('watch.index', ['filter' => ['kind' => WatchKind::ExposedCredential->value]])],
             [$on()->open()->where('page_state', WatchPageState::Vanished)->count(), 'item cujo trecho sumiu da página', 'itens cujo trecho sumiu da página', $index],
             [$on()->where('page_state', WatchPageState::StillOpen)->count(), 'item concluído que a página ainda mostra em aberto', 'itens concluídos que a página ainda mostra em aberto', $index],
+            [WatchItem::query()->watched()->whereNotNull('dismissed_by_rule_id')->where('created_at', '>=', now()->subDays(7))->count(), 'item novo que uma regra segurou', 'itens novos que as regras seguraram', route('watch.rules')],
             [WatchItem::query()->watched()->stale()->count(), 'item possivelmente antigo', 'itens possivelmente antigos', route('watch.stale')],
             [WatchPageScan::query()->whereNotNull('error')->whereHas('page.notebook', fn (Builder $q) => $q->where('watch_enabled', true))->count(), 'página que o iSol não conseguiu ler', 'páginas que o iSol não conseguiu ler', route('watch.notebooks')],
         ])->filter(fn (array $row): bool => $row[0] > 0)

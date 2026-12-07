@@ -13,6 +13,7 @@ use App\Models\Person;
 use App\Models\User;
 use App\Models\WatchItem;
 use App\Models\WatchLabel;
+use App\Models\WatchRule;
 use App\Support\Watch\PeriodLiteral;
 use App\Support\Watch\Placement;
 use Carbon\CarbonImmutable;
@@ -93,9 +94,25 @@ class WatchBoard
         });
     }
 
+    /** A rule says it is not a task. Out of the board, and listed under the rule. */
+    public function hold(WatchItem $item, WatchRule $rule, ?User $by = null): void
+    {
+        $item->forceFill(['dismissed_at' => now(), 'dismissed_reason' => WatchDismissal::NotATask, 'dismissed_by_rule_id' => $rule->getKey()])->save();
+        $item->log(WatchEventType::Dismissed, "Descartado pela regra: {$rule->text}", $by);
+    }
+
+    /** Its rule was switched off. Nobody looked at the item itself, so `kept_at` stays. */
+    public function release(WatchItem $item, User $by): void
+    {
+        $item->forceFill(['dismissed_at' => null, 'dismissed_reason' => null, 'dismissed_by_rule_id' => null])->save();
+        $item->log(WatchEventType::Restored, 'A regra que o descartava foi desligada', $by);
+    }
+
     public function restore(WatchItem $item, User $by): void
     {
-        $item->forceFill(['dismissed_at' => null, 'dismissed_reason' => null, 'dismissed_note' => null, 'kept_at' => now()])->save();
+        // "Isto era uma tarefa": the rule learns what it must not hide.
+        $item->heldBy()->first()?->spare($item);
+        $item->forceFill(['dismissed_by_rule_id' => null, 'dismissed_at' => null, 'dismissed_reason' => null, 'dismissed_note' => null, 'kept_at' => now()])->save();
         $item->log(WatchEventType::Restored, 'Trazido de volta ao painel', $by);
     }
 

@@ -4,6 +4,7 @@ namespace App\Services\Watch;
 
 use App\Enums\WatchKind;
 use App\Enums\WatchStatement;
+use App\Models\WatchRule;
 use App\Support\Fold;
 use App\Support\Watch\DateLiteral;
 use App\Support\Watch\PageScan;
@@ -12,6 +13,7 @@ use App\Support\Watch\SourceStatus;
 use App\Support\Watch\WatchFinding;
 use App\Support\Watch\WatchLine;
 use App\Support\Watch\WatchSection;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -36,8 +38,9 @@ class WatchItemValidator
      *
      * @param  array<mixed>  $items
      * @param  list<WatchSection>  $sections  the ones this call was given
+     * @param  ?Collection<int, WatchRule>  $rules  the ones it was told about, by id
      */
-    public function collect(array $items, array $sections, PageScan $scan): void
+    public function collect(array $items, array $sections, PageScan $scan, ?Collection $rules = null): void
     {
         /** @var array<int, array{WatchLine, WatchSection}> $lines */
         $lines = [];
@@ -50,13 +53,16 @@ class WatchItemValidator
 
         foreach ($items as $item) {
             $finding = is_array($item) ? $this->check($item, $lines) : 'item ilegível';
+            $rule = is_array($item) && is_numeric($item['rule'] ?? null) ? $rules?->get((int) $item['rule']) : null;
 
             match (true) {
                 is_string($finding)                                => $scan->rejections[] = ['title' => is_array($item) ? Str::limit($this->string($item, 'title') ?? '(sem título)', 120) : '(sem título)', 'reason' => $finding],
                 $finding->statement === WatchStatement::Historical => $scan->historical++,
                 SourceStatus::isClosed($finding->status)           => $this->close($scan, $finding),
                 $this->isPhase($item, $finding)                    => $scan->phases[] = $finding->title,
-                default                                            => $scan->findings[] = $finding,
+                // A rule that was not given, or is about another kind, hides nothing.
+                $rule?->kind === $finding->kind => $scan->held[] = [$finding, $rule],
+                default                         => $scan->findings[] = $finding,
             };
         }
     }

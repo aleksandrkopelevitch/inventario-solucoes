@@ -3,6 +3,7 @@
 namespace App\Actions\Watch;
 
 use App\Models\DocumentationPage;
+use App\Models\WatchRule;
 use App\Services\Watch\WatchExtractor;
 use App\Services\Watch\WatchItemValidator;
 use App\Support\Watch\CandidateFilter;
@@ -10,6 +11,7 @@ use App\Support\Watch\DateLiteral;
 use App\Support\Watch\PageReader;
 use App\Support\Watch\PageScan;
 use App\Support\Watch\WatchSection;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -49,6 +51,8 @@ class ScanPage
         )));
         $scan->exposed = array_values(array_filter($sections, fn (WatchSection $section): bool => $section->exposed !== []));
 
+        $rules = $candidates === [] ? new Collection : WatchRule::reaching($page);
+
         foreach ($this->batches($candidates) as $batch) {
             $scan->calls++;
 
@@ -59,7 +63,7 @@ class ScanPage
             // A model that fails costs the page its items, not what was already
             // read here without one: the exposed credentials above all.
             try {
-                $this->validator->collect($this->extractor->extract($page, $batch, $fresh), $batch, $scan);
+                $this->validator->collect($this->extractor->extract($page, $batch, $fresh, $rules), $batch, $scan, $rules);
             } catch (Throwable $e) {
                 report($e);
                 $scan->error = Str::limit(class_basename($e) . ': ' . $e->getMessage(), 200);
