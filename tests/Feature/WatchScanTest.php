@@ -379,6 +379,27 @@ it('discards what already happened', function () {
     expect($scan->findings)->toBe([])->and($scan->historical)->toBe(1);
 });
 
+it('shortens a long evidence around the item instead of losing it', function () {
+    fakeWatchModel(watchReply(watchItem([
+        'kind' => 'expiration', 'title' => 'Renovar o token', 'evidence' => range(1, 20),
+        'due'  => '01/12/2027', 'owner' => 'Equipe distante',
+    ])));
+
+    $lines = array_map(fn (int $n): string => "Passo {$n} da renovação do token.", range(1, 20));
+    $lines[0] = 'Equipe distante cuida de outro assunto.';
+    $lines[17] = 'O token vence em 01/12/2027.';
+
+    $scan = app(ScanPage::class)->handle(watchPage(implode("\n\n", $lines)));
+
+    expect($scan->rejections)->toBe([])
+        ->and($scan->findings)->toHaveCount(1)
+        ->and($scan->findings[0]->due)->not->toBeNull()
+        ->and($scan->findings[0]->evidence)->toStartWith('O token vence em 01/12/2027.')->not->toContain('Equipe distante')
+        ->and(explode("\n", $scan->findings[0]->evidence))->toHaveCount(12)
+        ->and($scan->findings[0]->owners->people ?? [])->toBeEmpty()
+        ->and($scan->findings[0]->notes)->toContain('trecho longo demais, reduzido às linhas mais próximas');
+});
+
 it('knows a ticked list item is done, whatever the model says', function (string $gap) {
     $model = fakeWatchModel(watchReply(
         watchItem(['title' => 'Configurar a account', 'evidence' => [1, 2]]),

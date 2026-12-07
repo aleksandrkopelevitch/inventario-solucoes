@@ -97,16 +97,21 @@ class WatchItemValidator
             return 'cita uma linha que não existe';
         }
 
-        if (count($cited) > self::MAX_EVIDENCE_LINES) {
-            return 'cita linhas demais para ser um item só';
-        }
-
         // The item's own line first: it is what the link, the quote and a
         // replaced title should show, and the model cites in page order.
-        $home = $this->home($item, $cited, $lines);
+        $home = $this->home($item, $kind, $cited, $lines);
+        $notes = [];
+
+        // Half a page cited would let a date and an owner meet from anywhere on
+        // it. The lines nearest the item's own stay; the item does too: one run
+        // lost the Amigo Leo token's expiration to this limit (2026-12-07).
+        if (count($cited) > self::MAX_EVIDENCE_LINES) {
+            $cited = collect($cited)->sortBy(fn (int $n): int => abs($n - $home))->take(self::MAX_EVIDENCE_LINES)->sort()->values()->all();
+            $notes[] = 'trecho longo demais, reduzido às linhas mais próximas';
+        }
+
         $cited = [$home, ...array_values(array_diff($cited, [$home]))];
         $evidence = implode("\n", array_map(fn (int $n): string => $lines[$n][0]->text, $cited));
-        $notes = [];
 
         $literal = function (string $key, string $label) use ($item, $evidence, &$notes): ?string {
             $value = $this->string($item, $key);
@@ -172,16 +177,17 @@ class WatchItemValidator
     /**
      * Which of the cited lines IS the item, when the others only give context:
      * the one with its status, owner, date or period, a table row before prose.
+     * What expires is its date, so there the date comes first.
      *
      * @param  array<mixed>  $item
      * @param  non-empty-list<int>  $cited
      * @param  array<int, array{WatchLine, WatchSection}>  $lines
      */
-    private function home(array $item, array $cited, array $lines): int
+    private function home(array $item, WatchKind $kind, array $cited, array $lines): int
     {
         $rows = array_values(array_filter($cited, fn (int $n): bool => $lines[$n][0]->isRow()));
 
-        foreach (['status', 'owner', 'due', 'period'] as $key) {
+        foreach ($kind === WatchKind::Expiration ? ['due', 'status', 'owner', 'period'] : ['status', 'owner', 'due', 'period'] as $key) {
             $literal = $this->string($item, $key);
 
             foreach ($literal === null ? [] : [...$rows, ...$cited] as $n) {

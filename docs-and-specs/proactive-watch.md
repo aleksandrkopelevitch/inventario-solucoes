@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 11 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
+Status: **in progress** · revision 12 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -302,8 +302,12 @@ interrupted dry run resumes, and a change in the validator is tried for free.
 ### 4.4 The validator (PHP, deterministic: the anti-invention guard)
 
 **The item is rejected**, and listed with the reason, when it has an unknown
-kind, cites no line, a line that was not sent or more than 12 lines, or is a
+kind, cites no line or a line that was not sent, or is a
 routine without a period of days or longer (minutes and hours are a machine's).
+
+**More than 12 cited lines are cut to the 12 nearest the item's own line**, and
+noted, so a date and an owner cannot be joined from two ends of a page. For an
+expiration, the item's own line is the one with the date.
 
 **Only the literal is dropped**, and noted on the item, when it is not in the
 cited lines, when a date is incomplete or impossible, or when it is a start ("a
@@ -336,9 +340,24 @@ Dates without a time get 09:00 America/Sao_Paulo. A time that is written
 
 ### 4.5 Reconciliation
 
-An item's identity is `fingerprint = page_id + kind + folded subject` (e.g.
-"token sendclientb prd"; for a table row, its task text). The row number is not
-used, because rows are reordered. On a rescan:
+**An item is recognised by the page's lines, never by its title.** The model words
+the title anew each time. Over the 35 pages with current items in both complete
+runs of 2026-12-07, 73 of 205 items kept their title, 143 kept their first line
+and 193 shared at least one cited line with an item of the earlier run. Line
+numbers are not used either: rows are reordered.
+
+A page whose text did not change is not read again, so this only matters after an
+edit. The new items of the page are then paired with its cards, one to one and
+within the same kind, the strongest pair first:
+
+1. the same own line (`fingerprint`, a hash of its folded text);
+2. the most cited lines in common;
+3. for a table row, the same cells once status, date and owner are set aside:
+   those are what an edit changes;
+4. exactly one card and one item left in the same section.
+
+Two items may share a line (4 of 218 did), so a shared line alone never joins two
+cards. What finds no pair is new, or gone. On a rescan:
 
 | the page now says | the board does |
 |---|---|
@@ -350,9 +369,8 @@ used, because rows are reordered. On a rescan:
 | still open, but the card is in "Concluído" | leaves the card there, flagged "Página ainda não atualizada", with a link to the editor |
 | a dismissed item, unchanged | nothing; it stays dismissed, with or without a rule |
 
-A reworded row is the known weak spot: it looks like one item gone and one new.
-When exactly one of each appears in the same section in the same scan, the new
-card takes over the old one's column, owners and labels, and the log records it.
+A paired card keeps its title, column, owners and labels. A pair made by step 3 or
+4 is written in the log, since it is the one that can be wrong.
 
 **The same work on two pages** is common: the meeting notes and the project page,
 or two versions of one analysis. After a scan, iSol compares the open items of the
@@ -438,7 +456,8 @@ At most 40 active rules reach one prompt, the narrowest scopes first. Past that,
 | `position` | order inside the column |
 | `owner_literal`, `source_status` | what the page says, verbatim |
 | `title` | PT-BR |
-| `fingerprint` | unique among live items |
+| `fingerprint` | hash of the item's own line (§4.5); indexed with the page, not unique |
+| `evidence_hashes` | json, one hash per cited line, for the pairing |
 | `due_at` / `due_precision` | datetime UTC; minute, day or month |
 | `recurrence`, `anchor_at` | `{every, unit}`; last or next known occurrence |
 | `lead_days` | json override of the default thresholds, nullable |
@@ -816,6 +835,12 @@ documentation and worked on by its editors.
 
 ## 15. Revision history
 
+- **r12, 2026-12-07.** Second complete run, new prompt: 425 pages, 362 items (144
+  possibly old), 24 phases left out, the CorteCloud rotation found, the CATI of
+  26/08 back among the current items. It rejected the Amigo Leo token's expiration
+  for citing more than 12 lines; a long citation is now cut, not refused. The
+  same page gives differently worded titles on each run, so **a card can never be
+  matched by its title** (§4.5).
 - **r11, 2026-12-07.** A ticked list item is done. The reader dropped the
   checkbox, so two finished items of the YTecnologia go-live list had come back as
   open tasks.
