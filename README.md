@@ -240,6 +240,21 @@ php artisan documentation:solution-links  # refaz o índice de relacionamentos a
   página já faz isso para ela mesma; o comando é o reparo (e foi o backfill
   quando os relacionamentos chegaram).
 
+**iSol proativo (simulação).** Lê os cadernos e lista as tarefas em aberto, o que
+está sem responsável e o que vence. Por enquanto só existe a simulação: não grava
+nada no banco e não envia e-mail.
+
+```bash
+php artisan watch:scan --dry-run --no-model            # só mede: páginas e caracteres, sem consultar o modelo
+php artisan watch:scan --dry-run --notebook=amigo-leo  # um caderno (a opção pode se repetir)
+php artisan watch:scan --dry-run                       # todos, menos os de config/watch.php
+```
+
+O relatório, em Markdown, fica em `storage/app/private/watch/`. Se parar no meio,
+rode de novo: o que o modelo já respondeu fica guardado por 7 dias (`--fresh`
+ignora isso). Em produção, com `sudo -u www-data`. Spec:
+`docs-and-specs/proactive-watch.md`.
+
 **Logs da Digibee na máquina do dev.** Com a sessão Digibee da própria pessoa,
 nunca no servidor (os três recusam rodar em produção; lá a leitura é pelas
 ferramentas de log do MCP, ver Funcionalidades):

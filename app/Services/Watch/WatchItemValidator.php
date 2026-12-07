@@ -1,0 +1,251 @@
+<?php
+
+namespace App\Services\Watch;
+
+use App\Enums\WatchKind;
+use App\Enums\WatchStatement;
+use App\Support\Fold;
+use App\Support\Watch\DateLiteral;
+use App\Support\Watch\PageScan;
+use App\Support\Watch\PeriodLiteral;
+use App\Support\Watch\SourceStatus;
+use App\Support\Watch\WatchFinding;
+use App\Support\Watch\WatchLine;
+use App\Support\Watch\WatchSection;
+use Illuminate\Support\Str;
+
+/**
+ * The anti-invention guard. Spec: docs-and-specs/proactive-watch.md §4.4.
+ *
+ * The evidence is the page's own lines, taken by number, so it cannot be a
+ * paraphrase. Every literal must be inside that evidence and is parsed here.
+ *
+ * A bad LITERAL costs the item that literal, not the item: a task whose date
+ * cannot be proven is still a task, shown as "Sem data". Dropping it would be
+ * the silent miss this feature exists to prevent. An item is rejected only when
+ * nothing on the page stands behind it.
+ */
+class WatchItemValidator
+{
+    private const MAX_EVIDENCE_LINES = 12;
+
+    public function __construct(private readonly OwnerResolver $owners) {}
+
+    /**
+     * Sorts the model's items into `$scan`.
+     *
+     * @param  array<mixed>  $items
+     * @param  list<WatchSection>  $sections  the ones this call was given
+     */
+    public function collect(array $items, array $sections, PageScan $scan): void
+    {
+        /** @var array<int, array{WatchLine, WatchSection}> $lines */
+        $lines = [];
+
+        foreach ($sections as $section) {
+            foreach ($section->lines as $line) {
+                $lines[$line->number] = [$line, $section];
+            }
+        }
+
+        foreach ($items as $item) {
+            $finding = is_array($item) ? $this->check($item, $lines) : 'item ilegível';
+
+            match (true) {
+                is_string($finding)                                => $scan->rejections[] = ['title' => is_array($item) ? Str::limit($this->string($item, 'title') ?? '(sem título)', 120) : '(sem título)', 'reason' => $finding],
+                $finding->statement === WatchStatement::Historical => $scan->historical++,
+                SourceStatus::isClosed($finding->status)           => $scan->closed++,
+                default                                            => $scan->findings[] = $finding,
+            };
+        }
+    }
+
+    /**
+     * @param  array<mixed>  $item
+     * @param  array<int, array{WatchLine, WatchSection}>  $lines
+     * @return WatchFinding|string the finding, or why there is none
+     */
+    private function check(array $item, array $lines): WatchFinding|string
+    {
+        $kind = WatchKind::tryFrom((string) $this->string($item, 'kind'));
+        $statement = WatchStatement::tryFrom((string) $this->string($item, 'statement'));
+
+        if ($kind === null || $statement === null) {
+            return 'tipo desconhecido';
+        }
+
+        $cited = $this->numbers($item, 'evidence');
+
+        if ($cited === []) {
+            return 'sem linha de evidência';
+        }
+
+        if (array_diff($cited, array_keys($lines)) !== []) {
+            return 'cita uma linha que não existe';
+        }
+
+        if (count($cited) > self::MAX_EVIDENCE_LINES) {
+            return 'cita linhas demais para ser um item só';
+        }
+
+        $evidence = implode("\n", array_map(fn (int $n): string => $lines[$n][0]->text, $cited));
+        $notes = [];
+
+        $literal = function (string $key, string $label) use ($item, $evidence, &$notes): ?string {
+            $value = $this->string($item, $key);
+
+            if ($value !== null && ! $this->contains($evidence, $value)) {
+                $notes[] = "{$label} fora do trecho citado, ignorado: \"" . Str::limit($value, 60) . '"';
+
+                return null;
+            }
+
+            return $value;
+        };
+
+        $due = $this->date($literal('due', 'prazo'), $evidence, 'prazo', $notes);
+        $lastDone = $this->date($literal('last_done', 'última vez'), $evidence, 'última vez', $notes, allowStart: true);
+        $periodText = $literal('period', 'período');
+        $period = $periodText !== null ? PeriodLiteral::parse($periodText) : null;
+
+        if ($kind === WatchKind::Recurring && $period === null) {
+            return 'rotina sem período de dias ou mais';
+        }
+
+        $owner = $literal('owner', 'responsável');
+
+        $title = $this->title($this->string($item, 'title'), $evidence, $notes);
+        $first = $lines[$cited[0]][1];
+
+        return new WatchFinding(
+            kind: $kind,
+            statement: $statement,
+            title: $title,
+            evidence: $evidence,
+            anchor: $first->anchor,
+            section: $first->heading,
+            due: $due,
+            period: $period,
+            lastDone: $lastDone,
+            owners: $this->owners->resolve($owner, $evidence, ($item['owner_is_person'] ?? false) === true),
+            status: $literal('status', 'status'),
+            impact: $this->quotes($item, 'impact', $lines),
+            instructions: $this->quotes($item, 'instructions', $lines),
+            contacts: $this->contacts($item, $lines),
+            sourceNote: $literal('source_note', 'ressalva'),
+            notes: $notes,
+        );
+    }
+
+    /** @param list<string> $notes */
+    private function date(?string $literal, string $evidence, string $label, array &$notes, bool $allowStart = false): ?DateLiteral
+    {
+        if ($literal === null) {
+            return null;
+        }
+
+        // "Emitido em 01/12/2026, válido até 01/12/2027": quoted whole, the limit
+        // is what follows the word that says so. Two dates and no such word is
+        // a choice nobody made.
+        if (count(DateLiteral::literals($literal)) > 1 && preg_match('/^.*\b(at[eé]|vence\w*|expira\w*|prazo)\b(.+)$/isu', $literal, $m) === 1) {
+            $literal = trim($m[2]);
+        }
+
+        $date = count(DateLiteral::literals($literal)) > 1 ? null : DateLiteral::parse($literal);
+
+        if ($date === null) {
+            $notes[] = "{$label} sem uma data completa, ignorado: \"" . Str::limit($literal, 60) . '"';
+
+            return null;
+        }
+
+        // "A partir de 07/01/2027" is when something starts. Looked for right
+        // before the literal on the page, since the model may quote the date alone.
+        $at = mb_strpos($this->flat($evidence), $this->flat($literal));
+        $before = mb_substr($this->flat($evidence), max(0, (int) $at - 16), min(16, (int) $at)) . $this->flat($literal);
+
+        if (! $allowStart && preg_match('/\b(a partir d[eo]|desde|emitid[oa] em|criad[oa] em)\s*[^\d]{0,4}\d/', $before) === 1 && preg_match('/\b(ate|vence|expira)/', $this->flat($literal)) !== 1) {
+            $notes[] = "{$label} é uma data de início, ignorado: \"" . Str::limit($literal, 60) . '"';
+
+            return null;
+        }
+
+        return $date;
+    }
+
+    /**
+     * The one thing the model writes. A number it did not read on the page would
+     * be an invented fact in the most visible place, so the quote takes over.
+     *
+     * @param  list<string>  $notes
+     */
+    private function title(?string $title, string $evidence, array &$notes): string
+    {
+        preg_match_all('/\d+/', (string) $title, $numbers);
+        $unknown = array_filter($numbers[0], fn (string $n): bool => preg_match('/(?<!\d)' . $n . '(?!\d)/', $evidence) !== 1);
+
+        if ($title === null || $unknown !== []) {
+            $notes[] = 'título trocado pelo trecho da página';
+
+            return Str::limit(strtok($evidence, "\n") ?: $evidence, 100);
+        }
+
+        return Str::limit($title, 100);
+    }
+
+    /**
+     * @param  array<mixed>  $item
+     * @param  array<int, array{WatchLine, WatchSection}>  $lines
+     * @return list<string>
+     */
+    private function quotes(array $item, string $key, array $lines): array
+    {
+        return array_values(array_map(
+            fn (int $n): string => $lines[$n][0]->text,
+            array_filter($this->numbers($item, $key), fn (int $n): bool => isset($lines[$n])),
+        ));
+    }
+
+    /**
+     * @param  array<mixed>  $item
+     * @param  array<int, array{WatchLine, WatchSection}>  $lines
+     * @return list<string>
+     */
+    private function contacts(array $item, array $lines): array
+    {
+        $cited = [...$this->numbers($item, 'evidence'), ...$this->numbers($item, 'impact'), ...$this->numbers($item, 'instructions')];
+        $text = implode("\n", array_map(fn (int $n): string => isset($lines[$n]) ? $lines[$n][0]->text : '', $cited));
+
+        return array_values(array_filter(
+            array_filter((array) ($item['contacts'] ?? []), 'is_string'),
+            fn (string $contact): bool => trim($contact) !== '' && $this->contains($text, $contact),
+        ));
+    }
+
+    private function contains(string $text, string $literal): bool
+    {
+        return str_contains($this->flat($text), $this->flat($literal));
+    }
+
+    private function flat(string $text): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', Fold::text($text)));
+    }
+
+    /** @param array<mixed> $item */
+    private function string(array $item, string $key): ?string
+    {
+        $value = $item[$key] ?? null;
+
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
+    }
+
+    /**
+     * @param  array<mixed>  $item
+     * @return list<int>
+     */
+    private function numbers(array $item, string $key): array
+    {
+        return array_values(array_unique(array_map('intval', array_filter((array) ($item[$key] ?? []), 'is_numeric'))));
+    }
+}

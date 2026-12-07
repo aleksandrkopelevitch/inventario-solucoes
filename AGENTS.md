@@ -94,6 +94,7 @@ if a rule you expect is not here, it is in one of these:
 | `ecosystem-map.md` | the `/map` canvas: solution level only, one arrow per pair, the hosting view |
 | `solution-relationships.md` | who talks to whom: `"solution"` bindings in `{% uml %}`, `uml_solution_links`, platform ("via") inference, manual interconnections and their override, the "Relacionamentos" card, the MCP's `set/remove_solution_relationship` |
 | `split-fiscal-dashboard.md` | the Split Fiscal dashboard (`/split-fiscal` + magic link): a local copy synced every 5 min, redacted at rest, the global 10 s refresh cooldown, the process map in `config/split_fiscal.php` |
+| `proactive-watch.md` | the proactive watch: `watch:scan --dry-run` reads the cadernos for open tasks, missing owners and expirations; numbered lines as evidence, the validator, clear-text credentials |
 
 When a rule changes, edit it where it lives. When adding one, give it a
 `paths:` list of globs that actually resolve — a glob pointing at a renamed file
