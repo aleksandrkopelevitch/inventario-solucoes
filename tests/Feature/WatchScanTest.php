@@ -173,6 +173,29 @@ it('does not report what only looks like a credential', function (string $text) 
     'file'          => 'Secret endoflow-secrets: k8s/README.md:28-34',
     'pipeline name' => 'O token é usado pela pipeline zfl-cadastro-amigo-leo-v2',
     'prose'         => 'O token expira em 24/11/2027',
+    'cut sample'    => '"access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."',
+    'cut, far'      => 'O token devolvido tem a forma eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...',
+    'rule as value' => '"password1": "obrigatorioParaCriacaoMin8caracteres"',
+    'formula'       => 'Authorization: Basic base64(email:senha)',
+    'made up'       => '"TOKEN": "TOKEN123456789"',
+    'payment code'  => '"AuthorizationCode": "CHAR_11111111-2222-3333-4444-555555555555"',
+    'url path'      => 'URL: https://api.exemplo.com.br/v1/AmigoLeo/Enviar-NF Header: Authorization: Bearer xxx',
+    'payload id'    => "--header 'Authorization:' --data '<VERSAO>4</VERSAO><LOJA>1063</LOJA><ID_UNICO>11111111-2222-3333-4444-555555555555</ID_UNICO>'",
+]);
+
+it('does not take the neighbours of a label for its value', function (string $markdown) {
+    expect(array_merge(...array_map(fn ($s) => $s->exposed, watchSections($markdown))))->toBe([]);
+})->with([
+    'execution id'  => "| Destino | Protocolo | Evidência |\n|---|---|---|\n| Viasoft | Authorization: Bearer | Execução `11111111-2222-3333-4444-555555555555` |",
+    'endpoint name' => "| Pipeline | Uso | Endpoint |\n|---|---|---|\n| zfl-consulta-token | Consulta de token | zfl_consulta_token_v2 |",
+]);
+
+it('still reports a UUID that is the key', function (string $markdown) {
+    expect(array_merge(...array_map(fn ($s) => $s->exposed, watchSections($markdown))))->toHaveCount(1);
+})->with([
+    'cell'  => "| Ambiente | API Key |\n|---|---|\n| PRD | 1a111111-2222-3333-4444-555555555555 |",
+    'line'  => 'A API Key de produção é 1a111111-2222-3333-4444-555555555555.',
+    'query' => 'Chame https://api.exemplo.com.br/v1/pedidos?api_key=1a111111-2222-3333-4444-555555555555',
 ]);
 
 // --- Pre-filter -----------------------------------------------------------

@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 9 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
+Status: **in progress** · revision 10 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -239,6 +239,20 @@ On the board these items do not enter the columns. They wait in a list grouped b
 page, "Possivelmente antigos", where a person brings back what is still open and
 dismisses the rest of the page at once. They are never mailed one by one; the
 Monday mail gives the count.
+
+### 3.4 Open questions are a checklist
+
+The first full run gave 212 current items, 132 of them open questions, 36 on the
+Inobag page alone. One card each would bury the tasks. So the `open_question`
+items of one page that have neither owner nor date are **one card with a
+checklist** (the user, 2026-12-07): "Perguntas em aberto: Integração de estoque de
+Uniformes (36)". That run would have shown about 106 cards.
+
+- Each question stays an item of its own, with its quote, link and history. The
+  card is how they are shown, so the reconciliation of §4.5 does not change.
+- Ticking a question concludes it. The card is done when every one is.
+- A question that gets an owner or a date, on the page or on the screen, leaves
+  the checklist and becomes a card.
 
 ## 4. Extraction
 
@@ -762,7 +776,7 @@ write log.
 | phase | content | done when |
 |---|---|---|
 | 1a (coded) | `config/watch.php`, page reader, pre-filter, redaction, prompt, validator, `watch:scan --dry-run` | the dry run yields the 23 open tasks and the other §1.2 positives, and none of the negatives |
-| 1b | migrations, models, reconciliation, old items (§3.3), joining repeated ones (§4.5), list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
+| 1b | migrations, models, reconciliation, old items (§3.3), checklists (§3.4), joining repeated ones (§4.5), list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
 | 1c | Kanban view over the same data, drag in both views | the switch keeps filters and panel |
 | 1d | "Ensinar o iSol", "Regras", `watch:evaluate` | a false task dismissed with a rule does not come back on another page in scope |
 | 1e | `watch:notify` daily and weekly, schedule, `WATCH_MAIL_TO` | the first Monday mail arrives |
@@ -799,14 +813,14 @@ documentation and worked on by its editors.
 - **Q3.** Lead times: is 90 days the right first warning for a yearly vendor
   token, and 14 for a task?
 
-- **Q4.** The first full run gave 212 current items, 132 of them open questions
-  (36 on the Inobag page alone). One card each would bury the rest. Proposal: the
-  open questions of one page that have neither owner nor date are ONE card, with
-  the questions as its checklist; giving one an owner or a date takes it out as a
-  card of its own. That run would have shown about 106 cards.
-
 ## 15. Revision history
 
+- **r10, 2026-12-07.** Open questions of a page become one card with a checklist
+  (§3.4, was Q4). The 21 pages reported with possible credentials were checked one
+  by one, most of them through search excerpts: no live password or key. One real
+  value, a driver's push token in the ROUTEASY samples, is now protected. The rest
+  were samples, URL paths, execution ids and pipeline names, and most of those are
+  no longer reported. What is REMOVED before the model is unchanged.
 - **r9, 2026-12-07.** First complete run: 425 pages, 372 items (160 of them
   possibly old), no page failed, no rejection. Against §1.2: the 23 open tasks,
   both expirations (SIAC is a task, due 18/12/2026) and the routine were found,
@@ -816,8 +830,8 @@ documentation and worked on by its editors.
   (§6.3). The certificates of the PDV (S-01) were found, among the old ones. Also
   changed: project phases are left out (§3.1), steps of a guide are not tasks, a
   question repeated at the end of its page is one item, and old means 120 days
-  instead of 90, which had hidden the open actions of the CATI of 26/08. Q4 is
-  new. The new prompt has not run on the real cadernos yet.
+  instead of 90, which had hidden the open actions of the CATI of 26/08. The
+  new prompt has not run on the real cadernos yet.
 - **r8, 2026-12-07.** A run over everything stopped at 125 of 425 pages (provider
   overloaded; the version before r7's retries) with 85 items, most of them from
   crisis and project pages of January to April. Old items are now listed apart
