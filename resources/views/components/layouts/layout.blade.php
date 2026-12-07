@@ -211,7 +211,7 @@
         @endunless
 
         <main @class([
-            'mx-auto w-full max-w-[1080px] px-5 pb-24 pt-7 md:px-8' => ! ($fluid ?? false),
+            'mx-auto w-full max-w-[1080px] px-5 pb-24 pt-7 md:px-8 has-data-[ak-watch-view=kanban]:max-w-[1640px]' => ! ($fluid ?? false),
             'flex min-h-0 flex-1 flex-col' => ($fluid ?? false),
         ])>
             {{ $slot }}

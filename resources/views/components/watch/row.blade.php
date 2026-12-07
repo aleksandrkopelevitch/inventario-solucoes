@@ -1,6 +1,7 @@
-@props(['item', 'filters' => []])
+@props(['item', 'filters' => [], 'draggable' => false])
 
-{{-- One item on a list. The whole row opens its panel. --}}
+{{-- One item: a row of the list, a card of the Kanban. All of it opens the panel, where
+     "Mover para" does what dragging does. --}}
 @php
     $icon = match ($item->kind) {
         \App\Enums\WatchKind::Task               => 'clipboard-document-check',
@@ -14,7 +15,8 @@
 
 <a href="#" data-ak-panel-open data-ak-panel-size="medium"
     data-ak-panel-url="{{ route('watch.show', ['item' => $item, 'filter' => $filters]) }}"
-    class="flex items-start gap-3 px-5 py-3 no-underline hover:bg-raised/40">
+    @if ($draggable) draggable="true" data-ak-watch-move="{{ route('watch.move', ['item' => $item, 'filter' => $filters]) }}" data-ak-watch-id="{{ $item->id }}" @else draggable="false" @endif
+    class="flex items-start gap-3 px-5 py-3 no-underline hover:bg-raised/40 kanban:flex-wrap kanban:gap-x-2 kanban:gap-y-1.5 kanban:rounded-field kanban:border kanban:border-line kanban:bg-surface kanban:px-3 kanban:py-2.5 kanban:shadow-sm data-dragging:opacity-40 data-drop:!shadow-[0_-3px_0_var(--color-accent)]">
     <x-dynamic-component :component="'heroicon-o-' . $icon" class="mt-0.5 size-4 shrink-0 text-faint" title="{{ $item->kind->label() }}" />
 
     <span class="min-w-0 flex-1">
@@ -38,7 +40,7 @@
         </span>
     </span>
 
-    <span class="flex w-40 shrink-0 flex-col items-end gap-0.5 text-right text-xs max-sm:w-28">
+    <span class="flex w-40 shrink-0 flex-col items-end gap-0.5 text-right text-xs max-sm:w-28 kanban:w-full kanban:flex-row kanban:flex-wrap kanban:gap-x-2 kanban:pl-6 kanban:text-left">
         @if ($item->due_at)
             <span @class(['font-semibold tabular-nums', 'text-crit' => $item->isOverdue(), 'text-ink' => ! $item->isOverdue()])>{{ $item->dueLabel() }}</span>
             @if ($item->dueDistance())

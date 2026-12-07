@@ -309,6 +309,9 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* "Acompanhamento" drawn as a Kanban: the same columns, side by side. */
+@custom-variant kanban (&:is([data-ak-watch-view=kanban] [data-ak-watch-columns], [data-ak-watch-view=kanban] [data-ak-watch-columns] *));
+
 :root {
     --backdrop-blur: 0.15rem;
 

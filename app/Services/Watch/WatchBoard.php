@@ -56,6 +56,32 @@ class WatchBoard
         });
     }
 
+    /**
+     * Puts an item before another of its column, or last. The whole column is
+     * numbered as it stands, so what was in date order keeps that order.
+     */
+    public function arrange(WatchItem $item, ?int $before): void
+    {
+        // "Concluído" is ordered by when.
+        if (! $item->isOpen()) {
+            return;
+        }
+
+        DB::transaction(function () use ($item, $before) {
+            $column = WatchItem::query()->onBoard()->where('board_column', $item->board_column)->get()->keyBy('id');
+            $ids = $column->except([$item->getKey()])->sortBy(fn (WatchItem $other): array => $other->boardOrder())->values()->modelKeys();
+            $at = array_search($before, $ids, true);
+            array_splice($ids, $at === false ? count($ids) : $at, 0, [$item->getKey()]);
+
+            foreach ($ids as $i => $id) {
+                if ($column->get($id)?->position !== $i + 1) {
+                    // Not `save()`: the neighbours did not change.
+                    WatchItem::query()->whereKey($id)->toBase()->update(['position' => $i + 1]);
+                }
+            }
+        });
+    }
+
     /** @param iterable<WatchItem> $items */
     public function dismiss(iterable $items, WatchDismissal $reason, ?string $note, User $by): void
     {
@@ -245,7 +271,7 @@ class WatchBoard
     /** The same obligation, next time round: what people decided about it comes along. */
     public function renew(WatchItem $item, CarbonImmutable $due, ?string $precision): WatchItem
     {
-        $next = $item->replicate(['completed_at']);
+        $next = $item->replicate(['completed_at', 'position', 'last_alert']);
         $next->fill(['due_at' => $due, 'due_precision' => $precision]);
         $next->forceFill([
             'previous_item_id' => $item->getKey(),
@@ -279,6 +305,7 @@ class WatchBoard
 
         $item->forceFill([
             'board_column' => $to,
+            'position'     => null,
             'completed_at' => $done ? now() : null,
             'page_state'   => match (true) {
                 $item->origin !== WatchOrigin::Extracted || $item->page_state === WatchPageState::Vanished => $item->page_state,

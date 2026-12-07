@@ -215,6 +215,19 @@ class WatchItem extends Model
             });
     }
 
+    /**
+     * Its place in its column: what nobody placed yet (the soonest first), then the
+     * order people gave the rest. What is done goes by when, the latest first.
+     *
+     * @return list<int|bool>
+     */
+    public function boardOrder(): array
+    {
+        return $this->completed_at !== null
+            ? [0, -$this->completed_at->getTimestamp(), false, 0, $this->id]
+            : [(int) ($this->position !== null), (int) $this->position, $this->due_at === null, (int) $this->due_at?->getTimestamp(), $this->id];
+    }
+
     public function isOpen(): bool
     {
         return $this->completed_at === null && $this->dismissed_at === null;

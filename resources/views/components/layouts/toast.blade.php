@@ -3,7 +3,8 @@
      the main app, auth, the public documentation and the public spreadsheet
      used to carry four identical copies of the markup, and two of the flash
      script. toast.js finds both ids by name, so they must stay exactly these. --}}
-<div id="toast-container" class="fixed right-4 top-4 z-50 flex w-80 flex-col gap-2">
+{{-- Above the side panel (z-50), whose actions answer with a toast. --}}
+<div id="toast-container" class="fixed right-4 top-4 z-[60] flex w-80 flex-col gap-2">
     <div id="toast-template" class="hidden rounded-card border border-line bg-surface p-4 opacity-0 shadow-lg transition-all duration-200">
         <div class="flex items-start gap-3">
             <div class="mt-0.5 shrink-0">

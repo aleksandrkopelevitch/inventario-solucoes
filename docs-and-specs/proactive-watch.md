@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 14 · 2026-12-07 · 1a (reading), 1b (the board, as a list) and 1e (the mails) are coded; 1c and 1d are not · history in §15
+Status: **in progress** · revision 15 · 2026-12-07 · 1a (reading), 1b and 1c (the board, as a list and a Kanban) and 1e (the mails) are coded; 1d is not · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -465,7 +465,7 @@ The migration is the reference. What is not obvious from it:
 - **`joined_to_id`** points at the card that answers for this one.
 
 The column and the review fields are not fillable: they change through `WatchBoard`,
-which also writes the history. Still to come: `position` (1c), `dismissed_by_rule_id`
+which also writes the history. Still to come: `dismissed_by_rule_id`
 (1d), and, if they are ever asked for, `lead_days` and `snoozed_until`.
 
 ### The other tables
@@ -617,19 +617,19 @@ The set is fixed in phase 1, because the schedule and the reconciliation move
 items between them. iSol moves an item by itself only from Programado to A fazer
 and into Concluído; every other move is a person's.
 
-Dragging to **Em andamento** without an owner opens the panel on the owners
-field first. An item detected as in progress on the page does enter without one,
+Dragging to **Em andamento** without an owner is refused: the card goes back and its
+panel opens, where the owner is chosen. An item detected as in progress on the page does enter without one,
 flagged. "Descartar" (reason required, §4.6) is an action, not a column; dismissed
 items are reachable through a filter.
 
 ### 8.2 Kanban and list
 
-Coded so far: the list, without dragging; "Mover para" is in the panel. With a filter
-on, every group is open.
+With a filter on, every column that found something is open.
 
-A switch at the top, **Kanban | Lista**, remembered per viewer in `localStorage`,
-with the server rendering whichever `?view=` asks. Filters, search and the
-panel are the same in both.
+A switch at the top, **Kanban | Lista**, remembered per viewer in `localStorage`.
+The server sends one markup for both and the `kanban:` CSS variant draws it, so
+filters, search, the panel and dragging are the same in both. A wide screen starts on
+the Kanban.
 
 - **Kanban**: a column per state with its count. A column can be collapsed to a
   narrow strip; Triagem, Programado and Concluído start that way, so the three
@@ -651,8 +651,7 @@ panel are the same in both.
 ▸ Aguardando terceiros (1)
 ```
 
-Every drag has an equivalent without a mouse: a "Mover para" select in the panel
-and on the row. On a phone the list is the default, and the board scrolls one
+Every drag has an equivalent without a mouse: "Mover para" in the panel. On a phone the list is the default, and the board scrolls one
 column at a time.
 
 ### 8.3 Labels
@@ -680,8 +679,11 @@ referência** (recurring), **Corrigir na página** (opens the editor at the
 section). Each is an Action behind a Form Request, answering with
 `updatableSlots`.
 
-A move sends the item, the target column and its new neighbour; the server
-computes `position` and answers with the two affected columns. Two people moving
+A drag sends the item, the target column and the card it was dropped on top of; the
+server numbers the column (`position`) and answers with the board. What nobody placed
+comes first, the soonest date on top, so an arrival is never buried under an order
+made before it. "Concluído" goes by when, the latest first. The open questions of a
+page are dragged together. Two people moving
 the same card: the last move wins and both are in the history.
 
 ### 8.5 "Cadernos acompanhados"
@@ -791,7 +793,7 @@ write log.
 |---|---|---|
 | 1a (coded) | `config/watch.php`, page reader, pre-filter, redaction, prompt, validator, `watch:scan --dry-run` | the dry run yields the 23 open tasks and the other §1.2 positives, and none of the negatives |
 | 1b (coded) | migrations, models, reconciliation, old items (§3.3), checklists (§3.4), joining repeated ones (§4.5), list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
-| 1c | Kanban view over the same data, drag in both views | the switch keeps filters and panel |
+| 1c (coded) | Kanban view over the same data, drag in both views | the switch keeps filters and panel |
 | 1d | "Ensinar o iSol", "Regras", `watch:evaluate` | a false task dismissed with a rule does not come back on another page in scope |
 | 1e (coded) | `watch:notify` daily and weekly, schedule, `WATCH_MAIL_TO` | the first Monday mail arrives |
 | 2 | §9.2 session warning, §9.3 TLS, §9.4 telling the owner | |
@@ -835,6 +837,9 @@ Also settled on 2026-12-07, before 1b:
 
 ## 15. Revision history
 
+- **r15, 2026-12-07.** The Kanban and dragging (1c). No `?view=`: both views are one
+  markup. The AI features moved to Gemini 4 Hydrogen; a page is read again only when its
+  text changes, so the board was not rebuilt by it.
 - **r14, 2026-12-07.** First stored scan in production: 358 items, no failure. The mails
   (1e) were coded before the Kanban and the rules, by the user's choice: until then a
   deadline was only seen by whoever opened the board. No `watch_alerts` table; the
