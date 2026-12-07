@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 12 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
+Status: **in progress** · revision 13 · 2026-12-07 · 1a (reading) and 1b (the board, as a list) are coded; 1c to 1e are not · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -258,10 +258,10 @@ Uniformes (36)". That run would have shown about 106 cards.
 
 ### 4.1 Scope
 
-Until 1b, `config('watch.skipped_notebooks')` lists the cadernos left out (Q2),
-and the dry run reads every other page. From 1b on: pages in cadernos with
-`notebooks.watch_enabled = true` whose masked content hash differs from the last successful scan (`watch_page_scans`). A failed scan
-is retried the next day even with the same hash.
+Pages of the cadernos with `notebooks.watch_enabled`, published or not (Q1), whose
+title or text changed since the last successful scan (`watch_page_scans`). A failed
+scan keeps no hash, so the page is read again on the next run. The dry run reads
+the unchanged pages too.
 
 ### 4.2 Pre-filter (PHP, no model)
 
@@ -351,13 +351,16 @@ edit. The new items of the page are then paired with its cards, one to one and
 within the same kind, the strongest pair first:
 
 1. the same own line (`fingerprint`, a hash of its folded text);
-2. the most cited lines in common;
-3. for a table row, the same cells once status, date and owner are set aside:
-   those are what an edit changes;
+2. the same line once its dates are set aside, and for a table row its status and
+   owner cells too: those are what an edit changes;
+3. the most cited lines in common, ignoring a line that several cards cite and
+   only for a card still open;
 4. exactly one card and one item left in the same section.
 
-Two items may share a line (4 of 218 did), so a shared line alone never joins two
-cards. What finds no pair is new, or gone. On a rescan:
+An introduction ("Pendências:") is never an item's own line while the item cites
+another. An item left without a pair is new when it brings a line no card has. A
+card left without one is gone only when its line is: if the text is still there, the
+model just read it differently. On a rescan:
 
 | the page now says | the board does |
 |---|---|
@@ -369,12 +372,12 @@ cards. What finds no pair is new, or gone. On a rescan:
 | still open, but the card is in "Concluído" | leaves the card there, flagged "Página ainda não atualizada", with a link to the editor |
 | a dismissed item, unchanged | nothing; it stays dismissed, with or without a rule |
 
-A paired card keeps its title, column, owners and labels. A pair made by step 3 or
-4 is written in the log, since it is the one that can be wrong.
+A paired card keeps its title, column, owners and labels. A pair made by step 4 is
+written in the log, since it is the one that can be wrong.
 
 **The same work on two pages** is common: the meeting notes and the project page,
-or two versions of one analysis. After a scan, iSol compares the open items of the
-same caderno, or of cadernos that share a solution, and SUGGESTS the pairs. A
+or two versions of one analysis. The panel of an open item SUGGESTS up to three
+open ones of the same kind, on other pages, whose titles share half their words. A
 person confirms (approved by the user, 2026-12-07). The card then keeps both quotes and both links, and is done
 only when every page says so or a person concludes it. Nothing is joined without a
 person: a wrong join hides a task.
@@ -447,31 +450,23 @@ At most 40 active rules reach one prompt, the narrowest scopes first. Past that,
 
 ### `watch_items`
 
-| column | |
-|---|---|
-| `kind` | enum `WatchKind` (§3.1) |
-| `statement_type` | enum: fact, recommendation, open_question |
-| `origin` | enum `WatchOrigin`: extracted, computed, manual (later: log_analyzer, §9.1) |
-| `column` | enum `WatchColumn` (§8.1) |
-| `position` | order inside the column |
-| `owner_literal`, `source_status` | what the page says, verbatim |
-| `title` | PT-BR |
-| `fingerprint` | hash of the item's own line (§4.5); indexed with the page, not unique |
-| `evidence_hashes` | json, one hash per cited line, for the pairing |
-| `due_at` / `due_precision` | datetime UTC; minute, day or month |
-| `recurrence`, `anchor_at` | `{every, unit}`; last or next known occurrence |
-| `lead_days` | json override of the default thresholds, nullable |
-| `documentation_page_id` | `constrained()->nullOnDelete()`; null for manual and computed items |
-| `section_anchor`, `evidence`, `impact`, `instructions`, `contacts`, `source_note` | as extracted |
-| `solution_id` | nullable, `constrained()->nullOnDelete()` |
-| `previous_item_id` | the cycle this one follows, nullable |
-| `page_state` | enum: in_sync, vanished, still_open |
-| `page_hash`, `model` | what was read, with what |
-| `confirmed_by`, `confirmed_at`, `dismissed_at`, `dismissed_reason` (enum, §4.6), `dismissed_note`, `dismissed_by_rule_id`, `snoozed_until`, `completed_at` | review |
+The migration is the reference. What is not obvious from it:
 
-Indexes `(column, position)` and `(column, due_at)`. `$fillable` excludes
-`column` and the review columns: they change through Actions, which
-also write the log.
+- **`board_column`**, not `column`, which is a reserved word in SQL.
+- **`fingerprint`** hashes the item's own line, `line_key` the same line without
+  what an edit changes, `evidence_hashes` every cited line (§4.5). None is unique.
+- **`due_at`** is the date in force; **`source_due_at`** the one the page states. A
+  person sets the first only when the second is empty.
+- **`page_newest_at`, `page_retired`**: what §3.3 is computed from at query time,
+  since a page nobody edits still gets old.
+- **`kept_at`**: a person acted on the item, so it is never "possibly old" again.
+- **`page_state`**: in_sync, vanished, still_open, or closed (this page says done,
+  one joined to it does not yet).
+- **`joined_to_id`** points at the card that answers for this one.
+
+The column and the review fields are not fillable: they change through `WatchBoard`,
+which also writes the history. Still to come: `position` (1c), `dismissed_by_rule_id`
+(1d), `lead_days` and `snoozed_until` (1e).
 
 ### The other tables
 
@@ -486,14 +481,11 @@ also write the log.
   `(watch_rule_id, fingerprint)`. What each rule is holding back.
 - **`watch_labels`**: `name` (unique, folded), `color` (from a fixed palette).
   Pivot `watch_item_label`, unique per pair.
-- **`watch_item_events`**: `watch_item_id`, `user_id` (null when iSol did it),
-  `type` (detected, moved, owner_set, label, date_changed, dismissed, completed,
-  comment…), `data` json. The history in the card's panel, and the source of
-  the metrics.
-- **`watch_page_scans`**: `documentation_page_id` (unique), `content_hash`,
-  `scanned_at`, `outcome` (skipped, none, items, failed), `item_count`,
-  `rejections` (json), `error`, `model`.
-- **`watch_alerts`**: `watch_item_id`, `threshold` (`d90`… `d0`,
+- **`watch_item_events`**: `user_id` (null when iSol did it), `type` and `text`,
+  the PT-BR sentence written when it happened. Comments included.
+- **`watch_page_scans`**: one row per page: `content_hash`, `items`, `rejections`,
+  `error`, `scanned_at`.
+- **`watch_alerts`**: `watch_item_id`, `threshold` (`d60`… `d0`,
   `overdue:2026-12-07`, `new`, `exposed`), `sent_at`; unique
   `(watch_item_id, threshold)`. It makes the mail say each thing once.
 - **`notebooks.watch_enabled`**: boolean, default true, not in `$fillable`.
@@ -542,7 +534,7 @@ marked as manual on the card and in every mail.
 
 ### 7.1 Thresholds (config, per kind)
 
-- expiration: 90, 60, 30, 14, 7, 1, 0 days; then once a week while overdue
+- expiration: 60, 30, 14, 7, 1, 0 days; then once a week while overdue
 - task with a date: 14, 7, 1, 0 days; then once a week while overdue
 - recurring: 7, 1, 0 days; then once a week while overdue, at most 4 times,
   until "Concluído"
@@ -588,18 +580,17 @@ like `DIGIBEE_SESSION_ALERT_TO`). Phase 1 sets it to
 | `watch:notify` | Tuesday to Sunday 11:00 (08:00 BRT) | start of the day |
 | `watch:notify --weekly` | Monday 11:00 | heartbeat and review; it includes the day's news, so Monday sends one mail |
 
-`watch:scan` dispatches one queued `ScanPageForWatchItems` per changed page
-(`$tries = 3`, `backoff() = [60, 300, 900]`, a `$timeout` under
-`retry_after`, rate-limited against the LLM). It then recomputes the catalog card and moves
-items between columns by date (§8.1). 
+`watch:scan` reads the changed pages one after the other in the foreground of its own
+process: nobody waits for it, and the provider is asked one thing at a time. Each page
+is stored as it is read, so a run that stops continues where it was. It then refreshes
+the catalog card and moves items by date (§8.1). `--all` reads the unchanged pages too.
 
-Today only **`watch:scan --dry-run`** exists. It runs in the foreground, writes a
-PT-BR Markdown report to `storage/app/private/watch/` and touches no table. That is
-how the prompt is calibrated before any mail goes out. It takes `--notebook=`
-(repeatable), `--page=`, `--limit=`, `--fresh` (ignore cached replies) and
-`--no-model` (measure what would be sent, for free), and it stops after five
-model failures in a row. A busy provider is asked again after 5, 15, 45 and 90
-seconds before a page counts as failed.
+**`--dry-run`** touches no table and writes a PT-BR Markdown report to
+`storage/app/private/watch/`: how a change of prompt is judged. Both take `--notebook=`
+(repeatable), `--page=`, `--limit=` and `--fresh` (ignore cached replies), and stop
+after five model failures in a row. `--no-model` (measure, for free) needs
+`--dry-run`. A busy provider is asked again after 5, 15, 45 and 90 seconds before a
+page counts as failed.
 
 ## 8. Screen "Acompanhamento"
 
@@ -613,7 +604,7 @@ moving, assigning, labelling and creating need `canEdit(Documentation)`; the
 | column | what is in it | how an item gets there |
 |---|---|---|
 | **Triagem** | detected, waiting for a person to look | recommendations, open questions, exposed credentials, the catalog card, undated facts that name no person |
-| **Programado** | nothing to do yet | dated items beyond their first threshold (the Amigo Leo token, until 90 days before) |
+| **Programado** | nothing to do yet | dated items beyond their first threshold (the Amigo Leo token, until 60 days before) |
 | **A fazer** | should be started | `watch:scan` moves items here from Programado at the first threshold; new facts that name a person or have a near date |
 | **Em andamento** | somebody is on it | by hand; on detection, when the page says "Em andamento" or "Em análise" |
 | **Aguardando terceiros** | stopped on a vendor or another area | by hand; on detection, when the page says "Aguardando" |
@@ -633,6 +624,9 @@ flagged. "Descartar" (reason required, §4.6) is an action, not a column; dismis
 items are reachable through a filter.
 
 ### 8.2 Kanban and list
+
+Coded so far: the list, without dragging; "Mover para" is in the panel. With a filter
+on, every group is open.
 
 A switch at the top, **Kanban | Lista**, remembered per viewer in `localStorage`,
 with the server rendering whichever `?view=` asks. Filters, search and the
@@ -693,7 +687,8 @@ the same card: the last move wins and both are in the history.
 
 ### 8.5 "Cadernos acompanhados"
 
-Each caderno's `watch_enabled`, last scan, outcome and rejection count.
+Each caderno's `watch_enabled`, its last reading, the pages that failed and its open
+items. Switching one off hides its items; switching it on brings them back.
 
 ### 8.6 "Regras"
 
@@ -710,7 +705,7 @@ error bursts. When it joins iSol, a finding that needs a person can become a
 card, with `origin = log_analyzer`, its own fingerprint and the execution as
 evidence. Until then nothing is built for it beyond keeping `origin` an enum and
 `documentation_page_id` nullable. The Amigo Leo incident shows how the two
-halves fit: this spec warns 90 days before the token expires, and the Log
+halves fit: this spec warns 60 days before the token expires, and the Log
 Analyzer notices if it is refused anyway.
 
 ### 9.2 iSol's own Digibee session, before it lapses
@@ -796,12 +791,17 @@ write log.
 | phase | content | done when |
 |---|---|---|
 | 1a (coded) | `config/watch.php`, page reader, pre-filter, redaction, prompt, validator, `watch:scan --dry-run` | the dry run yields the 23 open tasks and the other §1.2 positives, and none of the negatives |
-| 1b | migrations, models, reconciliation, old items (§3.3), checklists (§3.4), joining repeated ones (§4.5), list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
+| 1b (coded) | migrations, models, reconciliation, old items (§3.3), checklists (§3.4), joining repeated ones (§4.5), list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
 | 1c | Kanban view over the same data, drag in both views | the switch keeps filters and panel |
 | 1d | "Ensinar o iSol", "Regras", `watch:evaluate` | a false task dismissed with a rule does not come back on another page in scope |
 | 1e | `watch:notify` daily and weekly, schedule, `WATCH_MAIL_TO` | the first Monday mail arrives |
 | 2 | §9.2 session warning, §9.3 TLS, §9.4 telling the owner | |
 | 3 | §9.1 Log Analyzer, once it is in iSol; §9.5 catalog and MCP | |
+
+Left out of 1b, with no phase yet: "Adicionar prazo" on a solution's page, the solution
+and contact pickers of a manual item, routines typed by hand, the catalog's people
+under "Quem acionar" (the panel shows the page's own words), the solution and origin
+filters.
 
 The list comes before the Kanban because it is the cheaper half and already
 delivers the core. The rules come before the mails, so the first weeks of
@@ -824,17 +824,20 @@ Settled by the user on 2026-12-07: the recipient
 the first one named "Triagem"; the board is seen by whoever reads the
 documentation and worked on by its editors.
 
-- **Q1.** Should unpublished cadernos be watched? Proposal: yes, when
-  `watch_enabled` is on, because a pending task in a draft is still pending. The
-  link then goes to the editor, not to `/docs`.
-- **Q2.** Which cadernos start switched off? Proposal: Digibee • Documentação e
-  Contexto FlowSpec, the two "⚠️ … Inativo / Histórico", Dados • BigQuery • GCP,
-  Google Cloud Platform (GCP) (data catalogs) and Rascunho.
-- **Q3.** Lead times: is 90 days the right first warning for a yearly vendor
-  token, and 14 for a task?
+Also settled on 2026-12-07, before 1b:
+
+- **Q1.** Unpublished cadernos are watched too. Their links go to the editor.
+- **Q2.** These start switched off: Digibee • Documentação e Contexto FlowSpec, the two
+  "⚠️ … Inativo / Histórico", Dados • BigQuery • GCP, Google Cloud Platform (GCP) and
+  Rascunho.
+- **Q3.** The first warning comes 60 days before an expiration and 14 before a task.
 
 ## 15. Revision history
 
+- **r13, 2026-12-07.** Third complete run: 358 items (139 possibly old), no rejection
+  and no failure, the Amigo Leo token back; calibration closed. Q1 to Q3 settled.
+  Phase 1b coded: the scan stores, the board is a list. The scan runs in the
+  foreground instead of one queued job per page. What was left out is in §12.
 - **r12, 2026-12-07.** Second complete run, new prompt: 425 pages, 362 items (144
   possibly old), 24 phases left out, the CorteCloud rotation found, the CATI of
   26/08 back among the current items. It rejected the Amigo Leo token's expiration

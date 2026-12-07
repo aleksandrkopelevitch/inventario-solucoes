@@ -3,6 +3,7 @@
 namespace App\Support\Watch;
 
 use App\Support\Fold;
+use Carbon\CarbonImmutable;
 
 /**
  * "A cada 6 meses", "semanalmente", "todo mês" — as the page writes it.
@@ -34,6 +35,22 @@ final readonly class PeriodLiteral
         public int $every,
         public string $unit,
     ) {}
+
+    /** A period already parsed once, back from where it was stored. */
+    public static function of(int $every, string $unit): self
+    {
+        return new self($every, $unit);
+    }
+
+    public function after(CarbonImmutable $date): CarbonImmutable
+    {
+        return match ($this->unit) {
+            'day'   => $date->addDays($this->every),
+            'week'  => $date->addWeeks($this->every),
+            'month' => $date->addMonthsNoOverflow($this->every),
+            'year'  => $date->addYearsNoOverflow($this->every),
+        };
+    }
 
     public static function parse(string $literal): ?self
     {

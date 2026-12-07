@@ -38,6 +38,7 @@ class ScanPage
         $sections = $this->reader->read((string) $page->title, (string) $page->documentation);
         $candidates = $this->filter->candidates($sections);
 
+        $scan->lines = array_merge(...array_column($sections, 'lines'), ...[[]]);
         $scan->sections = count($sections);
         $scan->candidates = count($candidates);
         $scan->chars = array_sum(array_map(fn (WatchSection $section): int => $section->chars(), $candidates));

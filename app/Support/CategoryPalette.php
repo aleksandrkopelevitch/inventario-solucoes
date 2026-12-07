@@ -112,6 +112,14 @@ class CategoryPalette
         return self::CLASSES[self::family($value)]['icon'];
     }
 
+    /** A family for something with no category, always the same one for the same key. */
+    public static function familyFor(string $key): string
+    {
+        $families = array_keys(self::CLASSES);
+
+        return $families[crc32($key) % count($families)];
+    }
+
     /**
      * Soft chip classes for a family NAME directly (not a category value) —
      * used to color things that aren't categories but reuse the harmonic

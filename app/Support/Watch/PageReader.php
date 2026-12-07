@@ -274,7 +274,7 @@ final class PageReader
             array_push($section->exposed, ...$exposed);
 
             // Only a ticked item says so: an open one reads as it always did.
-            $clean = ($ticked === true ? '✅ Concluído: ' : '') . $clean;
+            $clean = ($ticked === true ? WatchLine::DONE_PREFIX : '') . $clean;
 
             foreach (preg_split('/(?<=[.!?])\s+(?=[\p{Lu}"“(])/u', $clean) ?: [] as $sentence) {
                 $section->lines[] = new WatchLine($this->next++, $sentence, ticked: $ticked);

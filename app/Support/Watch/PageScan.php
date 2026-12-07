@@ -7,7 +7,7 @@ use App\Models\DocumentationPage;
 use App\Support\Fold;
 use Carbon\CarbonImmutable;
 
-/** What one page's scan found. Nothing here is stored yet: the dry run prints it. */
+/** What one page's scan found. The dry run prints it; ReconcilePage stores it. */
 final class PageScan
 {
     /** @var list<WatchFinding> */
@@ -21,6 +21,12 @@ final class PageScan
 
     /** @var list<WatchSection> the sections with clear-text credentials in them */
     public array $exposed = [];
+
+    /** @var list<WatchFinding> rows the page already closed: how a card learns it is done */
+    public array $done = [];
+
+    /** @var list<WatchLine> every line of the page, read by the model or not */
+    public array $lines = [];
 
     public int $closed = 0;
 

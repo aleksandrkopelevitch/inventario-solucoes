@@ -32,6 +32,9 @@ use App\Http\Controllers\PublicSplitFiscalController;
 use App\Http\Controllers\SolutionMapController;
 use App\Http\Controllers\SplitFiscalController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WatchController;
+use App\Http\Controllers\WatchNotebookController;
+use App\Http\Controllers\WatchOwnerController;
 use App\Models\Solution;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Session\Middleware\AuthenticateSession;
@@ -356,6 +359,34 @@ Route::middleware('auth')->group(function () {
     Route::get('mcp-writes', [McpWriteController::class, 'index'])->name('mcp-writes.index');
     Route::post('mcp-writes/revert', [McpWriteController::class, 'revertSelection'])->name('mcp-writes.revert-selection');
     Route::post('mcp-writes/{mcpWrite}/revert', [McpWriteController::class, 'revert'])->name('mcp-writes.revert');
+
+    // "Acompanhamento": what the cadernos leave to be done (`WatchItemPolicy`).
+    // Static segments before `{item}`, which is numeric.
+    Route::prefix('watch')->name('watch.')->group(function () {
+        Route::get('/', [WatchController::class, 'index'])->name('index');
+        Route::post('/', [WatchController::class, 'store'])->name('store');
+        Route::get('create', [WatchController::class, 'create'])->name('create');
+        Route::get('owners', WatchOwnerController::class)->name('owners');
+        Route::post('move', [WatchController::class, 'move'])->name('move-selection');
+        Route::get('stale', [WatchController::class, 'stale'])->name('stale');
+        Route::post('stale/{page:id}', [WatchController::class, 'stalePage'])->name('stale.page');
+        Route::get('pages/{page:id}/questions/{column}', [WatchController::class, 'checklist'])->name('checklist');
+        Route::get('notebooks', [WatchNotebookController::class, 'index'])->name('notebooks');
+        Route::patch('notebooks/{notebook}', [WatchNotebookController::class, 'update'])->name('notebooks.update');
+
+        Route::whereNumber('item')->prefix('{item}')->group(function () {
+            Route::get('/', [WatchController::class, 'show'])->name('show');
+            Route::patch('/', [WatchController::class, 'update'])->name('update');
+            Route::post('move', [WatchController::class, 'move'])->name('move');
+            Route::post('confirm', [WatchController::class, 'confirm'])->name('confirm');
+            Route::post('dismiss', [WatchController::class, 'dismiss'])->name('dismiss');
+            Route::post('restore', [WatchController::class, 'restore'])->name('restore');
+            Route::post('keep', [WatchController::class, 'keep'])->name('keep');
+            Route::post('comments', [WatchController::class, 'comment'])->name('comment');
+            Route::post('join', [WatchController::class, 'join'])->name('join');
+            Route::post('separate', [WatchController::class, 'separate'])->name('separate');
+        });
+    });
 
     // The server's Digibee session (`DigibeeMonitorSessionPolicy`, admin only
     // — it is a credential). Renewed from the admin's own browser: the

@@ -11,6 +11,7 @@ use App\Models\Notebook;
 use App\Models\Person;
 use App\Models\Solution;
 use App\Models\User;
+use App\Models\WatchItem;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as Router;
@@ -54,7 +55,7 @@ function routeModules(): array
     foreach (['companies.', 'people.', 'solutions.'] as $prefix) {
         $map[$prefix] = AccessModule::Catalog;
     }
-    foreach (['notebooks.', 'documentation.', 'files.'] as $prefix) {
+    foreach (['notebooks.', 'documentation.', 'files.', 'watch.'] as $prefix) {
         $map[$prefix] = AccessModule::Documentation;
     }
 
@@ -88,6 +89,8 @@ function crawlFixtures(): array
         'media'    => $media,
         'chat'     => DocumentationChat::factory()->create(),
         'group'    => 'x',
+        'item'     => WatchItem::factory()->create(),
+        'column'   => 'triage',
     ];
 }
 

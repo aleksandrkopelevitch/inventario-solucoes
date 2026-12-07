@@ -54,11 +54,17 @@ class WatchItemValidator
             match (true) {
                 is_string($finding)                                => $scan->rejections[] = ['title' => is_array($item) ? Str::limit($this->string($item, 'title') ?? '(sem título)', 120) : '(sem título)', 'reason' => $finding],
                 $finding->statement === WatchStatement::Historical => $scan->historical++,
-                SourceStatus::isClosed($finding->status)           => $scan->closed++,
+                SourceStatus::isClosed($finding->status)           => $this->close($scan, $finding),
                 $this->isPhase($item, $finding)                    => $scan->phases[] = $finding->title,
                 default                                            => $scan->findings[] = $finding,
             };
         }
+    }
+
+    private function close(PageScan $scan, WatchFinding $finding): void
+    {
+        $scan->closed++;
+        $scan->done[] = $finding;
     }
 
     /**
@@ -83,7 +89,7 @@ class WatchItemValidator
         $kind = WatchKind::tryFrom((string) $this->string($item, 'kind'));
         $statement = WatchStatement::tryFrom((string) $this->string($item, 'statement'));
 
-        if ($kind === null || $statement === null) {
+        if (! in_array($kind, WatchKind::extractable(), true) || $statement === null) {
             return 'tipo desconhecido';
         }
 
@@ -157,6 +163,8 @@ class WatchItemValidator
             contacts: $this->contacts($item, $lines),
             sourceNote: $literal('source_note', 'ressalva'),
             notes: $notes,
+            hashes: array_map(fn (int $n): string => $lines[$n][0]->hash(), $cited),
+            key: $homeLine->key(),
         );
     }
 
@@ -197,7 +205,15 @@ class WatchItemValidator
             }
         }
 
-        return count($rows) === 1 ? $rows[0] : $cited[0];
+        if (count($rows) === 1) {
+            return $rows[0];
+        }
+
+        // "Pendências:" introduces every item under it and is none of them.
+        $own = array_values(array_filter($cited, fn (int $n): bool => ! str_ends_with(rtrim($lines[$n][0]->text, ' *_'), ':')));
+        $boxes = array_values(array_filter($own, fn (int $n): bool => $lines[$n][0]->ticked !== null));
+
+        return $boxes[0] ?? $own[0] ?? $cited[0];
     }
 
     /** @param list<string> $notes */
