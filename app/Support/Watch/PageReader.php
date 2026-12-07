@@ -25,6 +25,11 @@ final class PageReader
 {
     public const PROTECTED = '[valor protegido]';
 
+    /** How a list item's checkbox travels from the html to addProse(). */
+    private const TICKED = '☑';
+
+    private const UNTICKED = '☐';
+
     private const BLOCKS = ['p', 'div', 'ul', 'ol', 'li', 'table', 'pre', 'blockquote', 'aside', 'figure', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'section', 'details'];
 
     private const SKIPPED = ['svg', 'img', 'script', 'style', 'iframe', 'video', 'audio', 'hr'];
@@ -249,13 +254,30 @@ final class PageReader
                 continue;
             }
 
+            $ticked = match (mb_substr($paragraph, 0, 1)) {
+                self::TICKED   => true,
+                self::UNTICKED => false,
+                default        => null,
+            };
+
+            if ($ticked !== null) {
+                $paragraph = trim(mb_substr($paragraph, 1));
+            }
+
+            if ($paragraph === '') {
+                continue;
+            }
+
             // Redacted whole, then split: the word that names the secret and the
             // value may end up in two sentences.
             [$clean, $exposed] = ClearTextSecrets::redact($paragraph);
             array_push($section->exposed, ...$exposed);
 
+            // Only a ticked item says so: an open one reads as it always did.
+            $clean = ($ticked === true ? '✅ Concluído: ' : '') . $clean;
+
             foreach (preg_split('/(?<=[.!?])\s+(?=[\p{Lu}"“(])/u', $clean) ?: [] as $sentence) {
-                $section->lines[] = new WatchLine($this->next++, $sentence);
+                $section->lines[] = new WatchLine($this->next++, $sentence, ticked: $ticked);
             }
         }
     }
@@ -283,6 +305,10 @@ final class PageReader
             return "\n";
         }
 
+        if ($name === 'input' && $node->getAttribute('type') === 'checkbox' && $this->opensListItem($node)) {
+            return $node->hasAttribute('checked') ? self::TICKED : self::UNTICKED;
+        }
+
         if (in_array($name, self::SKIPPED, true)
             || $node->getAttribute('aria-hidden') === 'true'
             || str_contains($node->getAttribute('class'), 'heading-permalink')) {
@@ -302,6 +328,15 @@ final class PageReader
         }
 
         return $text;
+    }
+
+    /** `<li><input>`, or `<li><p><input>` in a list with blank lines between its items. */
+    private function opensListItem(DOMElement $input): bool
+    {
+        $parent = $input->parentNode;
+
+        return strtolower((string) $parent?->nodeName) === 'li'
+            || (strtolower((string) $parent?->nodeName) === 'p' && strtolower((string) $parent->parentNode?->nodeName) === 'li');
     }
 
     private function insidePre(DOMNode $node): bool

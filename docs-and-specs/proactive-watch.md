@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 10 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
+Status: **in progress** · revision 11 · 2026-12-07 · phase 1a (the dry run) is coded and being calibrated on the real cadernos · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -311,7 +311,8 @@ partir de", "desde", "emitido em"). The task stays, as "Sem data" or "Sem
 responsável": dropping it would be the silent miss this feature exists to
 prevent. A title with a number the evidence lacks is replaced by the evidence.
 
-**PHP, not the model, decides that a row is done** (`SourceStatus`). A done row
+**PHP, not the model, decides that a row is done** (`SourceStatus`), or that a list
+item is, by its checkbox (`- [x]`). A done row
 and a `historical` statement are counted and not listed.
 
 Owners are filled automatically only when `owner_literal` is nothing but full
@@ -815,6 +816,9 @@ documentation and worked on by its editors.
 
 ## 15. Revision history
 
+- **r11, 2026-12-07.** A ticked list item is done. The reader dropped the
+  checkbox, so two finished items of the YTecnologia go-live list had come back as
+  open tasks.
 - **r10, 2026-12-07.** Open questions of a page become one card with a checklist
   (§3.4, was Q4). The 21 pages reported with possible credentials were checked one
   by one, most of them through search excerpts: no live password or key. One real
