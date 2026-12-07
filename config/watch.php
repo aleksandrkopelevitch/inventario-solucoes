@@ -13,17 +13,14 @@
 return [
 
     /*
-    | Cadernos a scan skips unless it is asked for one by name: vendor docs, data
-    | catalogs, retired material and drafts (spec Q2). It becomes a switch per
-    | caderno, on the screen, when the board exists.
+    | Days before the date at which each kind is announced. The FIRST one is also
+    | when an item leaves "Programado" for "A fazer". 60 for what expires and 14
+    | for a task are the user's (2026-12-07).
     */
-    'skipped_notebooks' => [
-        'digibee-documentacao-da-plataforma',
-        'dados-bigquery-gcp',
-        'google-cloud-platform-gcp',
-        'integracoes-leo-360',
-        'integracoes-sap-leo-360',
-        'rascunho',
+    'lead_days' => [
+        'expiration' => [60, 30, 14, 7, 1, 0],
+        'task'       => [14, 7, 1, 0],
+        'recurring'  => [7, 1, 0],
     ],
 
     /*

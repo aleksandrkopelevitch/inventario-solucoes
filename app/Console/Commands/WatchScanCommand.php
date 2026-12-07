@@ -2,26 +2,27 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\Watch\ReconcilePage;
 use App\Actions\Watch\ScanPage;
-use App\Enums\PersonSolutionRole;
+use App\Actions\Watch\SyncOwnerlessCard;
 use App\Models\DocumentationPage;
 use App\Models\Solution;
+use App\Models\WatchPageScan;
+use App\Services\Watch\WatchBoard;
 use App\Support\Watch\ScanReport;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * `watch:scan --dry-run` — reads the cadernos and reports the open tasks,
- * missing owners and expirations it would put on the board.
+ * `watch:scan` reads the cadernos that changed since their last reading and
+ * brings the board up to date: open tasks, missing owners, expirations
+ * (docs-and-specs/proactive-watch.md §7.3). It runs daily, one page after the
+ * other: nobody waits for it, and the provider is asked one thing at a time.
  *
- * Only the dry run exists so far (docs-and-specs/proactive-watch.md §12, phase
- * 1a): it is how the prompt is judged against the real cadernos before anything
- * is stored or mailed. It writes one Markdown report on the private disk and
- * touches no table. Replies are cached by text and prompt, so a run that was
- * interrupted, or repeated after a fix in the validator, asks only for what it
- * has not been told.
+ * `--dry-run` reads every page, stores nothing and writes a Markdown report on
+ * the private disk: how a change of prompt is judged. Replies are cached by text
+ * and prompt, so what one of the two asked, the other does not ask again.
  */
 class WatchScanCommand extends Command
 {
@@ -29,25 +30,28 @@ class WatchScanCommand extends Command
     private const MAX_FAILURES_IN_A_ROW = 5;
 
     protected $signature = 'watch:scan
-        {--dry-run : Report what would be found, storing nothing (the only mode so far)}
-        {--notebook=* : Only these cadernos, by slug (also reads one that is skipped by default)}
+        {--dry-run : Report what would be found, storing nothing}
+        {--all : Read the pages that did not change too}
+        {--notebook=* : Only these cadernos, by slug (also reads one that is switched off)}
         {--page= : Only this page, by slug}
         {--limit= : Stop after this many pages}
         {--no-model : Stop before the model: how many pages and characters would be sent}
         {--fresh : Ask the model again even where its reply is cached}';
 
-    protected $description = 'Read the cadernos for open tasks, missing owners and expirations, and report them without storing anything';
+    protected $description = 'Read the cadernos for open tasks, missing owners and expirations, and bring the board up to date';
 
-    public function handle(ScanPage $scanPage): int
+    public function handle(ScanPage $scanPage, ReconcilePage $reconcile, SyncOwnerlessCard $catalog, WatchBoard $board): int
     {
-        if (! $this->option('dry-run')) {
-            $this->components->error('Nothing is stored yet, so only --dry-run exists.');
+        $store = ! $this->option('dry-run');
+        $ask = ! $this->option('no-model');
+
+        if ($store && ! $ask) {
+            $this->components->error('--no-model only measures: use it with --dry-run.');
 
             return self::FAILURE;
         }
 
-        $ask = ! $this->option('no-model');
-        $pages = $this->pages();
+        $pages = $this->pages($store);
         $total = $this->option('limit') === null ? $pages->count() : min((int) $this->option('limit'), $pages->count());
 
         if ($total === 0) {
@@ -56,19 +60,32 @@ class WatchScanCommand extends Command
             return self::FAILURE;
         }
 
+        $read = $store && ! $this->option('all') ? WatchPageScan::query()->pluck('content_hash', 'documentation_page_id') : collect();
         $scans = [];
-        $failures = 0;
+        $created = $failures = 0;
         $bar = $this->output->createProgressBar($total);
 
         foreach ($pages->lazyById(50)->take($total) as $page) {
-            $scans[] = $scan = $scanPage->handle($page, $ask, (bool) $this->option('fresh'));
+            $bar->advance();
+
+            if ($read->get($page->getKey()) === WatchPageScan::hashOf($page)) {
+                continue;
+            }
+
+            $scan = $scanPage->handle($page, $ask, (bool) $this->option('fresh'));
+
+            if ($store) {
+                $created += $reconcile->handle($scan);
+                // Kept for the totals; the whole text of every page is not.
+                $scan->lines = [];
+            }
+
+            $scans[] = $scan;
 
             // A page that asked nothing says nothing about the provider.
             if ($scan->calls > 0) {
                 $failures = $scan->error === null ? 0 : $failures + 1;
             }
-
-            $bar->advance();
 
             if ($failures >= self::MAX_FAILURES_IN_A_ROW) {
                 break;
@@ -78,26 +95,23 @@ class WatchScanCommand extends Command
         $bar->finish();
         $this->newLine(2);
 
-        $report = new ScanReport($scans, $this->ownerlessSolutions(), $ask);
+        $report = new ScanReport($scans, Solution::query()->ownerless()->orderBy('name')->get(['id', 'name', 'slug']), $ask);
 
         foreach ($report->totals() as $label => $count) {
             $this->components->twoColumnDetail($label, number_format($count, 0, ',', '.'));
         }
 
-        $path = 'watch/dry-run-' . now((string) config('app.display_timezone'))->format('Y-m-d-His') . '.md';
-
-        if (! Storage::disk('local')->put($path, $report->markdown())) {
-            $this->components->error('The report could not be written to ' . Storage::disk('local')->path($path));
-
+        if ($store) {
+            $catalog->handle();
+            $this->components->twoColumnDetail('Itens novos no painel', (string) $created);
+            $this->components->twoColumnDetail('Movidos para A fazer', (string) $board->startDue());
+        } elseif (! $this->write($report)) {
             return self::FAILURE;
         }
 
-        $this->newLine();
-        $this->components->info('Report: ' . Storage::disk('local')->path($path));
-
         if ($failures >= self::MAX_FAILURES_IN_A_ROW) {
             $this->components->error(sprintf('Stopped after %d failures in a row: %s', $failures, end($scans)->error));
-            $this->components->info('Run it again to continue: what was already answered is cached.');
+            $this->components->info('Run it again to continue: what was already answered is kept.');
 
             return self::FAILURE;
         }
@@ -105,35 +119,33 @@ class WatchScanCommand extends Command
         return self::SUCCESS;
     }
 
+    private function write(ScanReport $report): bool
+    {
+        $path = 'watch/dry-run-' . now((string) config('app.display_timezone'))->format('Y-m-d-His') . '.md';
+        $written = Storage::disk('local')->put($path, $report->markdown());
+
+        $this->newLine();
+        $written
+            ? $this->components->info('Report: ' . Storage::disk('local')->path($path))
+            : $this->components->error('The report could not be written to ' . Storage::disk('local')->path($path));
+
+        return $written;
+    }
+
     /** @return Builder<DocumentationPage> */
-    private function pages(): Builder
+    private function pages(bool $store): Builder
     {
         $notebooks = (array) $this->option('notebook');
 
         return DocumentationPage::query()
             ->with(['notebook.solutions:id,name'])
-            ->whereNotNull('documentation')
-            ->where('documentation', '<>', '')
+            ->where(fn (Builder $query) => $query
+                ->where('documentation', '<>', '')
+                // A page that was emptied still has cards to answer for.
+                ->when($store, fn (Builder $q) => $q->orWhereIn('id', WatchPageScan::query()->select('documentation_page_id'))))
             ->whereHas('notebook', fn (Builder $query) => $notebooks === []
-                ? $query->whereNotIn('slug', (array) config('watch.skipped_notebooks'))
+                ? $query->where('watch_enabled', true)
                 : $query->whereIn('slug', $notebooks))
             ->when($this->option('page'), fn (Builder $query, string $slug) => $query->where('slug', $slug));
-    }
-
-    /**
-     * Active solutions nobody answers for, whatever their criticality, which
-     * most of them do not have.
-     *
-     * @return Collection<int, Solution>
-     */
-    private function ownerlessSolutions(): Collection
-    {
-        $roles = [PersonSolutionRole::Technical->value, PersonSolutionRole::Manager->value, PersonSolutionRole::Support->value];
-
-        return Solution::query()
-            ->where('status', 'active')
-            ->whereDoesntHave('people', fn (Builder $query) => $query->whereIn('person_solution.role', $roles))
-            ->orderBy('name')
-            ->get(['id', 'name', 'slug']);
     }
 }

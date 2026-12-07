@@ -22,7 +22,10 @@ deployed and tested pipelines was removed on 2026-12-03), production
 their own browser ("Sessão Digibee"; Integrations module), a **Split Fiscal**
 dashboard (`/split-fiscal` — the SAP ⇄ Digibee ⇄ PromobERP pipelines drawn for
 non-technical readers, from a local copy synced every five minutes; any Leo
-account, and a magic link for people outside Leo), and an **MCP server**
+account, and a magic link for people outside Leo), a **proactive watch**
+("Acompanhamento", `/watch` — iSol reads the cadernos every night and keeps a board
+of open tasks, missing owners, expirations and routines, each with the page's own
+words), and an **MCP server**
 (`POST /mcp`) that lets a chat client read all of it, those logs included — and
 lets a person who is an Editor create and edit the catalog and the cadernos
 through it, logged and revertible ("Alterações via MCP"), including a whole
@@ -94,7 +97,7 @@ if a rule you expect is not here, it is in one of these:
 | `ecosystem-map.md` | the `/map` canvas: solution level only, one arrow per pair, the hosting view |
 | `solution-relationships.md` | who talks to whom: `"solution"` bindings in `{% uml %}`, `uml_solution_links`, platform ("via") inference, manual interconnections and their override, the "Relacionamentos" card, the MCP's `set/remove_solution_relationship` |
 | `split-fiscal-dashboard.md` | the Split Fiscal dashboard (`/split-fiscal` + magic link): a local copy synced every 5 min, redacted at rest, the global 10 s refresh cooldown, the process map in `config/split_fiscal.php` |
-| `proactive-watch.md` | the proactive watch: `watch:scan --dry-run` reads the cadernos for open tasks, missing owners and expirations; numbered lines as evidence, the validator, clear-text credentials |
+| `proactive-watch.md` | the proactive watch: `watch:scan` reads the cadernos for open tasks, missing owners and expirations and keeps the "Acompanhamento" board (`/watch`); lines as evidence, the validator, how a card is found again |
 
 When a rule changes, edit it where it lives. When adding one, give it a
 `paths:` list of globs that actually resolve — a glob pointing at a renamed file
@@ -471,7 +474,7 @@ Use custom form components instead of raw HTML — **never write a raw `<button>
 - **The form components themselves** (`components/forms/*.blade.php`) — they are the primitives the rule points at; `chips` and `image-upload` build their own controls for the same reason.
 - **A control that is accessibly a button but is not one of the app's buttons**: a link-styled action (`text-accent hover:underline`, driven by `data-ak-ajax` over a hidden bodyless form), a disclosure or dropdown trigger, a sortable `<th>`, a row that jumps to a section, the fake search field that opens the palette, a `data-close` ×. Giving one of those `<x-forms.button>` chrome would be the mistake, not the fix.
 
-The line is whether the thing READS as a button — and when it does, use the component even for an icon: `components/notebooks/index.blade.php` uses `<x-forms.button variant="ghost">` for the pencil precisely so the trash beside it would not become a second exception. Standing exceptions, all of the second kind — under `resources/views/components/`: `docs/notebook-switcher`, `documentation/pages-nav`, `documentation/search-panel`, `layouts/public-docs`, `notebooks/share-panel`, `people/access`, `people/accounts`, `solutions/notebooks`, `ui/public-link`, `ui/sortable-th`; plus `resources/views/profile/edit.blade.php`.
+The line is whether the thing READS as a button — and when it does, use the component even for an icon: `components/notebooks/index.blade.php` uses `<x-forms.button variant="ghost">` for the pencil precisely so the trash beside it would not become a second exception. Standing exceptions, all of the second kind — under `resources/views/components/`: `docs/notebook-switcher`, `documentation/pages-nav`, `documentation/search-panel`, `layouts/public-docs`, `notebooks/share-panel`, `people/access`, `people/accounts`, `solutions/notebooks`, `ui/public-link`, `ui/sortable-th`, `watch/item-panel`; plus `resources/views/profile/edit.blade.php`.
 
 The components:
 `<x-forms.input>`, `<x-forms.select>`, `<x-forms.textarea>`, `<x-forms.button>`, `<x-forms.label>`, `<x-forms.file>`, `<x-forms.checkbox>`, `<x-forms.radio-group>`, `<x-forms.radio>`, `<x-forms.field>` (label+hint+error wrapper), `<x-forms.toggle>` (boolean switch), `<x-forms.image-upload>`, `<x-forms.chips>` (multi-select with role)

@@ -128,6 +128,8 @@ class Notebook extends Model implements HasMedia
         return [
             'published_at' => 'datetime',
             'is_home'      => 'boolean',
+            // Not fillable, like `published_at`: an admin's switch.
+            'watch_enabled' => 'boolean',
         ];
     }
 

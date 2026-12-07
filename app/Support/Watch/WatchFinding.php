@@ -12,6 +12,7 @@ final readonly class WatchFinding
      * @param  list<string>  $impact
      * @param  list<string>  $instructions
      * @param  list<string>  $contacts
+     * @param  list<string>  $hashes  of the cited lines, the item's own first
      * @param  list<string>  $notes  what the validator dropped or replaced
      */
     public function __construct(
@@ -31,6 +32,8 @@ final readonly class WatchFinding
         public array $contacts,
         public ?string $sourceNote,
         public array $notes,
+        public array $hashes,
+        public ?string $key,
     ) {}
 
     /** The flags of spec §3.2, in the words the screen will use. @return list<string> */

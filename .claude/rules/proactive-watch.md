@@ -4,19 +4,29 @@ paths:
   - "app/Services/Watch/**"
   - "app/Actions/Watch/**"
   - "app/Enums/Watch*.php"
+  - "app/Models/Watch*.php"
+  - "app/Http/Controllers/Watch*.php"
+  - "app/Http/Requests/Watch/**"
+  - "app/View/Components/Watch/**"
+  - "resources/views/watch/**"
+  - "resources/views/components/watch/**"
+  - "resources/js/modules/watch-groups.js"
   - "app/Console/Commands/WatchScanCommand.php"
   - "config/watch.php"
-  - "tests/Feature/WatchScanTest.php"
+  - "tests/Feature/Watch*.php"
+  - "tests/Support/watch.php"
 ---
 
 ### The proactive watch — nothing is invented, and nothing is missed in silence
 
 iSol reads its own cadernos for open tasks, missing owners, expirations and
-routines. Spec: `docs-and-specs/proactive-watch.md`. Only phase 1a exists:
-`watch:scan --dry-run`, which writes a Markdown report and no table.
+routines, and keeps them on a board, "Acompanhamento" (`/watch`). Spec:
+`docs-and-specs/proactive-watch.md`. Coded: the reading (1a) and the board as a list
+(1b). Not yet: Kanban and dragging, rules, mails.
 
 `PageReader` (numbered, redacted lines) → `CandidateFilter` (no model) →
-`WatchExtractor` (the model) → `WatchItemValidator` → `ScanReport`.
+`WatchExtractor` (the model) → `WatchItemValidator` → `ReconcilePage` (the board), or
+`ScanReport` with `--dry-run`.
 
 - **The model cites line numbers; PHP takes the text.** Never let it return a
   quote: that brings back paraphrases and the matching to catch them.
@@ -41,3 +51,24 @@ routines. Spec: `docs-and-specs/proactive-watch.md`. Only phase 1a exists:
 - **The tests use a fake model.** They say what happens to an answer, not that
   the model gives the right one. After changing the prompt, run the dry run on
   real cadernos (the dev database usually has none) and compare with spec §1.2.
+
+### The board — the page owns the facts, people own the work
+
+- **Two writers, never mixed.** `ReconcilePage` refreshes what the page says;
+  `WatchBoard` changes column, owners, labels, date and review, and writes the
+  history. Those columns are not fillable. A rescan never touches them, except to fill
+  owners when there are none, conclude, or open the next cycle.
+- **A card is found again by its lines, never by its title** (`ItemPairing`): the model
+  rewords the title on every reading.
+- **The text outranks the model.** A card the model did not bring back is checked
+  against the page's own lines before anything is said about it. A failed reading
+  reconciles nothing.
+- **When in doubt, show it.** A duplicate card costs a click and a hidden task costs the
+  task, so an item that brings a line no card has is new.
+- **"Possibly old" is a query** (`scopeStale`), not a column: time passes on a page
+  nobody edits. `onBoard` excludes it by subquery, since negating a comparison with
+  null drops the row.
+- **Every mutation answers with the board and the panel**, carrying `filter` in the
+  action URL. A new one extends `WatchActionRequest`.
+- **What changes the replies' cache key** (the prompt, the text `PageReader` emits, the
+  filter, the choice of sections) makes the next full run pay for every page again.

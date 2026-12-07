@@ -67,6 +67,22 @@ Schedule::command('documentation:search-warm')
 
 /*
 |--------------------------------------------------------------------------
+| The proactive watch
+|--------------------------------------------------------------------------
+|
+| Reads the pages that changed since yesterday and brings "Acompanhamento" up
+| to date, dates included: an item whose time has come moves to "A fazer" here.
+| A page that failed is read again on the next run.
+|
+*/
+Schedule::command('watch:scan')
+    ->dailyAt('05:15')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/*
+|--------------------------------------------------------------------------
 | Digibee logs read through iSol
 |--------------------------------------------------------------------------
 |

@@ -30,6 +30,7 @@
             // bar, reached from the cadernos catalog (which is also where an
             // admin decides what it shows) and from the switcher inside it.
             ['route' => 'notebooks.index', 'label' => 'Cadernos', 'icon' => 'book-open', 'active' => 'notebooks.*', 'can' => 'viewAny'],
+            ['route' => 'watch.index', 'label' => 'Acompanhamento', 'icon' => 'clipboard-document-check', 'active' => 'watch.*', 'can' => 'viewAny', 'canModel' => \App\Models\WatchItem::class],
             ['route' => 'documentation.index', 'label' => 'Cobertura da documentação', 'icon' => 'chart-bar-square', 'active' => 'documentation.*', 'can' => 'viewAny'],
             ['route' => 'solutions.map', 'label' => 'Mapa do ecossistema', 'icon' => 'globe-alt', 'active' => 'solutions.map'],
             // Open to every account, like the map: it belongs to no module.

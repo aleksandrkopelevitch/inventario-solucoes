@@ -27,6 +27,7 @@ import * as mobileNav from './modules/mobile-nav.js'
 import * as railScroll from './modules/rail-scroll.js'
 import * as digibeeSessionImport from './modules/digibee-session-import.js'
 import * as cooldown from './modules/cooldown.js'
+import * as watchGroups from './modules/watch-groups.js'
 import { lazy } from './modules/lazy.js'
 
 // Loaded on demand, by the root hook each one mounts on (see lazy.js), so a
@@ -84,6 +85,7 @@ window.globalModules = {
     "railScroll"        : railScroll,
     "digibeeSessionImport": digibeeSessionImport,
     "cooldown"          : cooldown,
+    "watchGroups"       : watchGroups,
 }
 
 /*------------------------------------------------

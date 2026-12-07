@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PersonSolutionRole;
 use Database\Factories\SolutionFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -171,5 +172,14 @@ class Solution extends Model
             // own since the container swap, so "sem documentação" means every
             // notebook linked to it is empty (or there are none at all).
             ->when($filters['undocumented'] ?? null, fn (Builder $q) => $q->whereDoesntHave('notebooks.documentedPages'));
+    }
+
+    /** Active, and with nobody as its technical owner, manager or support. */
+    public function scopeOwnerless(Builder $query): void
+    {
+        $roles = [PersonSolutionRole::Technical->value, PersonSolutionRole::Manager->value, PersonSolutionRole::Support->value];
+
+        $query->where('status', 'active')
+            ->whereDoesntHave('people', fn (Builder $people) => $people->whereIn('person_solution.role', $roles));
     }
 }

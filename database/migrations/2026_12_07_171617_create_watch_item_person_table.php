@@ -1,0 +1,24 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/** Who answers for an item: people, never a team. */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('watch_item_person', function (Blueprint $table) {
+            $table->foreignId('watch_item_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('person_id')->constrained('people')->cascadeOnDelete();
+            $table->primary(['watch_item_id', 'person_id']);
+            $table->index('person_id');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('watch_item_person');
+    }
+};

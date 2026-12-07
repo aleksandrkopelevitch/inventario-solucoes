@@ -83,9 +83,12 @@ final readonly class DateLiteral
     /** As a reader in Brazil writes it. */
     public function label(): string
     {
-        $local = $this->at->setTimezone((string) config('app.display_timezone'));
+        return self::format($this->at, $this->precision);
+    }
 
-        return $local->format(match ($this->precision) {
+    public static function format(CarbonImmutable $at, ?string $precision): string
+    {
+        return $at->setTimezone((string) config('app.display_timezone'))->format(match ($precision) {
             'minute' => 'd/m/Y H:i',
             'month'  => 'm/Y',
             default  => 'd/m/Y',

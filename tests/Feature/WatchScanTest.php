@@ -3,13 +3,9 @@
 use App\Actions\Watch\ScanPage;
 use App\Enums\PersonSolutionRole;
 use App\Enums\WatchKind;
-use App\Models\DocumentationPage;
-use App\Models\Notebook;
 use App\Models\Person;
 use App\Models\Solution;
 use App\Services\Watch\OwnerResolver;
-use App\Services\Watch\WatchExtractor;
-use App\Services\Watch\WatchPromptBuilder;
 use App\Support\Watch\CandidateFilter;
 use App\Support\Watch\ClearTextSecrets;
 use App\Support\Watch\DateLiteral;
@@ -21,70 +17,20 @@ use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
-use Illuminate\Support\Str;
 use Laravel\Ai\Exceptions\ProviderOverloadedException;
 use Laravel\Ai\Exceptions\RateLimitedException;
-use Laravel\Ai\Responses\AgentResponse;
-use Laravel\Ai\Responses\Data\Meta;
-use Laravel\Ai\Responses\Data\Usage;
 
 uses(LazilyRefreshDatabase::class);
 
 /*
- * Phase 1a of the proactive watch: `watch:scan --dry-run` reads the cadernos and
- * reports, storing nothing. Spec: docs-and-specs/proactive-watch.md.
+ * How the proactive watch READS a page, and `watch:scan --dry-run`, which reports
+ * it and stores nothing. What it does to the board: WatchBoardTest. Spec: docs-and-specs/proactive-watch.md.
  *
  * The model is a double here, so these tests say what happens to an answer,
  * never that the model gives the right one. That is what the dry run is for.
  */
 
 beforeEach(fn () => $this->travelTo('2026-12-07 12:00:00'));
-
-function fakeWatchModel(string|Throwable ...$replies): WatchExtractor
-{
-    $fake = new class($replies) extends WatchExtractor
-    {
-        /** @var list<string> */
-        public array $prompts = [];
-
-        /** @param list<string|Throwable> $replies */
-        public function __construct(private array $replies)
-        {
-            parent::__construct(new WatchPromptBuilder);
-        }
-
-        protected function prompt(string $prompt): AgentResponse
-        {
-            $this->prompts[] = $prompt;
-            $reply = count($this->replies) > 1 ? array_shift($this->replies) : ($this->replies[0] ?? '{"items": []}');
-
-            if ($reply instanceof Throwable) {
-                throw $reply;
-            }
-
-            return new AgentResponse('fake', $reply, new Usage(10, 20), new Meta('gemini', 'fake'));
-        }
-    };
-
-    app()->instance(WatchExtractor::class, $fake);
-
-    return $fake;
-}
-
-function watchReply(array ...$items): string
-{
-    return "```json\n" . json_encode(['items' => $items], JSON_UNESCAPED_UNICODE) . "\n```";
-}
-
-function watchItem(array $with = []): array
-{
-    return [...['kind' => 'task', 'statement' => 'fact', 'title' => 'Fazer algo', 'evidence' => [1]], ...$with];
-}
-
-function watchPage(string $markdown, array $notebook = []): DocumentationPage
-{
-    return DocumentationPage::factory()->for(Notebook::factory()->create($notebook))->create(['documentation' => $markdown]);
-}
 
 /** @return list<WatchSection> */
 function watchSections(string $markdown): array
@@ -95,12 +41,6 @@ function watchSections(string $markdown): array
 function watchIsCandidate(string $markdown): bool
 {
     return (new CandidateFilter)->candidates(watchSections($markdown)) !== [];
-}
-
-/** The shape found in clear text on a published page: base64 of a UUID. Generated, never a real one. */
-function watchFakeKey(): string
-{
-    return base64_encode((string) Str::uuid());
 }
 
 const WATCH_TASKS = <<<'MD'
@@ -140,7 +80,7 @@ it('leaves code and protected values out of the lines', function () {
 
 it('removes and counts a key named by its column, its row or its line', function (Closure $markdown) {
     for ($i = 0; $i < 50; $i++) {
-        $key = watchFakeKey();
+        $key = watchCredential();
         $sections = watchSections($markdown($key));
         $lines = json_encode(array_map(fn ($s) => [$s->heading, $s->lines], $sections), JSON_UNESCAPED_SLASHES);
 
@@ -433,7 +373,7 @@ it('leaves the phases of a project out, and nothing that expires', function () {
 
 it('never puts a credential in the prompt', function () {
     $model = fakeWatchModel();
-    $key = watchFakeKey();
+    $key = watchCredential();
 
     app(ScanPage::class)->handle(watchPage("## Chaves\n\nPendente: rotação da chave.\n\n| Ambiente | API Key |\n|---|---|\n| PRD | {$key} |\n| QA | {% secret id=\"abc123\" %}outro-valor-77{% endsecret %} |"));
 
@@ -590,7 +530,7 @@ it('reports what it found and writes to no table', function () {
     $vendorOnly = Solution::factory()->create(['name' => 'Digibee', 'status' => 'active']);
     $vendorOnly->people()->attach(Person::factory()->create(), ['role' => PersonSolutionRole::VendorContact->value]);
 
-    $key = watchFakeKey();
+    $key = watchCredential();
     watchPage("## Pontos em aberto\n\nElaine Cristina deve concluir a homologação até 18/12/2026.\n\nA API Key é {$key}.");
     fakeWatchModel(watchReply(watchItem(['title' => 'Concluir a homologação', 'due' => 'até 18/12/2026', 'owner' => 'Elaine Cristina'])));
 
@@ -606,10 +546,10 @@ it('reports what it found and writes to no table', function () {
         ->toContain('Soluções ativas sem responsável (1)')->toContain('[Digibee]')->not->toContain('[SIAC]');
 });
 
-it('skips the configured cadernos unless one is named', function () {
+it('skips the cadernos switched off unless one is named', function () {
     Storage::fake('local');
     $model = fakeWatchModel();
-    watchPage('Pendente: no rascunho.', ['name' => 'Rascunho', 'slug' => 'rascunho']);
+    watchPage('Pendente: no rascunho.', ['name' => 'Rascunho', 'slug' => 'rascunho'])->notebook->forceFill(['watch_enabled' => false])->save();
     watchPage('Pendente: no caderno comum.');
 
     $this->artisan('watch:scan', ['--dry-run' => true])->assertSuccessful();
