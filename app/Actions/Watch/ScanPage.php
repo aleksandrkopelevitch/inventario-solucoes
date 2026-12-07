@@ -41,11 +41,7 @@ class ScanPage
         $scan->candidates = count($candidates);
         $scan->chars = array_sum(array_map(fn (WatchSection $section): int => $section->chars(), $candidates));
 
-        foreach ($sections as $section) {
-            if ($section->exposed > 0) {
-                $scan->exposed[$section->heading] = ($scan->exposed[$section->heading] ?? 0) + $section->exposed;
-            }
-        }
+        $scan->exposed = array_values(array_filter($sections, fn (WatchSection $section): bool => $section->exposed !== []));
 
         foreach ($this->batches($candidates) as $batch) {
             $scan->calls++;

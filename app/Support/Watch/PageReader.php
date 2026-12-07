@@ -58,7 +58,7 @@ final class PageReader
 
         return array_values(array_filter(
             $this->sections,
-            fn (WatchSection $section): bool => $section->lines !== [] || $section->exposed > 0,
+            fn (WatchSection $section): bool => $section->lines !== [] || $section->exposed !== [],
         ));
     }
 
@@ -120,9 +120,9 @@ final class PageReader
         // renderer gave none, stays a line of the section it is in.
         if ($level <= 3 && $anchor !== null) {
             $this->sections[] = new WatchSection($anchor, $text);
-            $this->section()->exposed += $exposed;
+            array_push($this->section()->exposed, ...$exposed);
         } else {
-            $this->section()->exposed += $exposed;
+            array_push($this->section()->exposed, ...$exposed);
             $this->addProse($text);
         }
     }
@@ -169,7 +169,7 @@ final class PageReader
 
                 foreach ($cells as $cell) {
                     [$headers[], $exposed] = ClearTextSecrets::redact($cell, $labels);
-                    $this->section()->exposed += $exposed;
+                    array_push($this->section()->exposed, ...$exposed);
                 }
 
                 continue;
@@ -197,7 +197,7 @@ final class PageReader
             // A value is judged by its column and by its row's labels: the key may
             // sit under "API Key" or beside a cell that says "Senha".
             [$clean, $exposed] = ClearTextSecrets::redact($cell, ($headers[$i] ?? '') . ' ' . $labels);
-            $section->exposed += $exposed;
+            array_push($section->exposed, ...$exposed);
 
             $header = ($headers[$i] ?? '') !== '' ? $headers[$i] : 'Coluna ' . ($i + 1);
             // Two columns with one name: keep both.
@@ -231,7 +231,10 @@ final class PageReader
     private function code(DOMElement $pre): void
     {
         foreach (preg_split('/\R/u', $this->inlineText($pre)) ?: [] as $line) {
-            $this->section()->exposed += ClearTextSecrets::redact($line)[1];
+            array_push($this->section()->exposed, ...array_map(
+                fn (string $hint): string => $hint . ', em código',
+                ClearTextSecrets::redact($line)[1],
+            ));
         }
     }
 
@@ -249,7 +252,7 @@ final class PageReader
             // Redacted whole, then split: the word that names the secret and the
             // value may end up in two sentences.
             [$clean, $exposed] = ClearTextSecrets::redact($paragraph);
-            $section->exposed += $exposed;
+            array_push($section->exposed, ...$exposed);
 
             foreach (preg_split('/(?<=[.!?])\s+(?=[\p{Lu}"“(])/u', $clean) ?: [] as $sentence) {
                 $section->lines[] = new WatchLine($this->next++, $sentence);

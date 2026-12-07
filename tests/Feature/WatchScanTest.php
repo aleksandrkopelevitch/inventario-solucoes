@@ -20,7 +20,10 @@ use App\Support\Watch\WatchSection;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
+use Laravel\Ai\Exceptions\ProviderOverloadedException;
+use Laravel\Ai\Exceptions\RateLimitedException;
 use Laravel\Ai\Responses\AgentResponse;
 use Laravel\Ai\Responses\Data\Meta;
 use Laravel\Ai\Responses\Data\Usage;
@@ -142,7 +145,8 @@ it('removes and counts a key named by its column, its row or its line', function
         $lines = json_encode(array_map(fn ($s) => [$s->heading, $s->lines], $sections), JSON_UNESCAPED_SLASHES);
 
         expect($lines)->not->toContain($key)
-            ->and(array_sum(array_map(fn ($s) => $s->exposed, $sections)))->toBe(1);
+            ->and(array_merge(...array_map(fn ($s) => $s->exposed, $sections)))->toHaveCount(1)
+            ->and(json_encode(array_map(fn ($s) => $s->exposed, $sections), JSON_UNESCAPED_SLASHES))->not->toContain($key)->toContain('48 caracteres');
     }
 })->with([
     'column' => [fn (string $key) => "| Ambiente | API Key |\n|---|---|\n| PRD | `{$key}` |"],
@@ -157,11 +161,11 @@ it('removes and counts a key named by its column, its row or its line', function
 it('removes a short password that follows its label', function () {
     [$text, $exposed] = ClearTextSecrets::redact('Usuário: loja01, senha: Leo@2026x');
 
-    expect($text)->toBe('Usuário: loja01, senha: ' . ClearTextSecrets::PLACEHOLDER)->and($exposed)->toBe(1);
+    expect($text)->toBe('Usuário: loja01, senha: ' . ClearTextSecrets::PLACEHOLDER)->and($exposed)->toBe(['senha, 9 caracteres']);
 });
 
 it('does not report what only looks like a credential', function (string $text) {
-    expect(ClearTextSecrets::redact($text)[1])->toBe(0);
+    expect(ClearTextSecrets::redact($text)[1])->toBe([]);
 })->with([
     'placeholder'   => 'Authorization: Bearer <token>',
     'masked'        => 'x-api-key: xxxxxxxxxxxx1234',
@@ -394,6 +398,37 @@ it('reuses a reply for the same text, and asks again when told to', function () 
 
     app(ScanPage::class)->handle($page, fresh: true);
     expect($model->prompts)->toHaveCount(2);
+});
+
+it('waits for a busy provider instead of losing the page', function () {
+    Sleep::fake();
+    $model = fakeWatchModel(new ProviderOverloadedException('overloaded'), RateLimitedException::forProvider('gemini'), watchReply(watchItem()));
+
+    $scan = app(ScanPage::class)->handle(watchPage('Pendente: falar com a loja.'));
+
+    expect($scan->error)->toBeNull()->and($scan->findings)->toHaveCount(1)->and($model->prompts)->toHaveCount(3);
+    Sleep::assertSleptTimes(2);
+});
+
+it('gives up on a provider that stays busy, and says so', function () {
+    Sleep::fake();
+    $model = fakeWatchModel(new ProviderOverloadedException('overloaded'));
+
+    expect(app(ScanPage::class)->handle(watchPage('Pendente: falar com a loja.'))->error)->toContain('ProviderOverloadedException')
+        ->and($model->prompts)->toHaveCount(5);
+});
+
+it('links and quotes the row of the task, not the context cited before it', function () {
+    fakeWatchModel(watchReply(watchItem([
+        'title'  => 'Definir política de rotação', 'evidence' => [1, 4], 'instructions' => [1, 4],
+        'status' => '🔵 A iniciar', 'owner' => 'TI Infraestrutura',
+    ])));
+
+    [$finding] = app(ScanPage::class)->handle(watchPage("## Segurança\n\nDefinir rotação com o time Promob.\n\n" . WATCH_TASKS))->findings;
+
+    expect($finding->anchor)->toBe('tarefas-e-pendências')
+        ->and($finding->evidence)->toStartWith('#: 3 | Tarefa: Definir política de rotação')
+        ->and($finding->instructions)->toBe(['Definir rotação com o time Promob.']);
 });
 
 it('asks twice for a readable answer', function () {

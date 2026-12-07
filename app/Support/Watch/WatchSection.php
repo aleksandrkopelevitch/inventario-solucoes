@@ -9,10 +9,12 @@ final class WatchSection
     public array $lines = [];
 
     /**
-     * Credentials written in clear text here, code blocks included. A count:
-     * the values themselves are never kept.
+     * Credentials written in clear text here, code blocks included: a hint for
+     * each ("senha, 10 caracteres"). The values themselves are never kept.
+     *
+     * @var list<string>
      */
-    public int $exposed = 0;
+    public array $exposed = [];
 
     public function __construct(
         public readonly ?string $anchor,
