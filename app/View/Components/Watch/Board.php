@@ -9,7 +9,10 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\View\Component;
 
-/** The items grouped by column, the soonest date first. The open questions of one page are one row. */
+/**
+ * The items grouped by column, in `boardOrder()`. The open questions of one page are
+ * one row. Kanban and list are this same markup: the view is the browser's choice.
+ */
 class Board extends Component
 {
     use Renderable;
@@ -35,13 +38,14 @@ class Board extends Component
             ->with(['owners:id,name', 'labels', 'page:id,notebook_id,title,slug', 'page.notebook:id,name,slug', 'joined:id,joined_to_id'])
             ->orderBy('id')
             ->get()
-            ->sortBy(fn (WatchItem $item): array => [$item->due_at === null, $item->due_at?->getTimestamp(), $item->id]);
+            ->sortBy(fn (WatchItem $item): array => $item->boardOrder());
 
         $columns = $dismissed ? [] : WatchColumn::cases();
 
         return view('components.watch.board', [
             'domId'     => self::DOM_ID,
             'filters'   => $this->filters,
+            'canEdit'   => auth()->user()?->can('create', WatchItem::class) ?? false,
             'filtered'  => $this->filters !== [],
             'total'     => $items->count(),
             'dismissed' => $dismissed ? $items->sortByDesc('dismissed_at') : null,

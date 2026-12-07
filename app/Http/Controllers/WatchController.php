@@ -115,6 +115,10 @@ class WatchController extends Controller
         $from = $first?->board_column;
         $this->board->move($items, $request->column(), $request->user());
 
+        if ($item !== null && $request->isPlaced()) {
+            $this->board->arrange($item, $request->before());
+        }
+
         $slots = $this->slots($request, $item);
 
         if ($item === null && $first?->page !== null) {

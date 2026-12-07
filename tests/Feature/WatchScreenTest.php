@@ -124,6 +124,39 @@ it('does not put an item under way with nobody on it', function () {
     expect($item->refresh()->board_column)->toBe(WatchColumn::InProgress);
 });
 
+it('puts a dragged card where it was dropped, and keeps the order of the rest', function () {
+    $make = fn (string $title, ?string $due = null) => WatchItem::factory()->in(WatchColumn::ToDo)->create(['title' => $title, 'due_at' => $due, 'due_precision' => $due ? 'day' : null]);
+    [$late, $soon, $undated] = [$make('C', '2099-02-01 12:00:00'), $make('B', '2099-01-01 12:00:00'), $make('D')];
+    $dragged = WatchItem::factory()->create(['title' => 'A']);
+    $order = fn () => WatchItem::onBoard()->where('board_column', 'todo')->get()->sortBy(fn (WatchItem $item) => $item->boardOrder())->pluck('title')->join('');
+    $drop = fn (WatchItem $item, mixed $before, string $column = 'todo') => $this->postJson(route('watch.move', $item), ['column' => $column, 'before' => $before])->assertOk();
+
+    $this->actingAs($this->editor);
+    expect($order())->toBe('BCD');
+    $drop($dragged, $late->id);
+    expect($order())->toBe('BACD');
+    $drop($soon, '');
+    expect($order())->toBe('ACDB')->and($soon->events()->count())->toBe(0);
+    // The neighbour left meanwhile: last, rather than refused.
+    $drop($dragged, 999999);
+    expect($order())->toBe('CDBA');
+
+    // What arrives without a place comes first, and leaving a column forgets it.
+    $make('N');
+    expect($order())->toBe('NCDBA');
+    $drop($undated, '', 'done');
+    expect($undated->refresh()->position)->toBeNull();
+});
+
+it('is dragged only by whoever edits, and always has every column to drop on', function () {
+    $item = WatchItem::factory()->create();
+
+    $this->actingAs($this->editor)->get(route('watch.index', ['filter' => ['search' => $item->title]]))->assertOk()
+        ->assertSee('data-ak-watch-id="' . $item->id . '"', false)
+        ->assertSee('data-ak-watch-column="in_progress"', false);
+    $this->actingAs(User::factory()->create())->get(route('watch.index'))->assertOk()->assertDontSee('data-ak-watch-move', false);
+});
+
 it('saves owners, labels and a date, and reuses a label whatever its capitals', function () {
     $person = Person::factory()->create(['name' => 'Elaine Cristina']);
     WatchLabel::named('Fiscal');

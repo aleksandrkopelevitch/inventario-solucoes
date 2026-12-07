@@ -13,7 +13,7 @@ paths:
   - "resources/views/emails/watch-digest*"
   - "resources/views/watch/**"
   - "resources/views/components/watch/**"
-  - "resources/js/modules/watch-groups.js"
+  - "resources/js/modules/watch-board.js"
   - "app/Console/Commands/WatchScanCommand.php"
   - "config/watch.php"
   - "tests/Feature/Watch*.php"
@@ -25,7 +25,7 @@ paths:
 iSol reads its own cadernos for open tasks, missing owners, expirations and
 routines, and keeps them on a board, "Acompanhamento" (`/watch`). Spec:
 `docs-and-specs/proactive-watch.md`. Coded: the reading (1a) and the board as a list
-(1b) and the mails (1e). Not yet: Kanban and dragging, rules.
+(1b), the Kanban (1c) and the mails (1e). Not yet: rules.
 
 `PageReader` (numbered, redacted lines) → `CandidateFilter` (no model) →
 `WatchExtractor` (the model) → `WatchItemValidator` → `ReconcilePage` (the board), or
@@ -85,3 +85,14 @@ routines, and keeps them on a board, "Acompanhamento" (`/watch`). Spec:
 - **The digest is plain arrays**, built in the command: the queue draws it later and must
   not find a different board.
 - **Anything quoted goes through `MailQuote`.** A mail leaves iSol.
+
+### Kanban and list are one markup
+
+- **The view is `data-ak-watch-view` alone**, outside the slot and kept in the browser.
+  The server never knows it, so no answer has to carry it. Style the Kanban with the
+  `kanban:` variant (`app.css`); do not add a second template.
+- **`WatchItem::boardOrder()` is the only order**, for the screen and for `arrange()`. If
+  the two differ, a card lands where nobody dropped it.
+- **`before` present means dragged** (empty: last); absent, a move from the panel, which
+  leaves the item unplaced, at the top.
+- **A filtered board still renders its empty columns**: they are where a card is dropped.

@@ -37,10 +37,21 @@
         </x-ui.page-header>
     </x-ui.hero-panel>
 
-    <x-watch.tabs />
+    <div class="flex flex-wrap items-start justify-between gap-x-4">
+        <x-watch.tabs />
+
+        <div role="group" aria-label="Visualização" class="mb-4 flex items-center rounded-field border border-line bg-canvas p-0.5">
+            @foreach (['kanban' => ['Kanban', 'view-columns'], 'list' => ['Lista', 'list-bullet']] as $view => [$label, $icon])
+                <x-forms.button type="button" variant="ghost" data-ak-watch-show="{{ $view }}" aria-pressed="false"
+                    class="!rounded-[6px] !px-2.5 !py-1 !text-[12px] aria-pressed:!bg-white aria-pressed:!text-ink aria-pressed:!shadow-sm">
+                    <x-dynamic-component :component="'heroicon-o-' . $icon" class="size-4" /> {{ $label }}
+                </x-forms.button>
+            @endforeach
+        </div>
+    </div>
 
     @if ($opened)
-        {{-- Clicked by watch-groups.js on arrival: the card a mail linked to. --}}
+        {{-- Clicked by watch-board.js on arrival: the card a mail linked to. --}}
         <a href="#" hidden data-ak-watch-open data-ak-panel-open data-ak-panel-size="medium" data-ak-panel-url="{{ route('watch.show', $opened) }}">{{ $opened->title }}</a>
     @endif
 
@@ -66,7 +77,17 @@
         </x-slot:footer>
     </x-ui.filter-bar>
 
-    <div data-ak-filters-dim class="transition-opacity">
+    {{-- The view is this attribute alone, outside the slot: every answer of the server
+         serves both. The script runs before the columns are drawn, so a Kanban does
+         not flash as a list. --}}
+    <div data-ak-filters-dim data-ak-watch-view="list" class="transition-opacity data-[ak-watch-view=kanban]:overflow-x-auto data-[ak-watch-view=kanban]:pb-3">
+        <script>
+            (function (root) {
+                var view = null
+                try { view = localStorage.getItem('ak-watch-view') } catch (e) {}
+                root.dataset.akWatchView = ['kanban', 'list'].includes(view) ? view : (window.innerWidth >= 1024 ? 'kanban' : 'list')
+            })(document.currentScript.parentElement)
+        </script>
         <x-watch.board :filters="$filters" />
     </div>
 </x-layouts.layout>
