@@ -5,6 +5,7 @@ namespace App\View\Components\Watch;
 use App\Enums\WatchColumn;
 use App\Enums\WatchDismissal;
 use App\Enums\WatchKind;
+use App\Enums\WatchOrigin;
 use App\Models\Solution;
 use App\Models\WatchItem;
 use App\Support\Watch\SimilarItems;
@@ -31,12 +32,14 @@ class ItemPanel extends Component
     public function render(): View
     {
         $user = auth()->user();
-        $this->item->loadMissing(['owners', 'labels', 'page.notebook', 'solution', 'events.user', 'joined.page.notebook', 'joinedTo']);
+        $this->item->loadMissing(['owners', 'labels', 'page.notebook', 'solution', 'events.user', 'joined.page.notebook', 'joinedTo', 'heldBy.notebook', 'heldBy.page']);
         $canEdit = $user?->can('update', $this->item) ?? false;
 
         return view('components.watch.item-panel', [
-            'domId'      => self::DOM_ID,
-            'canEdit'    => $canEdit,
+            'domId'     => self::DOM_ID,
+            'canEdit'   => $canEdit,
+            'teachable' => $canEdit && $this->item->dismissed_reason === WatchDismissal::NotATask && $this->item->origin === WatchOrigin::Extracted
+                && $this->item->page !== null && $this->item->heldBy === null,
             'columns'    => WatchColumn::cases(),
             'dismissals' => WatchDismissal::cases(),
             'stale'      => WatchItem::query()->stale()->whereKey($this->item->getKey())->exists(),

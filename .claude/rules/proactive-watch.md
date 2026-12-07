@@ -10,6 +10,7 @@ paths:
   - "app/View/Components/Watch/**"
   - "app/Mail/WatchDigestMail.php"
   - "app/Console/Commands/WatchNotifyCommand.php"
+  - "app/Console/Commands/WatchEvaluateCommand.php"
   - "resources/views/emails/watch-digest*"
   - "resources/views/watch/**"
   - "resources/views/components/watch/**"
@@ -24,8 +25,7 @@ paths:
 
 iSol reads its own cadernos for open tasks, missing owners, expirations and
 routines, and keeps them on a board, "Acompanhamento" (`/watch`). Spec:
-`docs-and-specs/proactive-watch.md`. Coded: the reading (1a) and the board as a list
-(1b), the Kanban (1c) and the mails (1e). Not yet: rules.
+`docs-and-specs/proactive-watch.md`. Phase 1 is coded.
 
 `PageReader` (numbered, redacted lines) → `CandidateFilter` (no model) →
 `WatchExtractor` (the model) → `WatchItemValidator` → `ReconcilePage` (the board), or
@@ -52,8 +52,9 @@ routines, and keeps them on a board, "Acompanhamento" (`/watch`). Spec:
 - **Stems match at the start of a word** ("dependente" is not "pendente"). Widen
   them freely; narrow them only against the positives in the tests.
 - **The tests use a fake model.** They say what happens to an answer, not that
-  the model gives the right one. After changing the prompt, run the dry run on
-  real cadernos (the dev database usually has none) and compare with spec §1.2.
+  the model gives the right one. After changing the prompt or the model, run
+  `watch:evaluate` where the real cadernos are (the dev database usually has none): it
+  compares a new reading with the board and stores nothing.
 
 ### The board — the page owns the facts, people own the work
 
@@ -96,3 +97,15 @@ routines, and keeps them on a board, "Acompanhamento" (`/watch`). Spec:
 - **`before` present means dragged** (empty: last); absent, a move from the panel, which
   leaves the item unplaced, at the top.
 - **A filtered board still renders its empty columns**: they are where a card is dropped.
+
+### Rules ("Ensinar o iSol") — what one may not do matters more than what it does
+
+- **A rule only stops NEW cards**, of its kind, in its scope. `WatchItemValidator` checks
+  the model's `rule` mark against the rules that reading was given; a mark that does not
+  check out hides nothing.
+- **What it holds stays visible**: a card dismissed with `dismissed_by_rule_id`, listed in
+  "Regras". Never drop a held item in silence.
+- **The rules go in the user prompt.** In the system prompt they would change every page's
+  cache key.
+- **`TeachRule` asks `WatchRule::candidates()` again** for the ids of the form. A confirmed
+  item is out of reach of any rule.

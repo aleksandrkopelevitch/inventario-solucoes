@@ -3,7 +3,10 @@
 namespace App\Services\Watch;
 
 use App\Models\DocumentationPage;
+use App\Models\WatchRule;
 use App\Support\Watch\WatchSection;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 /**
  * The extraction prompt. Spec: docs-and-specs/proactive-watch.md §4.3.
@@ -105,8 +108,11 @@ class WatchPromptBuilder
         PROMPT;
     }
 
-    /** @param list<WatchSection> $sections */
-    public function userPrompt(DocumentationPage $page, array $sections): string
+    /**
+     * @param  list<WatchSection>  $sections
+     * @param  ?Collection<int, WatchRule>  $rules
+     */
+    public function userPrompt(DocumentationPage $page, array $sections, ?Collection $rules = null): string
     {
         $text = '';
 
@@ -123,6 +129,30 @@ class WatchPromptBuilder
         return "Caderno: {$page->notebook->name}\n"
             . ($solutions !== '' ? "Sistemas documentados: {$solutions}\n" : '')
             . "Página: {$page->title}\n"
+            . $this->corrections($rules ?? new Collection)
             . "\n--- INÍCIO DO TEXTO ---\n{$text}\n--- FIM DO TEXTO ---";
+    }
+
+    /**
+     * What people taught. Here and not in the system prompt, so a page no rule
+     * reaches keeps its prompt, and with it its cached reply.
+     *
+     * The model marks the item and still returns it: what a rule holds is listed,
+     * and WatchItemValidator checks the mark.
+     *
+     * @param  Collection<int, WatchRule>  $rules
+     */
+    private function corrections(Collection $rules): string
+    {
+        if ($rules->isEmpty()) {
+            return '';
+        }
+
+        $quote = fn (string $text): string => '"' . Str::limit(Str::squish($text), 200) . '"';
+
+        return "\nCorreções da equipe: textos que NÃO são um item. Se um item se encaixar em uma delas, devolva-o assim mesmo, com a chave \"rule\" e o número da correção. Na dúvida, não use \"rule\".\n"
+            . $rules->map(fn (WatchRule $rule): string => "- {$rule->id} ({$rule->kind->value}): {$rule->text} Exemplo: {$quote($rule->example)}."
+                . ($rule->counter_examples === [] ? '' : ' Não vale para: ' . implode('; ', array_map($quote, array_slice($rule->counter_examples, -5))) . '.'))->join("\n")
+            . "\n";
     }
 }

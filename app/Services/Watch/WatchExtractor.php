@@ -4,9 +4,11 @@ namespace App\Services\Watch;
 
 use App\Exceptions\WatchExtractionFailed;
 use App\Models\DocumentationPage;
+use App\Models\WatchRule;
 use App\Support\Documentation\DocumentationAgent;
 use App\Support\Documentation\ModelJson;
 use App\Support\Watch\WatchSection;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Ai\Exceptions\ProviderOverloadedException;
 use Laravel\Ai\Exceptions\RateLimitedException;
@@ -27,11 +29,12 @@ class WatchExtractor
 
     /**
      * @param  list<WatchSection>  $sections
+     * @param  ?Collection<int, WatchRule>  $rules
      * @return array<mixed>
      */
-    public function extract(DocumentationPage $page, array $sections, bool $fresh = false): array
+    public function extract(DocumentationPage $page, array $sections, bool $fresh = false, ?Collection $rules = null): array
     {
-        $prompt = $this->prompts->userPrompt($page, $sections);
+        $prompt = $this->prompts->userPrompt($page, $sections, $rules);
 
         // Keyed by everything the answer depends on. What is cached is the
         // reply to a text that was already redacted.

@@ -60,8 +60,16 @@
         </div>
     @endif
 
+    @if ($item->heldBy)
+        <p class="rounded-field bg-raised/60 px-3.5 py-2.5 text-sm text-body">Fora do painel pela regra "{{ $item->heldBy->text }}" ({{ $item->heldBy->reach() }}).</p>
+    @endif
+
+    @if ($teachable)
+        <x-watch.teach :item="$item" :filters="$filters" />
+    @endif
+
     @if ($canEdit && $item->dismissed_at)
-        <x-forms.button variant="glass" data-ak-ajax="watch-item-action" data-ak-action="{{ $to('restore') }}">Trazer de volta ao painel</x-forms.button>
+        <x-forms.button variant="glass" data-ak-ajax="watch-item-action" data-ak-action="{{ $to('restore') }}">{{ $item->heldBy ? 'Isto era uma tarefa' : 'Trazer de volta ao painel' }}</x-forms.button>
     @elseif ($canEdit && ! $item->joinedTo)
         <div>
             <p class="mb-2 text-xs font-semibold text-muted">Mover para</p>

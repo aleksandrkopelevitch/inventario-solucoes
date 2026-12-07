@@ -35,6 +35,7 @@ use App\Http\Controllers\UserController;
 use App\Http\Controllers\WatchController;
 use App\Http\Controllers\WatchNotebookController;
 use App\Http\Controllers\WatchOwnerController;
+use App\Http\Controllers\WatchRuleController;
 use App\Models\Solution;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Session\Middleware\AuthenticateSession;
@@ -371,6 +372,8 @@ Route::middleware('auth')->group(function () {
         Route::get('stale', [WatchController::class, 'stale'])->name('stale');
         Route::post('stale/{page:id}', [WatchController::class, 'stalePage'])->name('stale.page');
         Route::get('pages/{page:id}/questions/{column}', [WatchController::class, 'checklist'])->name('checklist');
+        Route::get('rules', [WatchRuleController::class, 'index'])->name('rules');
+        Route::delete('rules/{rule}', [WatchRuleController::class, 'destroy'])->name('rules.destroy');
         Route::get('notebooks', [WatchNotebookController::class, 'index'])->name('notebooks');
         Route::patch('notebooks/{notebook}', [WatchNotebookController::class, 'update'])->name('notebooks.update');
 
@@ -383,6 +386,8 @@ Route::middleware('auth')->group(function () {
             Route::post('restore', [WatchController::class, 'restore'])->name('restore');
             Route::post('keep', [WatchController::class, 'keep'])->name('keep');
             Route::post('comments', [WatchController::class, 'comment'])->name('comment');
+            Route::post('rule', [WatchRuleController::class, 'store'])->name('rules.store');
+            Route::post('rule/draft', [WatchRuleController::class, 'draft'])->name('rules.draft');
             Route::post('join', [WatchController::class, 'join'])->name('join');
             Route::post('separate', [WatchController::class, 'separate'])->name('separate');
         });

@@ -25,6 +25,7 @@ use App\View\Components\Watch\Checklist;
 use App\View\Components\Watch\FilterChips;
 use App\View\Components\Watch\ItemPanel;
 use App\View\Components\Watch\ResultsCount;
+use App\View\Components\Watch\Rules;
 use App\View\Components\Watch\StalePages;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -149,7 +150,10 @@ class WatchController extends Controller
     {
         $this->board->restore($item, $request->user());
 
-        return $this->saved('Item de volta ao painel.', $request, $item);
+        return response()->json([
+            'message'        => 'Item de volta ao painel.',
+            'updatableSlots' => [...$this->slots($request, $item), Rules::slot()],
+        ]);
     }
 
     public function keep(WatchActionRequest $request, WatchItem $item): JsonResponse

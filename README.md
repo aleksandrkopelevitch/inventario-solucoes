@@ -248,6 +248,7 @@ toda madrugada e só relê as páginas alteradas.
 php artisan watch:scan                                 # lê o que mudou e atualiza o painel
 php artisan watch:scan --notebook=amigo-leo            # um caderno (a opção pode se repetir)
 php artisan watch:notify                               # envia o e-mail do dia, se houver novidade (--weekly: o resumo da semana)
+php artisan watch:evaluate                             # relê as páginas do painel e compara, sem gravar (ao trocar modelo, prompt ou regras)
 php artisan watch:scan --dry-run                       # simulação: lê tudo e só gera um relatório
 php artisan watch:scan --dry-run --no-model            # só mede: páginas e caracteres, sem consultar o modelo
 ```
