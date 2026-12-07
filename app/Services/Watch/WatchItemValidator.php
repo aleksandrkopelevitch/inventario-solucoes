@@ -145,7 +145,7 @@ class WatchItemValidator
             period: $period,
             lastDone: $lastDone,
             owners: $this->owners->resolve($owner, $evidence, ($item['owner_is_person'] ?? false) === true),
-            status: $literal('status', 'status'),
+            status: $this->isTicked($cited, $lines) ? '✅ Concluído' : $literal('status', 'status'),
             impact: $this->quotes($item, 'impact', $lines),
             // A task's own row is the task, not how to do it.
             instructions: array_values(array_diff($this->quotes($item, 'instructions', $lines), $homeLine->isRow() ? [$homeLine->text] : [])),
@@ -153,6 +153,20 @@ class WatchItemValidator
             sourceNote: $literal('source_note', 'ressalva'),
             notes: $notes,
         );
+    }
+
+    /**
+     * Every checkbox the item cites is ticked. One that is not keeps it open: a
+     * done step quoted for context must not close the next one.
+     *
+     * @param  list<int>  $cited
+     * @param  array<int, array{WatchLine, WatchSection}>  $lines
+     */
+    private function isTicked(array $cited, array $lines): bool
+    {
+        $boxes = array_filter(array_map(fn (int $n): ?bool => $lines[$n][0]->ticked, $cited), is_bool(...));
+
+        return $boxes !== [] && ! in_array(false, $boxes, true);
     }
 
     /**

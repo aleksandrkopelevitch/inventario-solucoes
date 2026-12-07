@@ -379,6 +379,24 @@ it('discards what already happened', function () {
     expect($scan->findings)->toBe([])->and($scan->historical)->toBe(1);
 });
 
+it('knows a ticked list item is done, whatever the model says', function (string $gap) {
+    $model = fakeWatchModel(watchReply(
+        watchItem(['title' => 'Configurar a account', 'evidence' => [1, 2]]),
+        watchItem(['title' => 'Entregar a API Key', 'evidence' => [1, 4]]),
+        watchItem(['title' => 'Testar em PRD', 'evidence' => [2, 5]]),
+    ));
+
+    $scan = app(ScanPage::class)->handle(watchPage("Itens a concluir, pendentes:\n\n" . implode($gap, [
+        '- [x] Account **nova** na Digibee. Com as duas credenciais.',
+        '- [ ] API Key entregue ao time',
+        '- [ ] Teste em PRD',
+    ])));
+
+    expect(array_column($scan->findings, 'title'))->toBe(['Entregar a API Key', 'Testar em PRD'])
+        ->and($scan->closed)->toBe(1)
+        ->and($model->prompts[0])->toContain('[2] ✅ Concluído: Account nova na Digibee.')->toContain('[4] API Key entregue ao time');
+})->with(['tight list' => "\n", 'loose list' => "\n\n"]);
+
 it('leaves the phases of a project out, and nothing that expires', function () {
     fakeWatchModel(watchReply(
         watchItem(['title' => 'Realizar testes integrados', 'evidence' => [1], 'project_phase' => true]),
