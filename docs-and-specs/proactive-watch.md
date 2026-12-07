@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **draft** · revision 4 · 2026-12-07 · nothing implemented · history in §15
+Status: **draft** · revision 5 · 2026-12-07 · nothing implemented · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -53,13 +53,13 @@ The search covered every caderno, published or not. These are the findings the
 design has to handle, and they are the acceptance set (§11).
 
 **Should become open tasks.** Three pages keep a table with "Responsável" and
-"Status" columns. Together they hold **23 open items: 1 has a deadline, 7
-name exactly one person, 9 name several or one still to be confirmed, and 7 name
-only a team**:
+"Status" columns. Together they hold **23 open items: 1 has a deadline, 9
+have clear owners by the rule of §4.4, 7 name people without making clear who
+answers, and 7 name only a team**:
 
 | page | open | what it says |
 |---|---|---|
-| `arquitetura/cati-181126-servidor-pdv-mobile` § Tarefas e pendências após o CATI | 9 | Task 4, updating SIAC in production: "Prazo: **18/12/2026**", Em andamento, a prerequisite of the tax reform and of the Smart POS. Task 3: "Responsável a confirmar", although it names a person. Task 5 says "Rollout **a partir de** 07/01/2027", which is a start, not a deadline. Deadlines and starts are written in "Observações", not in a column of their own. |
+| `arquitetura/cati-181126-servidor-pdv-mobile` § Tarefas e pendências após o CATI | 9 | Task 4, updating SIAC in production: "Prazo: **18/12/2026**", Em andamento, owned by Elaine Cristina and Juciane Silva (the page was corrected on 2026-12-07), a prerequisite of the tax reform and of the Smart POS. Task 3: "Responsável a confirmar", although it names a person. Task 5 says "Rollout **a partir de** 07/01/2027", which is a start, not a deadline. Deadlines and starts are written in "Observações", not in a column of their own. |
 | `arquitetura/cati-181126-endoflow` § Tarefas para voltar ao CATI | 7 | 2 more are "✅ Resolvido" and must not enter. No deadline. Several rows name two or more people. |
 | `integracoes-cyncly/integracao-promob-supplier-portal-lsm` § Pontos em Aberto / Riscos | 7 | 1 more is resolved. Every row names a team ("TI Infraestrutura", "TI Sistemas / Cyncly") and never a person. No deadline. |
 
@@ -73,7 +73,7 @@ Amigo Leo crisis page of `produtos-digitais`.
 **Leo's own rule for an owner** is in `arquitetura/cati` § 9.2, for the
 conditions of an approval: "Dono: Uma pessoa. Nunca duas, nunca uma área" and
 "Prazo: Data, não período". This spec keeps the half that matters most, a team is
-not an owner, and allows more than one person when somebody says so: Elaine
+not an owner, and allows more than one person: Elaine
 Cristina and Juciane Silva answer together for the SIAC update (the user,
 2026-12-07).
 
@@ -144,10 +144,10 @@ masking protected values is not enough (Decision 7).
    (§4.4). A derived date ("emitido em X, validade de 1 ano") is allowed only
    when both literals are quoted, and it is shown as derived.
 3. **Owners are people, never a team.** A row that names only a team, or nobody,
-   is "Sem responsável". One that names several people, or says "a confirmar",
-   is "Responsável a confirmar", with the quoted names offered as suggestions:
-   the list on a page mixes who answers with who helps. A person picks one or
-   more of them; iSol never does.
+   is "Sem responsável". One that names only people, with nothing to tell them
+   apart, has them all as owners. One that mixes who answers with who helps ("X,
+   com Y"), or says "a confirmar", is "Responsável a confirmar", with the quoted
+   names offered as suggestions: a person picks among them, iSol never does.
 4. **A fact reaches the board and the mail without waiting for review**,
    labelled "detectado automaticamente" until somebody confirms it. What the
    user wants to avoid is a silent miss; thanks to (2), a false positive costs
@@ -212,7 +212,7 @@ A gap is not a kind. It is computed on every open item and shown as a flag:
 | flag | when |
 |---|---|
 | **Sem responsável** | no owner set, and the page names no person |
-| **Responsável a confirmar** | no owner set, and the page names people, but not exactly one the catalog knows |
+| **Responsável a confirmar** | no owner set, and the page names people, but not clearly enough to assign (§4.4) |
 | **Sem data** | no `due_at`, for a task or an expiration; no anchor, for a recurring item |
 | **Sem procedimento** | no `instructions`, for an expiration or a recurring item |
 
@@ -291,10 +291,20 @@ and inventions:
    the whole row;
 7. a date preceded by "a partir de" is not accepted as `due`.
 
-An owner is filled automatically only when `owner_literal` is exactly one
-name matching exactly one `Person`, and the evidence does not say "a confirmar"
-or "a definir". "Amauri" alone and "Elaine Cristina e Juciane Silva" become
-"Responsável a confirmar"; "TI Sistemas" becomes "Sem responsável".
+Owners are filled automatically only when `owner_literal` is nothing but full
+names, one or more, joined by "e" or a comma, each matching exactly one `Person`
+(folded), and the evidence does not say "a confirmar" or "a definir":
+
+| the page says | result |
+|---|---|
+| "Elaine Cristina" | one owner |
+| "Elaine Cristina e Juciane Silva" | two owners |
+| "Elaine Cristina e Juciane Silva, com Amauri Costa" | Responsável a confirmar: who helps is mixed in |
+| "Amauri Costa (envia o ajuste); Aleksandr Kopelevitch (atualiza…)" | Responsável a confirmar: each does a part |
+| "Amauri" | Responsável a confirmar: a first name alone |
+| "TI Sistemas" | Sem responsável |
+
+If one name in the list is not in the catalog, none is assigned.
 
 Dates without a time get 09:00 America/Sao_Paulo. A time that is written
 ("14:09 (horário de Brasília)") is kept.
@@ -586,7 +596,7 @@ panel are the same in both.
 ▸ Triagem (4)
 ▾ A fazer (2)
     Confirmar o link de pagamento        [PDV]                        Elaine Cristina            Sem data
-    Avaliar com Segurança as APIs        [EndoFlow]                   Responsável a confirmar    Sem data
+    Avaliar com Segurança as APIs        [EndoFlow]                   Amauri C. e Miguel C.      Sem data
 ▾ Em andamento (1)
     Atualizar o SIAC em produção         [PDV] [Reforma tributária]   Elaine C. e Juciane S.     18/12/2026 · 11 dias
 ▸ Aguardando terceiros (1)
@@ -699,8 +709,8 @@ write log.
   answer. The same answer with a changed date, a paraphrased evidence, a secret
   marker, a clear-text literal, an owner not in the row or "a partir de" as a
   deadline is rejected.
-- **Owner resolution**: one exact person is assigned; a team, two people, a
-  first name alone and "a confirmar" are not, and each gets the right flag.
+- **Owner resolution**: each row of §4.4's table, plus "a confirmar" in another
+  cell of the same row and a list with one unknown name.
 - **Rules**: a candidate skipped by a rule in scope is stored as a hit and gets no
   card; one skipped by an unknown, disabled, out-of-scope or wrong-kind rule gets
   its card; switching a rule off brings its items back; "Isto era uma tarefa"
@@ -770,6 +780,8 @@ documentation and worked on by its editors.
 
 ## 15. Revision history
 
+- **r5, 2026-12-07.** A cell that names only people assigns all of them (§4.4);
+  r4 allowed several owners but still asked about every pair. Counts redone.
 - **r4, 2026-12-07.** Corrections teach rules, kept in the database (§4.6, §8.6).
   An item can have more than one owner. "Triagem" is the first column. Detection
   of clear-text credentials gains a rule by context, after measuring that
