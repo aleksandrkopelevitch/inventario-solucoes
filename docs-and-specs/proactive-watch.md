@@ -1,0 +1,786 @@
+# Proactive iSol — what expires, what has no owner, what is still open
+
+Status: **draft** · revision 4 · 2026-12-07 · nothing implemented · history in §15
+
+Today iSol only answers when it is asked. This spec has it read its own
+documentation and catalog, and speak first about:
+
+- **open tasks** that the pages list as pending, with or without a deadline;
+- **missing owners**: a task, a credential or a solution nobody answers for;
+- **expirations**: credentials, client secrets, certificates and contracts,
+  announced ahead of time with what the page says to do and whom to call;
+- **recurring tasks** a person must perform, announced before they are due.
+
+Open tasks and missing owners are the core, beside expirations (the user's
+call, 2026-12-07). Everything lands on one screen, **"Acompanhamento"**, seen as
+a Kanban board or as a grouped list (§8), and phase 1 also mails it to
+`aleksandr.kopelevitch@leomadeiras.com.br` (§7).
+
+**Out of scope: integrations that stop working.** Refused calls, silent
+schedules and execution errors belong to the **Log Analyzer**, another Leo
+project that will be added to iSol later. §9.1 keeps the one seam it needs.
+
+The rule that shapes the design comes from the request itself: **nothing is
+invented.** Every extracted item carries a verbatim quote from a page, and a
+date, a period or an owner that is not written in that quote is rejected before
+it is stored (§4.4). When iSol still gets one wrong, "Não é tarefa" on the card
+teaches it a rule (§4.6).
+
+---
+
+## 1. Where we start
+
+### 1.1 In the code
+
+| piece | today |
+|---|---|
+| mail | works in production; one precedent, `DigibeeSessionExpiredMail` (queued, Markdown), with its recipients in `services.digibee.monitor.session_alert_to` |
+| scheduler | `routes/console.php`, runs as `www-data`; every entry uses `onOneServer()->withoutOverlapping()->runInBackground()` |
+| LLM | `laravel/ai`, configured through `services.documentation_ai` (Gemini Flash today) |
+| section text | `DocumentationSearchService` keeps, per caderno, one entry per H1–H3 section with its anchor, trail and text split into **prose / table / code** buckets, built from the RENDERED html, so a protected value shows as a lock |
+| secrets | `SecretText::mask()` is the rule for every surface that hands a page's text to somebody (`docs-secrets.md`) |
+| catalog | `Solution` has `criticality` and `contract_status` (Contratado / Sem contrato / Cartão / Sem informação) but **no contract dates**; `person_solution.role` ∈ technical, business, manager, support, key_user, vendor_contact; `vendor_company_id` |
+| people | `Person` is the catalog record, linked to an account by `people.user_id`; an owner is a `Person`, since most owners have no iSol account |
+| access | a level per `AccessModule` (`canView()` / `canEdit()`); `ModuleAccessCrawlTest` requires every new GET route to be mapped |
+| board UI | no Kanban or drag library. Native drag handles exist in `docs-tools/cards.js` and `tabs.js`; per-viewer preferences use `localStorage` (`solutions-sheet.js`); details open in `#side-panel` |
+| literals | `LiteralVault` detects opaque tokens written in clear text, by shape or by length and entropy. It is tuned to leave identifiers alone and misses many API keys: of 2,000 random keys shaped like Cyncly's (base64 of a UUID), it caught 707 |
+| Digibee | the server's "Sessão Digibee" (`DigibeeMonitorSession.expires_at`) reads production executions and logs; `ServerSession::alarm()` mails only AFTER it lapses |
+| times | stored UTC, shown in `app.display_timezone` = America/Sao_Paulo |
+
+### 1.2 In the documentation (read through the MCP on 2026-12-05 and 2026-12-07)
+
+The search covered every caderno, published or not. These are the findings the
+design has to handle, and they are the acceptance set (§11).
+
+**Should become open tasks.** Three pages keep a table with "Responsável" and
+"Status" columns. Together they hold **23 open items: 1 has a deadline, 7
+name exactly one person, 9 name several or one still to be confirmed, and 7 name
+only a team**:
+
+| page | open | what it says |
+|---|---|---|
+| `arquitetura/cati-181126-servidor-pdv-mobile` § Tarefas e pendências após o CATI | 9 | Task 4, updating SIAC in production: "Prazo: **18/12/2026**", Em andamento, a prerequisite of the tax reform and of the Smart POS. Task 3: "Responsável a confirmar", although it names a person. Task 5 says "Rollout **a partir de** 07/01/2027", which is a start, not a deadline. Deadlines and starts are written in "Observações", not in a column of their own. |
+| `arquitetura/cati-181126-endoflow` § Tarefas para voltar ao CATI | 7 | 2 more are "✅ Resolvido" and must not enter. No deadline. Several rows name two or more people. |
+| `integracoes-cyncly/integracao-promob-supplier-portal-lsm` § Pontos em Aberto / Riscos | 7 | 1 more is resolved. Every row names a team ("TI Infraestrutura", "TI Sistemas / Cyncly") and never a person. No deadline. |
+
+`integracoes-digibee/analise-split-sap-e-viasoft` § 5 has six more, from a
+meeting on 14/05/2026, two of them owned only by "Time"; they may be stale. Seen
+only as search hits, to be read during calibration: the action plan in
+`arquitetura/cati-260826-jornada-de-fabrica-cortecloud`, and the open points in
+`freshdesk-integracoes`, `integracoes-access-one`, `integracao-inobag` and the
+Amigo Leo crisis page of `produtos-digitais`.
+
+**Leo's own rule for an owner** is in `arquitetura/cati` § 9.2, for the
+conditions of an approval: "Dono: Uma pessoa. Nunca duas, nunca uma área" and
+"Prazo: Data, não período". This spec keeps the half that matters most, a team is
+not an owner, and allows more than one person when somebody says so: Elaine
+Cristina and Juciane Silva answer together for the SIAC update (the user,
+2026-12-07).
+
+**Should alert (expirations with a date):**
+
+| page | what it says |
+|---|---|
+| `amigo-leo/amigo-leo` § Autenticação e renovação de tokens | SendClientB Bearer token, PRD and HML, "válido até **01/12/2027 14:09**". Steps: open an RD with Devpartner ahead of time; change the SAP header and the Digibee account `api-key-amigo`, then redeploy `zfl-cadastro-amigo-leo`. The page's own history: the previous tokens expired on 28/11/2026 15:47, and the failure showed in SAP only as "An internal error occurred". |
+| `endoflow/infraestrutura-entrega-e-seguranca` § Segredos e configuração | "O segredo do cliente do Entra ID expira em **24/11/2027** (alegação do repositório)". The page says nothing about how to renew it. |
+
+**Should alert (recurring human tasks):**
+
+| page | what it says |
+|---|---|
+| `amigo-leo/amigo-leo` | "A cada 6 meses, o Marketing (Edna) passa um excel pro SAP (Matheus Heoloany)…". There is a period but **no anchor date**. |
+
+**Should enter with something missing (§3.2):**
+
+| page | what it says |
+|---|---|
+| `pdv-online/visao-as-is` § 9.4 | S-01: "Onde ficam os certificados digitais (um por CNPJ de loja…) e o CSC de cada UF; **quem renova**", still to be confirmed with Fiscal / CTech. These certificates sign every NFC-e. |
+| `integracoes-cyncly/…` § Pontos em Aberto | item 7 "Definir política de rotação das API Keys", 🔵 A iniciar; the API key section asks for "rotação periódica" without a period. |
+| `produtos-digitais/…leoplan-by-cortecloud-tech-integracoes` § 14 | "rotação trimestral" of the Cortecloud credentials, written as a **recommendation**. |
+| `endoflow/infraestrutura-entrega-e-seguranca` | HTTPS ends "com o certificado coringa da Leo", but no page gives that certificate's expiry date. |
+
+**Must NOT alert. These are the negative examples the prompt and the tests
+carry:**
+
+| page | why not |
+|---|---|
+| `allstrategy` "auth_token expira em 30 segundos"; `integracao-inobag` `ExpiresAt` / refresh token; `freshdesk-integracoes` links "validade de 15 minutos" | runtime lifetimes a pipeline renews by itself |
+| `lmp` `"ExpirationDate": "06/2025"`; `freshdesk-integracoes` `"dataExpiracao": "2026-06-30"` | sample payloads (code bucket) |
+| `dados-bigquery-gcp` / `google-cloud-platform-gcp` columns `DT_VALIDADE`, `dVenc`, `datven`… | field descriptions in a data catalog |
+| `integracoes-leo-360` "prazo de expiração da cotação" (24 h) | a business rule, in a caderno marked "Inativo / Histórico" |
+| `accessone-iam` "Rotação periódica obrigatória conforme política interna" | end-user password policy with no period |
+| `digibee-documentacao-da-plataforma` "session will expire every 60 days" | the vendor's product documentation |
+| `amigo-leo` jobs ZCSCRMR0012 (03h30), _REPROC (5h), ZCSCRMR0011 (every 30 min) | machine schedules, not human tasks. Watching them run is the Log Analyzer's job. |
+| "dependente", "independente"; the Freshservice status "Pendente Fornecedor"; status columns in data catalogs | the stem "pendente" without any open work behind it |
+| rows marked "✅ Resolvido", "Concluído", "Feito" | closed work |
+| `rascunho` "Rotina de Acompanhamento FinOps — Trimestral" | a template in a draft caderno |
+
+**The word "contrato".** Of its 344 hits, nearly all mean an API contract
+(payloads, SOAP). Commercial contract dates do not exist in the published base
+nor in the catalog. Contracts therefore enter through manual items (§6.3),
+not through extraction.
+
+**The catalog.** Of 86 solutions, only 13 have a criticality. SAP S/4HANA, SVL
+and Digibee have none, so a check limited to "critical solutions" would skip
+the ones that matter most. How many solutions have no responsible person was
+not counted; `watch:scan --dry-run` will print it.
+
+**Clear-text credentials.** The published Cyncly page showed API keys, production
+included, in a table and in a cURL example, outside `{% secret %}`. They were
+protected on 2026-12-07, but nothing stops the next page from doing the same, so
+masking protected values is not enough (Decision 7).
+
+## 2. Decisions
+
+1. **The documentation owns the facts; the board owns the work.** The quote,
+   the date and the status written on a page come from the page, and only
+   editing the page changes them. The column, the owner, the labels and the
+   order belong to the board, and a rescan never overwrites them. When the two
+   disagree, the card says so (§4.5).
+2. **No date, period or owner exists unless it is written in the quoted
+   evidence or set by a person.** The model must return a verbatim excerpt. PHP
+   checks that the excerpt is in the text the model was given, parses the date
+   or period FROM THE EXCERPT, and refuses the item if the model's value differs
+   (§4.4). A derived date ("emitido em X, validade de 1 ano") is allowed only
+   when both literals are quoted, and it is shown as derived.
+3. **Owners are people, never a team.** A row that names only a team, or nobody,
+   is "Sem responsável". One that names several people, or says "a confirmar",
+   is "Responsável a confirmar", with the quoted names offered as suggestions:
+   the list on a page mixes who answers with who helps. A person picks one or
+   more of them; iSol never does.
+4. **A fact reaches the board and the mail without waiting for review**,
+   labelled "detectado automaticamente" until somebody confirms it. What the
+   user wants to avoid is a silent miss; thanks to (2), a false positive costs
+   one card and one "Descartar". A **recommendation** or an **open question**
+   also gets a card, in "Triagem", but it has no deadline alerts until a person
+   confirms it.
+5. **Instructions and contacts are QUOTED or LOOKED UP, never written.** "O
+   que fazer" is a list of excerpts from the page plus the link to the section.
+   "Quem acionar" is (a) the names the excerpts mention, resolved against the
+   catalog by exact folded match, or else kept as quoted text, plus (b) the
+   catalog's people and vendor for the caderno's solutions. When the page has
+   no procedure, the card says so.
+6. **Scans happen when a page changes, and prose and tables are read, not
+   code.** A page is read again only when its masked content hash changes, so
+   an unchanged page cannot change its answer between two runs. Skipping the
+   code bucket removes the sample payloads of §1.2 before any model sees them.
+7. **The model never sees a credential, protected or not.** `SecretText::mask()`
+   runs first, then `LiteralVault`'s detection, then a rule by CONTEXT that the
+   vault lacks: a token of 16 or more characters, with letters and digits, whose
+   line, table row or column header names a key, token, secret or password is
+   redacted whatever its entropy. It may redact too much, which costs nothing
+   here, because this text is only read for dates and tasks. An excerpt holding either marker is refused. Finding such a
+   literal raises a card of its own, "Credencial em texto aberto na página",
+   which names the page and section and never the value.
+8. **Columns say where the work is; labels say what it is about.** An item is in
+   exactly one column and has any number of labels. Neither ever sets the other.
+9. **One digest a day, sent only when there is something new; one summary a
+   week, always sent.** The Monday mail goes out even when nothing is due, so
+   it doubles as the watcher's heartbeat.
+10. **Each caderno can be switched on or off**, whether or not it is published
+    (Q1), so admins can silence the ones that only add noise.
+11. **Corrections become rules in the database, written with a person and
+    visible in what they hide** (§4.6). Nothing is learned silently, and no rule
+    hides an item without leaving a trace.
+
+## 3. What is watched
+
+### 3.1 Kinds
+
+| kind | example | deadline alerts |
+|---|---|---|
+| `task` | a pending row in a table, a point "em aberto", a commitment with a date | when it has a date |
+| `expiration` | token, client secret, certificate, contract end | yes, once it has a date |
+| `recurring` | "a cada 6 meses o Marketing envia…" | once it has an anchor, from the page or from a person |
+| `ownerless_solution` | an active solution with no person in the roles technical, manager or support | no; computed from the catalog, no model |
+| `exposed_literal` | a credential in clear text on a page | no; mailed once, at the top of the next digest |
+
+Every item also records a `statement_type`: `fact`, `recommendation`,
+`open_question` or `historical`. A `historical` statement ("Os tokens anteriores
+venceram em 28/11") and a row already closed when first seen are discarded.
+
+`ownerless_solution` covers every ACTIVE solution whatever its criticality,
+because criticality is mostly empty (§1.2). To keep 86 solutions from flooding
+the board, these are **one card per board, not one per solution**: "N soluções
+ativas sem responsável", whose panel lists them with a link to each. It closes
+itself at zero.
+
+### 3.2 What is missing
+
+A gap is not a kind. It is computed on every open item and shown as a flag:
+
+| flag | when |
+|---|---|
+| **Sem responsável** | no owner set, and the page names no person |
+| **Responsável a confirmar** | no owner set, and the page names people, but not exactly one the catalog knows |
+| **Sem data** | no `due_at`, for a task or an expiration; no anchor, for a recurring item |
+| **Sem procedimento** | no `instructions`, for an expiration or a recurring item |
+
+Filling the gap clears the flag. An owner is set on the card; a date or a
+procedure on the page, or on the card when the page cannot hold it.
+
+## 4. Extraction
+
+### 4.1 Scope
+
+Pages in cadernos with `notebooks.watch_enabled = true` whose masked content
+hash differs from the last successful scan (`watch_page_scans`). A failed scan
+is retried the next day even with the same hash.
+
+### 4.2 Pre-filter (PHP, no model)
+
+Each page's index sections (prose + table buckets) are matched against
+stems for open work (`pendente`, `pendênc`, `em aberto`, `a definir`,
+`a confirmar`, `a iniciar`, `em andamento`, `em análise`, `aguardando`), for
+tables whose header has both a responsible and a status column, and for
+expiration, validity and periodicity: `expir`, `venc`, `validade`,
+`válid`, `renov`, `rotaç`, `prazo`, `a cada`, `diari`, `semanal`, `mensal`,
+`trimestr`, `semestr`, `anual`, `todo dia`, `toda segunda`…, plus date
+literals (`dd/mm/aaaa`, ISO, "dezembro de 2027"). A page with no candidate
+section is recorded as `skipped` and costs nothing. Only the candidate sections
+and their trails go to the model, with the page title and the caderno's
+solutions for context.
+
+The list is in `config/watch.php`, along with a test that each §1.2 positive
+passes the filter. That test exists because the cost of the filter is a miss,
+and a miss is the thing this feature is for.
+
+### 4.3 The model's contract (structured output)
+
+One call per page. The PT-BR prompt states the rules, and the §1.2 negatives
+are included as examples:
+
+- extract only what the text states; a section that states nothing returns `[]`;
+- each item has `kind`, `statement_type`, `title` (PT-BR, ≤ 80 chars),
+  `evidence` (verbatim, ≤ 400 chars; for a table, the whole row, which the
+  screen and the mail shorten), `due` (literal + ISO) or `period`
+  (literal + `{every, unit}`), optional `anchor` (literal + ISO), for a task
+  `source_status` (verbatim: "Em andamento", "🔴 Pendente") and `owner_literal`
+  (verbatim, exactly as the cell has it),
+  `impact` (verbatim excerpts saying what stops if it fails, may be empty),
+  `instructions` (verbatim excerpts), `mentioned_contacts` (verbatim names or
+  teams), `section_anchor`, and `source_note` when the page qualifies its own
+  claim ("alegação do repositório", "[Inferência]");
+- one item per table row. A row marked as done comes back with `closed: true`:
+  it can close an item that exists (§4.5) and never creates one;
+- "a partir de" is a start, not a deadline: it goes in the evidence, never in
+  `due`;
+- leave out lifetimes a system renews by itself, sample payloads, field and column
+  descriptions, business rules about customers' documents, the vendor's product
+  behaviour and past events;
+- never compute a date that is not written, except emission + validity with
+  both quoted (`derived: true`).
+
+### 4.4 The validator (PHP, deterministic: the anti-invention guard)
+
+An item is stored only if all of these hold. Every rejection is kept in
+`watch_page_scans.rejections` so the prompt can be tuned against real misses
+and inventions:
+
+1. `evidence` and every `impact` and `instructions` excerpt, after whitespace and Unicode
+   normalization, are substrings of the section text that was sent;
+2. the date or period, parsed by OUR parser from `evidence` (PT-BR months,
+   `dd/mm/aaaa`, `dd/mm/aaaa hh:mm`, ISO, "a cada N dias|semanas|meses|anos",
+   "diariamente", "semestral"…), equals the model's value;
+3. no excerpt contains a `[[SECRET-` marker or a redacted literal, and the
+   detection of Decision 7 finds nothing in it (a second look, on the way out);
+4. `kind`/`statement_type`/`section_anchor` are valid, and the anchor exists on
+   the page;
+5. a `derived` date has both literals in its evidence;
+6. `owner_literal` and `source_status` are in the evidence, which for a table is
+   the whole row;
+7. a date preceded by "a partir de" is not accepted as `due`.
+
+An owner is filled automatically only when `owner_literal` is exactly one
+name matching exactly one `Person`, and the evidence does not say "a confirmar"
+or "a definir". "Amauri" alone and "Elaine Cristina e Juciane Silva" become
+"Responsável a confirmar"; "TI Sistemas" becomes "Sem responsável".
+
+Dates without a time get 09:00 America/Sao_Paulo. A time that is written
+("14:09 (horário de Brasília)") is kept.
+
+### 4.5 Reconciliation
+
+An item's identity is `fingerprint = page_id + kind + folded subject` (e.g.
+"token sendclientb prd"; for a table row, its task text). The row number is not
+used, because rows are reordered. On a rescan:
+
+| the page now says | the board does |
+|---|---|
+| the same | nothing |
+| a new date for an expiration or a recurring item | closes the current cycle in "Concluído" ("renovação registrada") and opens the next one, inheriting owners, labels and confirmation |
+| a new deadline for a task | updates the card, logs "prazo alterado na página", and restarts its thresholds |
+| the row is done | moves the card to "Concluído", logged as done by the documentation |
+| the item is gone | flags the card "Sumiu da página" and stops its deadline alerts; a person concludes or dismisses it |
+| still open, but the card is in "Concluído" | leaves the card there, flagged "Página ainda não atualizada", with a link to the editor |
+| a dismissed item, unchanged | nothing; it stays dismissed, with or without a rule |
+
+A reworded row is the known weak spot: it looks like one item gone and one new.
+When exactly one of each appears in the same section in the same scan, the new
+card takes over the old one's column, owners and labels, and the log records it.
+
+### 4.6 Learning from corrections
+
+**The gesture.** "Descartar" asks why: **Não é tarefa**, Já foi resolvido, Não se
+aplica mais, Duplicado. The last three are about this item and teach nothing.
+"Não é tarefa" (on an expiration, "Não é um vencimento") dismisses the card at
+once and offers **"Ensinar o iSol"**:
+
+1. The person says why in one sentence: "isso é status de chamado do
+   Freshservice, não uma pendência nossa".
+2. The model drafts a rule from the sentence and the quote, in PT-BR, with a
+   suggested scope: **esta página**, **este caderno** or **toda a documentação**.
+3. iSol shows what the rule would do: "Esta regra também tiraria estes 4 itens do
+   painel", listed. This is one model call over the open items in scope.
+4. The person edits, unticks what should stay, and saves. The ticked items are
+   dismissed by the rule, and an unticked one is kept with the rule as a
+   counter-example.
+
+Skipping "Ensinar o iSol" is fine: the item stays dismissed (§4.5), and only
+similar ones may come back.
+
+**How a rule acts.** Active rules in scope are added to the extraction prompt,
+each with its id, its quote and its counter-examples. The model does not drop a
+candidate in silence: it returns it under `skipped`, with the rule's id and the
+evidence. PHP then checks that the rule is active, in scope and covers that
+`kind`. If any check fails, the item goes to the board as usual. A rule covers
+only the kind it was taught on, so "não é tarefa" can never hide an expiration,
+and no rule can hide an `exposed_literal`.
+
+**How a bad rule is noticed.** The fear here is a rule that is too broad and hides
+real work. Each item held back is stored, and the **"Regras"** tab shows every
+rule with its author, scope, count and the items it held. "Isto era uma tarefa"
+on one of them puts it on the board and saves it as a counter-example. The
+Monday mail gives the week's count. Switching a rule off brings back what it was
+holding.
+
+**Who.** An Editor of the documentation teaches rules for a page or a caderno; a
+rule for the whole documentation needs an admin.
+
+**When pages are read again.** A new rule needs no rescan, since step 3 already
+dealt with the open items. Switching one off re-queues only the pages where it
+held something.
+
+**Why the database and not a Markdown file.**
+
+| | database | Markdown in the repo | Markdown page in a caderno |
+|---|---|---|---|
+| who changes it | an editor, on the card | a developer, with a deploy | an editor, by hand |
+| scope, author, on/off per rule | yes | by convention | by convention |
+| shows what each rule hid | yes | no | no |
+| preview before it takes effect | yes | no | no |
+
+The rules are still plain sentences, and "Regras" can copy them as Markdown. The
+general rules of §4.3 stay in the code's prompt, since they change with it.
+
+**What this is not.** The model is not trained. It reads the rules on every scan,
+so a rule works from the next scan on and stops when it is switched off. Rules
+lower the error rate and do not bring it to zero. To see the effect, every
+confirmed item and every "Não é tarefa" is also a labelled example:
+`watch:evaluate` replays them against the current prompt, rules and model and
+lists what changed. It is run before changing any of the three.
+
+At most 40 active rules reach one prompt, the narrowest scopes first. Past that,
+"Regras" asks for similar ones to be merged.
+
+## 5. Data
+
+### `watch_items`
+
+| column | |
+|---|---|
+| `kind` | enum `WatchKind` (§3.1) |
+| `statement_type` | enum: fact, recommendation, open_question |
+| `origin` | enum `WatchOrigin`: extracted, computed, manual (later: log_analyzer, §9.1) |
+| `column` | enum `WatchColumn` (§8.1) |
+| `position` | order inside the column |
+| `owner_literal`, `source_status` | what the page says, verbatim |
+| `title` | PT-BR |
+| `fingerprint` | unique among live items |
+| `due_at` / `due_precision` | datetime UTC; minute, day or month |
+| `recurrence`, `anchor_at` | `{every, unit}`; last or next known occurrence |
+| `lead_days` | json override of the default thresholds, nullable |
+| `documentation_page_id` | `constrained()->nullOnDelete()`; null for manual and computed items |
+| `section_anchor`, `evidence`, `impact`, `instructions`, `mentioned_contacts`, `source_note`, `derived` | as extracted |
+| `solution_id` | nullable, `constrained()->nullOnDelete()` |
+| `previous_item_id` | the cycle this one follows, nullable |
+| `page_state` | enum: in_sync, vanished, still_open |
+| `page_hash`, `model` | what was read, with what |
+| `confirmed_by`, `confirmed_at`, `dismissed_at`, `dismissed_reason` (enum, §4.6), `dismissed_note`, `dismissed_by_rule_id`, `snoozed_until`, `completed_at` | review |
+
+Indexes `(column, position)` and `(column, due_at)`. `$fillable` excludes
+`column` and the review columns: they change through Actions, which
+also write the log.
+
+### The other tables
+
+- **`watch_item_person`**: the owners, one or more; unique per pair, both sides
+  `constrained()->cascadeOnDelete()`.
+- **`watch_rules`**: `text` (PT-BR), `kind`, `scope` (page, notebook, all),
+  `notebook_id` / `documentation_page_id` (nullable, `cascadeOnDelete`),
+  `example_evidence`, `counter_examples` (json), `source_item_id`, `created_by`,
+  `disabled_at`, `disabled_by`.
+- **`watch_rule_hits`**: `watch_rule_id`, `documentation_page_id`,
+  `section_anchor`, `title`, `evidence`, `fingerprint`, `last_seen_at`; unique
+  `(watch_rule_id, fingerprint)`. What each rule is holding back.
+- **`watch_labels`**: `name` (unique, folded), `color` (from a fixed palette).
+  Pivot `watch_item_label`, unique per pair.
+- **`watch_item_events`**: `watch_item_id`, `user_id` (null when iSol did it),
+  `type` (detected, moved, owner_set, label, date_changed, dismissed, completed,
+  comment…), `data` json. The history in the card's panel, and the source of
+  the metrics.
+- **`watch_page_scans`**: `documentation_page_id` (unique), `content_hash`,
+  `scanned_at`, `outcome` (skipped, none, items, failed), `item_count`,
+  `rejections` (json), `error`, `model`.
+- **`watch_alerts`**: `watch_item_id`, `threshold` (`d90`… `d0`,
+  `overdue:2026-12-07`, `new`, `exposed`), `sent_at`; unique
+  `(watch_item_id, threshold)`. It makes the mail say each thing once.
+- **`notebooks.watch_enabled`**: boolean, default true, not in `$fillable`.
+
+Each is its own migration.
+
+## 6. Contacts, instructions, manual items
+
+### 6.1 "Se vencer" and "O que fazer"
+
+"Se vencer" opens each alert, because it is what lets a non-technical reader
+decide how urgent the line is. It shows the `impact` excerpts. With none, it
+shows the linked solution's name and criticality from the catalog, or is left
+out. It is never written by the model. A manual item has a free-text field for it.
+
+"O que fazer" shows the `instructions` excerpts, in page order, then "Ler na documentação" linking
+to `/docs/{caderno}/{page}#{anchor}` (or the editor's URL for an unpublished
+caderno). With no excerpt: "A página não descreve como renovar. Vale
+registrar o procedimento lá." The second sentence is a nudge toward fixing the
+gap (Decision 1).
+
+### 6.2 "Quem acionar"
+
+1. `mentioned_contacts` resolved by exact folded name against `people` and
+   `companies` (`whereFolded()`); a person shows name, company, e-mail and
+   phone from the catalog. An unresolved name stays as the quoted text ("Devpartner
+   (via RD)").
+2. "Responsáveis no catálogo": for the caderno's solutions, people with roles
+   support, vendor_contact, technical and manager, plus the vendor company.
+   For Amigo Leo that means `devpartner-amigo-leo` and its vendor.
+3. If both are empty, the mail says so: "Nenhum responsável cadastrado".
+   The solution then counts in the `ownerless_solution` card (§3.1).
+
+These are people to CALL. The card's owner is the person who answers for the
+work, and is never filled from this list.
+
+### 6.3 Manual items (contracts, and anything else)
+
+"Novo item" on the board and "Adicionar prazo" on a solution's page create an
+item: kind, title, owners, date or period, solution, labels, instructions (free
+text), contacts (catalog pickers). Manual items are the only way commercial
+contracts get in, because their dates live nowhere in the base (§1.2). They are
+marked as manual on the card and in every mail.
+
+## 7. Alerts
+
+### 7.1 Thresholds (config, per kind)
+
+- expiration: 90, 60, 30, 14, 7, 1, 0 days; then once a week while overdue
+- task with a date: 14, 7, 1, 0 days; then once a week while overdue
+- recurring: 7, 1, 0 days; then once a week while overdue, at most 4 times,
+  until "Concluído"
+
+A threshold already past when an item is first detected is not replayed; only
+the nearest one is mailed. A task due on 18/12 and first found on 07/12
+says "vence em 11 dias" once, then follows the schedule from 7.
+
+Items without a date have no thresholds. They are announced once, when they
+appear, and then counted every Monday for as long as they stay open.
+
+### 7.2 Mails (PT-BR, `ShouldQueue`, Markdown)
+
+- **Daily, 08:00 BRT** (`watch:notify`), only with something new. Sections:
+  Credencial exposta · Vencidos · Vence em até 7 dias · Próximos · **Novas
+  tarefas em aberto** · **Novos itens sem responsável**. Subject:
+  `[iSol] Atualizar o SIAC em produção vence em 7 dias, e mais 3 itens`.
+- **Weekly, Monday 08:00 BRT**, always sent. It opens with the numbers (em
+  aberto, sem responsável, sem data, vencidos, concluídos na semana, each with
+  last week's), then **Sem responsável** and **Responsável a confirmar**, oldest first; **Parados**: tasks whose
+  card and page have not changed for 30 days; what is due in 90 days; "Triagem";
+  items flagged by reconciliation; how many items the rules held back (§4.6);
+  pages that failed to scan.
+
+Each list shows at most 10 items and links to the board with the same filter
+applied. The first mail after the backfill is a weekly one: the backlog arrives
+as counts and top tens, not as 30 "new" lines.
+
+A line has the title, owner or "Sem responsável", date and days left, the
+evidence quote and links to the page and to the card. Expirations also have "Se
+vencer", "O que fazer" and "Quem acionar".
+
+Recipients come from `services.watch.mail_to` (`WATCH_MAIL_TO`, comma-separated,
+like `DIGIBEE_SESSION_ALERT_TO`). Phase 1 sets it to
+`aleksandr.kopelevitch@leomadeiras.com.br`. Owners are not mailed in phase 1
+(§9.4).
+
+### 7.3 Schedule (UTC, beside the existing entries)
+
+| command | when | why then |
+|---|---|---|
+| `watch:scan` | daily 05:15 | after `documentation:search-warm` (04:00) so the index is warm, and after the Sunday Digibee import |
+| `watch:notify` | Tuesday to Sunday 11:00 (08:00 BRT) | start of the day |
+| `watch:notify --weekly` | Monday 11:00 | heartbeat and review; it includes the day's news, so Monday sends one mail |
+
+`watch:scan` dispatches one queued `ScanPageForWatchItems` per changed page
+(`$tries = 3`, `backoff() = [60, 300, 900]`, a `$timeout` under
+`retry_after`, rate-limited against the LLM). It then recomputes the catalog card and moves
+items between columns by date (§8.1). It also takes `--notebook=`,
+`--page=`, `--force` and **`--dry-run`**, which prints what would be stored and
+rejected and writes nothing. That is how the prompt is calibrated before any
+mail goes out.
+
+## 8. Screen "Acompanhamento"
+
+One data set, two views, at `/watch`, with its entry in the rail. Reading needs
+`canView(Documentation)`, since a card quotes pages that level already reads;
+moving, assigning, labelling and creating need `canEdit(Documentation)`; the
+"Cadernos acompanhados" tab is admin-only.
+
+### 8.1 Columns
+
+| column | what is in it | how an item gets there |
+|---|---|---|
+| **Triagem** | detected, waiting for a person to look | recommendations, open questions, exposed credentials, the catalog card, undated facts that name no person |
+| **Programado** | nothing to do yet | dated items beyond their first threshold (the Amigo Leo token, until 90 days before) |
+| **A fazer** | should be started | `watch:scan` moves items here from Programado at the first threshold; new facts that name a person or have a near date |
+| **Em andamento** | somebody is on it | by hand; on detection, when the page says "Em andamento" or "Em análise" |
+| **Aguardando terceiros** | stopped on a vendor or another area | by hand; on detection, when the page says "Aguardando" |
+| **Concluído** | done | by hand or by the documentation (§4.5); shows the last 30 days |
+
+On detection, a recommendation or an open question always goes to Triagem. For a
+fact, the status written on the page decides first, then the date, then whether
+anybody is named.
+
+The set is fixed in phase 1, because the schedule and the reconciliation move
+items between them. iSol moves an item by itself only from Programado to A fazer
+and into Concluído; every other move is a person's.
+
+Dragging to **Em andamento** without an owner opens the panel on the owners
+field first. An item detected as in progress on the page does enter without one,
+flagged. "Descartar" (reason required, §4.6) is an action, not a column; dismissed
+items are reachable through a filter.
+
+### 8.2 Kanban and list
+
+A switch at the top, **Kanban | Lista**, remembered per viewer in `localStorage`,
+with the server rendering whichever `?view=` asks. Filters, search and the
+panel are the same in both.
+
+- **Kanban**: a column per state with its count. A column can be collapsed to a
+  narrow strip; Triagem, Programado and Concluído start that way, so the three
+  working columns fit a laptop. A card has the title, labels, owners, date with
+  days left, the flags of §3.2 and caderno › página.
+- **Lista**: each column name becomes a **collapsible group** with its count,
+  and its items are the rows under it, as sub-tasks. Row columns: title, labels,
+  owner, date, origin. Groups follow the board's order; collapsed groups are
+  remembered per viewer. Dragging a row to another group is the same move as
+  dragging a card.
+
+```
+▸ Triagem (4)
+▾ A fazer (2)
+    Confirmar o link de pagamento        [PDV]                        Elaine Cristina            Sem data
+    Avaliar com Segurança as APIs        [EndoFlow]                   Responsável a confirmar    Sem data
+▾ Em andamento (1)
+    Atualizar o SIAC em produção         [PDV] [Reforma tributária]   Elaine C. e Juciane S.     18/12/2026 · 11 dias
+▸ Aguardando terceiros (1)
+```
+
+Every drag has an equivalent without a mouse: a "Mover para" select in the panel
+and on the row. On a phone the list is the default, and the board scrolls one
+column at a time.
+
+### 8.3 Labels
+
+Created and coloured by editors, any number per item, the same set in both
+views: a project ("Reforma tributária"), an area ("Fiscal"), a vendor. They
+filter; they never move an item or change an alert. The kind and the flags of
+§3.2 are **not** labels: iSol computes them, so nobody can remove "Sem
+responsável" without setting an owner. They sit in the same filter bar, in a
+group of their own.
+
+### 8.4 Filters and the panel
+
+Filters: kind, what is missing, label, owner, caderno, solution, horizon
+(vencidos / 30 / 90 dias), origin. Two one-click ones stay visible with their
+counts: **Sem responsável** (both owner flags) and **Vencidos**. The URL carries the filter, so a
+mail can link to it.
+
+A card opens in `#side-panel`: the quote and its link, source status and source
+owner as written, "Se vencer", "O que fazer", "Quem acionar", owners picker, one
+or more people (the quoted names that resolve to a `Person` come first; a missing person can be
+created there by a catalog Editor), labels, date, "Mover para", comments and the
+history. Actions: **Confirmar**, **Adiar**, **Descartar**, **Definir
+referência** (recurring), **Corrigir na página** (opens the editor at the
+section). Each is an Action behind a Form Request, answering with
+`updatableSlots`.
+
+A move sends the item, the target column and its new neighbour; the server
+computes `position` and answers with the two affected columns. Two people moving
+the same card: the last move wins and both are in the history.
+
+### 8.5 "Cadernos acompanhados"
+
+Each caderno's `watch_enabled`, last scan, outcome and rejection count.
+
+### 8.6 "Regras"
+
+What iSol was taught (§4.6): each rule's text, scope, author, date, how many items
+it is holding and which. Actions: edit, switch off, "Isto era uma tarefa" on a
+held item, "Copiar como Markdown". Everyone who sees the board can read it.
+
+## 9. What comes after phase 1
+
+### 9.1 Log Analyzer (a seam, not a feature)
+
+Broken integrations are its job: refused calls, schedules that went silent,
+error bursts. When it joins iSol, a finding that needs a person can become a
+card, with `origin = log_analyzer`, its own fingerprint and the execution as
+evidence. Until then nothing is built for it beyond keeping `origin` an enum and
+`documentation_page_id` nullable. The Amigo Leo incident shows how the two
+halves fit: this spec warns 90 days before the token expires, and the Log
+Analyzer notices if it is refused anyway.
+
+### 9.2 iSol's own Digibee session, before it lapses
+
+`DigibeeMonitorSession.expires_at` is known, yet today's alarm fires only after
+the lapse. Warning 24 h and 2 h before costs one scheduled check.
+
+### 9.3 TLS certificates of documented public endpoints
+
+The documentation is full of public HTTPS hosts (e.g.
+`amigoleo-integracao-api-prd.campanha-amigoleo.com.br`,
+`endoflow.leomadeiras.com.br`, `isol.leomadeiras.com.br`), and the
+"Checklist Crise SVL" already lists "certificado SSL (expiração…)" as a crisis
+check. A weekly TLS handshake (no request, no credential) to the hosts the
+pages mention reads `notAfter` and turns it into an `expiration` item whose
+evidence is the certificate itself. It can only reach hosts reachable from
+iSol's server, which rules out internal ones like `http-gateway-internal`.
+
+### 9.4 Telling the owner
+
+Mail each owner their own items, with the weekly summary still going to the
+phase 1 inbox; a Teams channel; a "Meus itens" filter for owners with an account
+(`people.user_id`).
+
+### 9.5 Catalog and MCP
+
+`contract_status` = Sem informação and solutions with no criticality, as
+computed cards like §3.1's. A read tool on the MCP (`list_watch_items`), so a
+chat client can answer "o que está sem dono?", then writes through the existing
+write log.
+
+## 10. Security and privacy
+
+- the model sees text with protected values masked and clear-text literals
+  redacted (Decision 7); the validator checks again on the way out. Add this
+  surface to the list in `docs-secrets.md`;
+- detection by entropy can miss a short password in clear text. The mail and
+  the board then show at most what the page already shows to the same readers,
+  but the mail leaves iSol, so evidence from a row or sentence that names a
+  password or key next to a value is cut at the value;
+- the mail carries titles, quotes, names, e-mails and phones of people in the
+  catalog, and links that need a Leo login. Phase 1's recipient is in Leo's
+  domain. An empty setting means "every admin", like `session_alert_to`;
+- the board shows who owes what to every account that reads the documentation,
+  which by default is every Leo account (the user's call, 2026-12-07);
+- a rule's quote comes from evidence that already passed the redaction, and the
+  sentence a person types goes through it before reaching the model.
+
+## 11. Tests
+
+- **Validator** (unit): each §1.2 positive is accepted from a recorded model
+  answer. The same answer with a changed date, a paraphrased evidence, a secret
+  marker, a clear-text literal, an owner not in the row or "a partir de" as a
+  deadline is rejected.
+- **Owner resolution**: one exact person is assigned; a team, two people, a
+  first name alone and "a confirmar" are not, and each gets the right flag.
+- **Rules**: a candidate skipped by a rule in scope is stored as a hit and gets no
+  card; one skipped by an unknown, disabled, out-of-scope or wrong-kind rule gets
+  its card; switching a rule off brings its items back; "Isto era uma tarefa"
+  creates the card; an Editor cannot save a rule for the whole documentation;
+  the other dismissal reasons create no rule.
+- **Pre-filter**: every §1.2 positive section passes, and a page with only code
+  blocks does not.
+- **Redaction**: the prompt built from a page with a fake key in a table does
+  not contain it, and the `exposed_literal` card does not either. The fixtures
+  include base64-of-UUID keys, which `LiteralVault` alone misses.
+- **Reconciliation**: each row of §4.5's table, the reworded row included; a
+  rescan never changes column, owner or labels otherwise.
+- **Thresholds** (frozen time, `testing-time.md`): each crossing is mailed once;
+  the first detection does not replay past ones; overdue repeats weekly;
+  Programado moves to A fazer at the first threshold.
+- **Mail**: the weekly one is sent with nothing due, the daily one is not; the
+  backfill does not list every item as new; lists stop at 10.
+- **Board**: both views show the same items for the same filter; a move keeps
+  order; moving to Em andamento without an owner is refused by the server, not
+  only by the screen; an item can have two owners; labels never change the column.
+- **Policy**: a Documentation reader gets 403 on every mutation; the new routes
+  are mapped in `ModuleAccessCrawlTest`.
+- **Calibration, before shipping**: `watch:scan --dry-run` over every enabled
+  caderno, reviewed against §1.2 and kept in §15.
+
+## 12. Delivery
+
+| phase | content | done when |
+|---|---|---|
+| 1a | migrations, models, `config/watch.php`, pre-filter, redaction, prompt, validator, `watch:scan --dry-run` | the dry run yields the 23 open tasks and the other §1.2 positives, and none of the negatives |
+| 1b | reconciliation, list view, panel, owners, labels, manual items, `watch_enabled`, dismissal reasons | every open item can be given an owner, and a contract date can be added |
+| 1c | Kanban view over the same data, drag in both views | the switch keeps filters and panel |
+| 1d | "Ensinar o iSol", "Regras", `watch:evaluate` | a false task dismissed with a rule does not come back on another page in scope |
+| 1e | `watch:notify` daily and weekly, schedule, `WATCH_MAIL_TO` | the first Monday mail arrives |
+| 2 | §9.2 session warning, §9.3 TLS, §9.4 telling the owner | |
+| 3 | §9.1 Log Analyzer, once it is in iSol; §9.5 catalog and MCP | |
+
+The list comes before the Kanban because it is the cheaper half and already
+delivers the core. The rules come before the mails, so the first weeks of
+corrections happen on the screen and not in somebody's inbox. The SIAC update is
+due on 18/12, before any of this exists, and is followed by hand.
+
+## 13. Docs to update with the code
+
+- `.claude/rules/proactive-watch.md` (new, with `paths:` covering
+  `app/**/Watch*`, `config/watch.php`, the commands and the mails), plus its row in
+  `AGENTS.md`'s table and a sentence in the opening paragraph;
+- `docs-secrets.md`: add the extraction prompt to the list of masked surfaces;
+- `README.md`: feature list;
+- `routes/console.php`: comment block for the three entries.
+
+## 14. Open questions
+
+Settled by the user on 2026-12-07: the recipient
+(`aleksandr.kopelevitch@leomadeiras.com.br`); the six columns, fixed in phase 1,
+the first one named "Triagem"; the board is seen by whoever reads the
+documentation and worked on by its editors.
+
+- **Q1.** Should unpublished cadernos be watched? Proposal: yes, when
+  `watch_enabled` is on, because a pending task in a draft is still pending. The
+  link then goes to the editor, not to `/docs`.
+- **Q2.** Which cadernos start switched off? Proposal: Digibee • Documentação e
+  Contexto FlowSpec, the two "⚠️ … Inativo / Histórico", Dados • BigQuery • GCP,
+  Google Cloud Platform (GCP) (data catalogs) and Rascunho.
+- **Q3.** Lead times: is 90 days the right first warning for a yearly vendor
+  token, and 14 for a task?
+
+## 15. Revision history
+
+- **r4, 2026-12-07.** Corrections teach rules, kept in the database (§4.6, §8.6).
+  An item can have more than one owner. "Triagem" is the first column. Detection
+  of clear-text credentials gains a rule by context, after measuring that
+  `LiteralVault` alone misses most keys of the shape found.
+- **r3, 2026-12-07.** Open tasks and missing owners join expirations as the
+  core; "gap" stops being a kind and becomes a flag on any item. The admin list
+  becomes the "Acompanhamento" board, Kanban or grouped list, with labels apart
+  from columns. Broken-integration monitoring leaves for the Log Analyzer. New
+  recipient, in Leo's domain. Clear-text credentials are redacted before the
+  model, after some were found on a published page.
+- **r2, 2026-12-06.** Alerts open with the business impact ("Se vencer", §6.1),
+  after the business version of this proposal was written.
+- **r1, 2026-12-05.** First draft, grounded on a search of every caderno
+  through the MCP (§1.2).
