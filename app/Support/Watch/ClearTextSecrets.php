@@ -55,7 +55,8 @@ final class ClearTextSecrets
                     continue;
                 }
 
-                if (self::looksReal($value)) {
+                // `AuthorizationCode` is a card payment's approval, not a key.
+                if (self::looksReal($value) && preg_match('/authorization_?code/', $match[1][0]) !== 1) {
                     $exposed[] = self::hint(self::label($match[1][0]), $value);
                 }
 
@@ -65,21 +66,24 @@ final class ClearTextSecrets
 
         // A cell holding nothing but a value, under or beside a label.
         if (preg_match('/^\S{6,}$/u', $text) === 1 && self::couldBeSecret($text) && ($label = self::label($context, $text)) !== null) {
-            return [self::PLACEHOLDER, self::looksReal($text) ? [...$exposed, self::hint($label, $text)] : $exposed];
+            return [self::PLACEHOLDER, self::looksReal($text) && ! self::isName($text) ? [...$exposed, self::hint($label, $text)] : $exposed];
         }
 
         if (($label = self::label($context) ?? self::label($text)) !== null) {
-            $text = (string) preg_replace_callback(self::TOKEN, function (array $match) use (&$exposed, $label): string {
-                if (! self::couldBeSecret($match[0]) || preg_match('/[A-Za-z]/', $match[0]) !== 1) {
-                    return $match[0];
+            $line = $text;
+            $text = (string) preg_replace_callback(self::TOKEN, function (array $match) use (&$exposed, $label, $line): string {
+                [$token, $offset] = $match[0];
+
+                if (! self::couldBeSecret($token) || preg_match('/[A-Za-z]/', $token) !== 1) {
+                    return $token;
                 }
 
-                if (self::looksOpaque($match[0])) {
-                    $exposed[] = self::hint($label, $match[0]);
+                if (self::looksOpaque($token) && self::isNamed($token, substr($line, 0, $offset), substr($line, $offset + strlen($token), 3))) {
+                    $exposed[] = self::hint($label, $token);
                 }
 
                 return self::PLACEHOLDER;
-            }, $text);
+            }, $text, flags: PREG_OFFSET_CAPTURE);
         }
 
         // Opaque whatever is around it. Not reported: with nothing naming it, a
@@ -133,7 +137,38 @@ final class ClearTextSecrets
     {
         return mb_strlen($value) >= 8
             && preg_match('/\p{L}/u', $value) === 1
-            && preg_match('/x{4,}|exemplo|example|seu_|your/i', $value) !== 1;
+            && preg_match('/x{4,}|exemplo|example|seu_|your|obrigatori|caracteres|base64\(|^abc123|^token[_-]?\d+$/i', $value) !== 1
+            && ! self::isCut($value);
+    }
+
+    /** "eyJhbGciOi...": a sample shortened by whoever wrote it. */
+    private static function isCut(string $value): bool
+    {
+        return preg_match('/(\.{3}|…)\W*$/u', $value) === 1;
+    }
+
+    /** `zfl_consulta_token_v2`: words, and no digit but a version. */
+    private static function isName(string $value): bool
+    {
+        return preg_match('/^[a-z]+([_-]([a-z]+|v\d+)){2,}$/', $value) === 1;
+    }
+
+    /**
+     * Whether a label on the same line is really about this token, when the two
+     * do not touch. The first complete run (2026-12-07) reported the path of a
+     * URL, the id of a Digibee execution and the transaction id of a payload
+     * whose `Authorization:` header was empty.
+     */
+    private static function isNamed(string $token, string $before, string $after): bool
+    {
+        if (self::isCut($token . $after) || preg_match('~https?://[^\s?]*$~i', $before) === 1) {
+            return false;
+        }
+
+        // A bare UUID is an id far more often than a key: it needs its label
+        // just before it. One alone in its cell was already taken above.
+        return preg_match('/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i', $token) !== 1
+            || self::label(mb_substr(mb_scrub($before), -40)) !== null;
     }
 
     /** With the label further away, it also has to look random rather than named. */
