@@ -83,9 +83,12 @@
     line-height: 1.7;
 }
 
+/* The same violet as the reader (`.html-content a`, app.css). */
 .ak-docs-editor a {
-    color: var(--color-accent);
+    color: var(--color-link);
     text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--color-link) 35%, transparent);
+    text-underline-offset: 3px;
 }
 
 /* Corrigido 2026-08-05: alinhado ao inline code de .html-content (app.css) —
@@ -295,15 +298,23 @@
 .ak-tabs {
     margin: 0.5rem 0;
 }
+/* One row, scrolling sideways past the width — wrapped, the second line of
+   tabs sat on no rail at all (the reader does the same, app.css). The rail is
+   an inset shadow, not a border: a scroller clips at its padding box, so a
+   tab pulled over a bottom border by -1px would be cut, and the active one
+   would keep the line. The "+" stays pinned at the right end. */
 .ak-tabs__bar {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: flex-end;
     gap: 0.25rem;
-    border-bottom: 1px solid var(--color-line);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    box-shadow: inset 0 -1px 0 var(--color-line);
 }
 .ak-tabs__tab {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 0.25rem;
     padding: 0.3rem 0.35rem 0.3rem 0.7rem;
@@ -311,7 +322,6 @@
     border-bottom: none;
     border-top-left-radius: 6px;
     border-top-right-radius: 6px;
-    margin-bottom: -1px;
     cursor: pointer;
     color: var(--color-muted);
 }
@@ -322,7 +332,6 @@
     color: var(--color-ink);
     background: var(--color-surface);
     border-color: var(--color-line);
-    border-bottom-color: var(--color-surface);
 }
 .ak-tabs__grip {
     cursor: grab;
@@ -372,7 +381,11 @@
     color: var(--ak-docs-red);
 }
 .ak-tabs__add {
+    position: sticky;
+    right: 0;
+    align-self: center;
     flex-shrink: 0;
+    background: var(--color-surface);
     padding: 0.25rem 0.6rem;
     font-size: 1rem;
     font-weight: 600;

@@ -17,6 +17,8 @@
 // an H3 as a section of its own. A scroll-spy highlights the section currently
 // in view. Per-container init (WeakSet).
 
+import {revealTarget} from './docs-tabs.js'
+
 const initialized = new WeakSet()
 
 // One step of indent per level, and one step quieter with it. Listed rather
@@ -119,7 +121,8 @@ export function init() {
 
                 a.addEventListener('click', (e) => {
                     e.preventDefault()
-                    h.scrollIntoView({behavior: 'smooth', block: 'start'})
+                    // A heading inside a closed tab: open the tab first.
+                    revealTarget(h).scrollIntoView({behavior: 'smooth', block: 'start'})
                     if (id) history.replaceState(null, '', `#${id}`)
                 })
 

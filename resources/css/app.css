@@ -146,6 +146,15 @@
     --color-accent-soft:  #eaf2ec;   /* fundo suave verde    */
     --color-accent-line:  #cfe0d4;   /* borda suave verde    */
 
+    /* A link inside a document (2026-12-09). Links were `--color-accent`, the
+       same dark green as the brand marks, the focus rings and the active rail
+       around them, on body text that is itself green-grey — a link did not
+       stand out from anything. Violet is the one hue the app uses nowhere for
+       state or category, and it is the family of `--color-glow-c`, the
+       redesign's own signature; 700 is 7:1 on white. */
+    --color-link:         #6d28d9;
+    --color-link-hover:   #5b21b6;
+
     /* Botão primário = grafite quase-preto com leve fundo verde (2026-07-20).
        Antes era `bg-accent` verde sólido; com o catálogo agora colorido, um CTA
        verde competia em matiz com as categorias. Grafite vence por CONTRASTE,
@@ -476,7 +485,25 @@ dialog[open]::backdrop {
 .html-content h6 { @apply text-sm font-semibold mt-5 mb-2; color: var(--doc-ink); }
 
 .html-content p { @apply mt-4; }
-.html-content a { @apply text-accent font-medium hover:underline; }
+/* Underlined at rest, faintly, so a link reads as one before the pointer finds
+   it — color alone was what failed. The cards and the file block are links that
+   must not read as one; `:where()` keeps this rule's specificity at (0,1,1) so
+   `a:not([href])` below still wins. */
+.html-content a:where(:not(.ak-doc-card, .ak-doc-file, .heading-permalink)) {
+    color: var(--color-link);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--color-link) 35%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    transition: color 0.12s, text-decoration-color 0.12s;
+}
+.html-content a:where(:not(.ak-doc-card, .ak-doc-file, .heading-permalink)):hover {
+    color: var(--color-link-hover);
+    text-decoration-color: currentColor;
+}
+/* Inline code inside a link takes the link's color, not the code's ink. */
+.html-content a code { color: inherit; }
 
 /* Um link interno (`page:{slug}`) para uma página que não existe mais neste
    caderno perde o `href` no render (GitbookRenderer::resolvePageLinks) — um
@@ -1095,6 +1122,26 @@ dialog[open]::backdrop {
 .html-content :is(h1, h2, h3):hover .heading-permalink,
 .html-content .heading-permalink:focus { opacity: 1; }
 .html-content .heading-permalink:hover { color: var(--color-accent); background: var(--color-accent-soft); }
+
+/* ── Tabs ({% tabs %}, GitbookRenderer::renderTabs) ──────────────────
+   One row that scrolls sideways instead of wrapping. The scrollbar is hidden
+   (it would sit on the rail), and what tells the reader there is more is the
+   fade on the cut-off edge plus the arrows docs-tabs.js shows; `data-fade`
+   is set by docs-tabs.js from the scroll position. */
+.html-content .ak-doc-tabs { scroll-margin-top: 5rem; }
+.html-content .ak-doc-tabs [role='tablist'] {
+    scrollbar-width: none;
+}
+.html-content .ak-doc-tabs [role='tablist']::-webkit-scrollbar { display: none; }
+.html-content .ak-doc-tabs [role='tablist'][data-fade='start'] {
+    mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+}
+.html-content .ak-doc-tabs [role='tablist'][data-fade='end'] {
+    mask-image: linear-gradient(to left, transparent, #000 2.5rem);
+}
+.html-content .ak-doc-tabs [role='tablist'][data-fade='both'] {
+    mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+}
 
 /* ── Embed responsivo (YouTube/Vimeo/Figma) ──────────────────────── */
 .html-content .ak-embed {

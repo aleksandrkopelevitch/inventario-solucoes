@@ -13,6 +13,7 @@ import * as executeSearch from './modules/execute-search.js'
 import * as sortableTable from './modules/sortable-table.js'
 import * as inlineEdit from './modules/inline-edit.js'
 import * as docsAnchors from './modules/docs-anchors.js'
+import * as docsTabs from './modules/docs-tabs.js'
 import * as docsLightbox from './modules/docs-lightbox.js'
 import * as docsCopy from './modules/docs-copy.js'
 import * as docsCode from './modules/docs-code.js'
@@ -68,6 +69,7 @@ window.globalModules = {
     "ecosystemMap"      : ecosystemMap,
     "docsEditor"        : docsEditor,
     "docsAnchors"       : docsAnchors,
+    "docsTabs"          : docsTabs,
     "docsLightbox"      : docsLightbox,
     "docsCopy"          : docsCopy,
     "docsCode"          : docsCode,
