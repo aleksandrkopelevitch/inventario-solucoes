@@ -153,7 +153,7 @@ syntax-highlighted, and the whole chain hangs off one token: the `xml` in
 hands it to `docs-highlight.js`, which picks the grammar and returns the name
 the panel header shows.
 
-Three things about that chain:
+Four things about that chain:
 
 - **highlight.js is loaded on demand and only where there is code.**
   `docs-code.js` reaches it through a dynamic `import()`, so it is a chunk of
@@ -166,6 +166,13 @@ Three things about that chain:
   `highlightAuto` — `bash` and `php` claimed a bare URL at relevance 22 and 14,
   which is why the subset is small. Widen either without measuring and plain
   output starts arriving in four colors.
+- **A block past 25 lines starts collapsed** (`COLLAPSE_AFTER` in
+  `docs-code.js`, and the same 25 in `.is-collapsed pre`'s `max-height` in
+  `app.css` — they change together): faded at the bottom, a bar under it to
+  expand. Expanded, that bar ("Recolher código") is `position: sticky` to the
+  bottom of the screen, which is why `.ak-code-panel` is `overflow: clip` and
+  not `hidden` — `hidden` makes it a scroll container and the bar would stick
+  to the panel instead.
 - **The editor used to DESTROY the token on every save.** `docs-markdown.js`
   matched the fence's language and dropped it, and always serialized a bare
   ```` ``` ````, so opening a page and pressing nothing but Salvar rewrote

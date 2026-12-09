@@ -96,6 +96,23 @@
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Tailwind v4 dropped v3's `cursor: pointer` on buttons (Preflight leaves the
+   browser's arrow), so every control that is not an `<a>` showed the arrow:
+   the tabs, the copy buttons, the toggles. Put back for everything clickable,
+   in the BASE layer, so any `cursor-*` utility or component rule still wins
+   (a grip's `grab`, a disabled control's arrow). */
+@layer base {
+    button:not(:disabled),
+    [role='button']:not([aria-disabled='true']),
+    [role='tab'],
+    summary,
+    label:has(input:is([type='checkbox'], [type='radio'])),
+    input:is([type='checkbox'], [type='radio'], [type='file'], [type='color'], [type='range']):not(:disabled),
+    select:not(:disabled) {
+        cursor: pointer;
+    }
+}
+
 @theme {
 
     /* Sans/display trocados pra Inter (2026-08-04, redesign Radiant/Protocol —
@@ -660,7 +677,11 @@ dialog[open]::backdrop {
     position: relative;
     margin: 1.5rem 0;
     border-radius: var(--radius-card);
-    overflow: hidden;
+    /* `clip`, not `hidden`: `hidden` makes the panel a scroll container, and
+       the "Recolher" bar below would then stick to the panel instead of to
+       the screen. */
+    overflow: clip;
+    scroll-margin-top: 5rem;   /* "Recolher" scrolls the panel back to its top */
     background: var(--mk-bg);
     border: 1px solid var(--mk-line);
 }
@@ -722,6 +743,48 @@ dialog[open]::backdrop {
     width: 0.7rem;
     height: 0.7rem;
 }
+
+/* A block past 25 lines starts collapsed (docs-code.js, COLLAPSE_AFTER):
+   cut at 25 lines, faded out at the bottom, with a bar under it to expand.
+   Expanded, the bar says "Recolher" and sticks to the bottom of the screen
+   while the block is on it, so nobody scrolls 300 lines back to find it. */
+.html-content .ak-code-panel.is-collapsed pre {
+    max-height: calc(25lh + 2rem);   /* 25 lines + the pre's own padding */
+    overflow-y: hidden;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 5rem), transparent);
+}
+.html-content .ak-code-panel .ak-code-toggle {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    padding: 0.5rem 0.75rem;
+    border-top: 1px solid var(--mk-line);
+    background: color-mix(in srgb, var(--mk-fg) 4%, var(--mk-bg));
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--mk-fg) 70%, transparent);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+.html-content .ak-code-panel.is-collapsed .ak-code-toggle {
+    position: static;
+    border-top-color: transparent;
+}
+.html-content .ak-code-panel .ak-code-toggle:hover,
+.html-content .ak-code-panel .ak-code-toggle:focus-visible {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+}
+.html-content .ak-code-panel .ak-code-toggle svg {
+    width: 0.85rem;
+    height: 0.85rem;
+    transition: transform 0.15s ease;
+}
+.html-content .ak-code-panel:not(.is-collapsed) .ak-code-toggle svg { transform: rotate(180deg); }
 
 /* ── Syntax highlighting (highlight.js 11) ─────────────────────────────
    Only the token names highlight.js actually emits. This app's corpus is, in
