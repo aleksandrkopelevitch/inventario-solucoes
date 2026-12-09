@@ -24,8 +24,8 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * thousand empty jobs on the queue. This asks the database first.
  *
  * It only DISPATCHES. The conversions run on the queue workers, as www-data,
- * which is who must own the files they write — see the ownership note in
- * Envoy.blade.php for what happens when root writes into the media directories.
+ * which is who must own the files they write — see README § Comandos
+ * (gitbook:import) for what happens when root writes into the media directories.
  */
 class QueueDocumentationWebImagesCommand extends Command
 {

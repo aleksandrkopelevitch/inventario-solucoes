@@ -23,11 +23,53 @@
     Note inherited from akop.pro's version of this file: no dedicated migration
     DB connection exists in config/database.php here (unlike akop.pro's
     'pgsql_migrations'), so `migrate` runs against the default connection.
+
+    ROOT STAYS OUT OF THE APP'S FOLDER (README § Deploy). The SSH session is
+    root, and www-data — php-fpm, the queue workers, the scheduler — can write
+    the whole folder. So anything root runs, installs or writes there would turn
+    a break-in to the app into root on the machine at the next deploy: a git
+    hook, a Composer plugin, an npm install script, a link where root writes, a
+    supervisor program. Every command a task runs inside the folder therefore
+    goes through $asApp, $artisan or $handOver, and a task that installs
+    something as root fetches it itself ($checkout). DeployScriptTest holds it.
 --}}
 
 @setup
     $branch = $branch ?? 'main';
     $appDir = '/var/www/isol/public_html';
+
+    // Composer and npm run code that came from the registries — plugins,
+    // install scripts, the whole Vite build — and git runs what the repository
+    // tells it to (hooks, `core.fsmonitor`, filters), with `.git` writable by
+    // www-data. So all of them run as www-data, read-only commands (`git diff`,
+    // `git rev-parse`, `cat`, `ls`) included. `-H` gives them www-data's home
+    // for their caches. A redirect (`>`) is opened by the shell that reads the
+    // line, which is root's, so a write goes inside `sh -c '...'` run as www-data.
+    $asApp = 'sudo -H -u www-data';
+
+    // Everything artisan writes — the config/route/event/view/icon caches, the
+    // maintenance file, the day's log — belongs to the user that later rewrites
+    // it, and that is never root.
+    $artisan = 'sudo -u www-data php artisan';
+
+    // Git replaces any file of the tree, so all of it has to be www-data's:
+    // whatever a root command left behind is handed over first. From inside the
+    // folder, on `.`, never on a path below it: that path could be a link
+    // www-data planted, and `-R` follows none it meets. `--from` is what leaves
+    // `.env` alone, which is root's with www-data's group. chown, never
+    // `chmod -R`: the `0700` of a private media directory is deliberate.
+    $handOver = 'chown -R --from=root:root www-data:www-data .';
+
+    // Public, so the server needs no credential to fetch it.
+    $repository = 'https://github.com/aleksandrkopelevitch/inventario-solucoes.git';
+
+    // What root itself installs (the supervisor configuration) is fetched into
+    // a folder only root can write, never taken from $appDir: a program planted
+    // in a supervisor file runs as root. It leaves the path in `$src`, and the
+    // folder goes when the task ends.
+    $checkout = "src=\$(mktemp -d) && trap 'rm -rf \"\$src\"' EXIT"
+        ." && git clone --quiet --depth 1 --branch {$branch} {$repository} \"\$src/repo\""
+        .' || { echo "==> ERROR: could not fetch the repository"; exit 1; }';
 @endsetup
 
 @story('deploy')
@@ -41,21 +83,27 @@
     echo "==> Accessing {{ $appDir }}"
     cd {{ $appDir }}
 
+    echo "==> Handing the tree to www-data"
+    {{ $handOver }}
+
     echo "==> Putting application into maintenance mode"
-    php artisan down --refresh=15 --retry=10
+    {{ $artisan }} down --refresh=15 --retry=10
 
     echo "==> Pulling {{ $branch }}"
-    git fetch origin {{ $branch }}
+    {{-- Over HTTPS: the repository is public, and the fetch runs as www-data,
+         which holds no key for it. --}}
+    {{ $asApp }} git remote set-url origin {{ $repository }}
+    {{ $asApp }} git fetch origin {{ $branch }}
     {{-- The commit being replaced, for the 'npm' task to diff against. --}}
-    git rev-parse HEAD > storage/framework/deploy-previous-head
-    git reset --hard origin/{{ $branch }}
+    {{ $asApp }} sh -c 'git rev-parse HEAD > storage/framework/deploy-previous-head'
+    {{ $asApp }} git reset --hard origin/{{ $branch }}
 @endtask
 
 @task('composer', ['on' => 'web'])
     cd {{ $appDir }}
 
     echo "==> Installing PHP dependencies"
-    composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+    {{ $asApp }} composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
 @endtask
 
 @task('npm', ['on' => 'web'])
@@ -74,19 +122,20 @@
         the PHP files app.css names in an `@source` — a new path there must be
         added here too, or a class only it uses ships on the next build that
         happens for some other reason. No previous head, no manifest, or any
-        doubt (`git diff` failing on an unknown commit) means build.
+        doubt (`git diff` failing on an unknown commit) means build. `|| true`
+        so a missing head file reads as empty instead of failing the line.
     --}}
-    PREVIOUS=$(cat storage/framework/deploy-previous-head 2>/dev/null)
-    if [ -n "$PREVIOUS" ] && [ -f public/build/manifest.json ] && git diff --quiet "$PREVIOUS" HEAD -- \
+    PREVIOUS=$({{ $asApp }} cat storage/framework/deploy-previous-head 2>/dev/null || true)
+    if [ -n "$PREVIOUS" ] && {{ $asApp }} test -f public/build/manifest.json && {{ $asApp }} git diff --quiet "$PREVIOUS" HEAD -- \
         resources package.json package-lock.json vite.config.js composer.lock \
         app/Support/CategoryPalette.php app/Support/GitbookRenderer.php app/Enums; then
         echo "==> Assets unchanged since $PREVIOUS — skipping npm ci and the build"
     else
         echo "==> Installing Node dependencies"
-        npm ci --prefer-offline
+        {{ $asApp }} npm ci --prefer-offline
 
         echo "==> Compiling assets for production"
-        npm run build
+        {{ $asApp }} npm run build
     fi
 @endtask
 
@@ -94,7 +143,7 @@
     cd {{ $appDir }}
 
     echo "==> Running migrations"
-    php artisan migrate --force
+    {{ $artisan }} migrate --force
 
     {{--
         Passport's signing keys are NOT in the repository (storage/*.key is
@@ -105,7 +154,7 @@
         invalidates every access token already issued, which would sign every
         connected person out on a deploy that only meant to ship a view.
     --}}
-    if [ ! -f storage/oauth-private.key ]; then
+    if ! {{ $asApp }} test -f storage/oauth-private.key; then
         echo "==> WARNING: Passport keys missing — run 'envoy run passport'. MCP OAuth is down until then."
     fi
 
@@ -117,56 +166,20 @@
         disk (logo_path, not MediaLibrary), so without this link they 404.
     --}}
     echo "==> Linking public storage"
-    php artisan storage:link --force
+    {{ $artisan }} storage:link --force
 
     echo "==> Clearing and rebuilding caches"
-    php artisan config:cache
-    php artisan route:cache
-    php artisan view:cache
-    php artisan event:cache
-    php artisan icons:cache
-
-    {{--
-        Last, because everything above WRITES: the deploy connects as root
-        (the `akop` alias is User root), so every compiled view, cache file and
-        built asset it just produced is owned by root, while the app runs as
-        www-data under php-fpm. This makes the end state the same whoever ran
-        the deploy.
-
-        Most of that is survivable on its own — the parent directories are
-        www-data's and it is a directory's write bit that governs creating and
-        replacing files — but the failure mode when it is NOT survivable is
-        expensive and silent, so it is not worth leaving to chance. The real
-        incident (2026-09-25) was `gitbook:import` run as root: media on the
-        private disk (`MEDIA_DISK=local`) gets `0700` directories from
-        Flysystem, those came out `root:root`, and www-data could not traverse
-        into them — 300 assets downloaded, on disk, in the database, and every
-        `/files/{id}` answering permission denied. See README § Comandos.
-
-        chown, NEVER chmod -R. The `0700` on a private media directory is
-        correct and deliberate; a recursive chmod would make every protected
-        document on the box world-readable, which is the opposite of the fix.
-
-        One file outside those directories: the connector cards. The scheduler
-        runs as www-data (www-data's crontab, since 2026-11-02), and its weekly
-        `digibee:docs:sync` rewrites database/data/digibee_connector_cards.json
-        in place. That file is in git, so the `git reset --hard` above recreates
-        it as root whenever the sync had changed it, and the next Sunday's sync
-        dies with permission denied. Only that file: everything else in
-        database/data is written on a workstation and travels through git.
-
-        `|| echo` rather than letting it abort: this sits before `artisan up`,
-        and a deploy run by a user who cannot chown must not leave the app in
-        maintenance mode over a step that is preventative.
-    --}}
-    echo "==> Normalising ownership to www-data"
-    chown -R www-data:www-data storage bootstrap/cache public/build database/data/digibee_connector_cards.json || echo "==> WARNING: chown failed — see README § Comandos."
+    {{ $artisan }} config:cache
+    {{ $artisan }} route:cache
+    {{ $artisan }} view:cache
+    {{ $artisan }} event:cache
+    {{ $artisan }} icons:cache
 
     echo "==> Restarting queue workers"
-    php artisan queue:restart
+    {{ $artisan }} queue:restart
 
     echo "==> Bringing application back online"
-    php artisan up
+    {{ $artisan }} up
 
     {{--
         Every deploy, and harmless when there is nothing to do: it queues the
@@ -174,26 +187,20 @@
         (the whole existing corpus on the first run, a failed job on a later
         one) and queues NOTHING once they all have one. It only dispatches —
         the workers write the files. After `up`, because the app does not need
-        to wait for it.
-
-        `sudo -u www-data` although it writes no media: a command run as root
-        can still create today's log file as root, and php-fpm then cannot
-        append to it. `|| echo` because a failure here costs lighter images,
+        to wait for it. `|| echo` because a failure here costs lighter images,
         never the deploy.
     --}}
     echo "==> Queueing web renditions for documentation images"
-    sudo -u www-data php artisan documentation:web-images || echo "==> WARNING: documentation:web-images failed — images keep serving their originals."
+    {{ $artisan }} documentation:web-images || echo "==> WARNING: documentation:web-images failed — images keep serving their originals."
 
     {{--
         Same idea for the plain uploads on the public disk (logos, photos,
         hosting pictures): a 256px WebP beside each one, made synchronously
         here rather than queued — a few hundred small files, seconds on the
-        first run, nothing once they all have one. `sudo -u www-data` because
-        it WRITES into storage/app/public, where php-fpm must be able to
-        replace the file after the next upload.
+        first run, nothing once they all have one.
     --}}
     echo "==> Making thumbnails for logos and photos"
-    sudo -u www-data php artisan images:thumbnails || echo "==> WARNING: images:thumbnails failed — lists keep drawing the originals."
+    {{ $artisan }} images:thumbnails || echo "==> WARNING: images:thumbnails failed — lists keep drawing the originals."
 
     {{--
         Builds the documentation search indexes, so the first reader to search
@@ -207,7 +214,7 @@
         expires a week after it was built.
     --}}
     echo "==> Warming the documentation search indexes"
-    sudo -u www-data php artisan documentation:search-warm || echo "==> WARNING: documentation:search-warm failed — the first searches will build their own indexes."
+    {{ $artisan }} documentation:search-warm || echo "==> WARNING: documentation:search-warm failed — the first searches will build their own indexes."
 
     echo "==> Deployment completed!"
 @endtask
@@ -228,57 +235,54 @@
 @task('rollback', ['on' => 'web'])
     cd {{ $appDir }}
 
+    echo "==> Handing the tree to www-data"
+    {{ $handOver }}
+
     echo "==> Putting application into maintenance mode"
-    php artisan down --refresh=15 --retry=10
+    {{ $artisan }} down --refresh=15 --retry=10
 
     echo "==> Rolling back the last migration batch"
-    php artisan migrate:rollback --force --step=1
+    {{ $artisan }} migrate:rollback --force --step=1
 
     echo "==> Rolling back to previous commit"
-    git reset --hard HEAD~1
+    {{ $asApp }} git reset --hard HEAD~1
 
     echo "==> Recompiling assets"
-    composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
-    npm ci --prefer-offline && npm run build
+    {{ $asApp }} composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
+    {{ $asApp }} npm ci --prefer-offline && {{ $asApp }} npm run build
 
     echo "==> Rebuilding caches"
-    php artisan optimize
-    php artisan icons:cache
-
-    {{-- Same reason as in the deploy task above, and needed for the same
-         reason: a rollback rebuilds all of it as root too, and its
-         `git reset --hard` rewrites the connector cards just the same. --}}
-    echo "==> Normalising ownership to www-data"
-    chown -R www-data:www-data storage bootstrap/cache public/build database/data/digibee_connector_cards.json || echo "==> WARNING: chown failed — see README § Comandos."
+    {{ $artisan }} optimize
+    {{ $artisan }} icons:cache
 
     echo "==> Restarting queue workers"
-    php artisan queue:restart
+    {{ $artisan }} queue:restart
 
     echo "==> Bringing application back online"
-    php artisan up
+    {{ $artisan }} up
 @endtask
 
 @task('cache:clear', ['on' => 'web'])
     cd {{ $appDir }}
 
-    php artisan config:clear
-    php artisan route:clear
-    php artisan view:clear
-    php artisan event:clear
-    php artisan cache:clear
-    php artisan icons:cache
+    {{ $artisan }} config:clear
+    {{ $artisan }} route:clear
+    {{ $artisan }} view:clear
+    {{ $artisan }} event:clear
+    {{ $artisan }} cache:clear
+    {{ $artisan }} icons:cache
 
     echo "==> Caches cleared"
 @endtask
 
 @task('down', ['on' => 'web'])
     cd {{ $appDir }}
-    php artisan down --refresh=15 --retry=10
+    {{ $artisan }} down --refresh=15 --retry=10
 @endtask
 
 @task('up', ['on' => 'web'])
     cd {{ $appDir }}
-    php artisan up
+    {{ $artisan }} up
 @endtask
 
 {{--
@@ -287,13 +291,14 @@
     droplet at all until deploy/supervisor/isol-queue.conf was added. That file
     defines [group:isol] + [program:isol-queue], matching the names below.
 
-    Read its header before the first run: two fields (the php binary path and
-    `user`) are written from the standard Laravel pattern rather than from this
-    host, and want checking against akop-pro.conf, which is known to work here.
+    Root installs the file, so it reads nothing from the app's folder: it
+    clones {{ $branch }} from GitHub into a folder of its own ($checkout), which
+    means the configuration follows the branch on GitHub, not what is deployed.
 --}}
 @task('supervisor', ['on' => 'web'])
-    echo "==> Publishing supervisor configuration"
-    sudo cp {{ $appDir }}/deploy/supervisor/isol-queue.conf /etc/supervisor/conf.d/isol-queue.conf
+    echo "==> Publishing supervisor configuration from {{ $branch }}"
+    {{ $checkout }}
+    install -m 0644 "$src/repo/deploy/supervisor/isol-queue.conf" /etc/supervisor/conf.d/isol-queue.conf
 
     echo "==> Reloading supervisor"
     sudo supervisorctl reread
@@ -310,11 +315,9 @@
     app first gains its OAuth server or if the keys are ever lost.
 
     `passport:keys` writes storage/oauth-private.key (0600) and its public half,
-    and WHO writes them is the whole difficulty: Envoy connects as root here,
-    php-fpm serves as www-data, and a 0600 key owned by root is a key the app
-    cannot read. Hence `sudo -u www-data` below rather than a plain artisan call
-    — generating as root and chowning afterwards works too, and is one more step
-    to forget.
+    and WHO writes them matters: php-fpm serves as www-data, and a 0600 key
+    owned by root is a key the app cannot read. $artisan runs it as www-data,
+    like every artisan call in this file.
 
     This was learned the slow way on 2026-09-16: the keys were never generated
     after the first deploy, league/oauth2-server threw `Invalid key supplied`
@@ -330,8 +333,8 @@
 --}}
 @task('passport', ['on' => 'web'])
     cd {{ $appDir }}
-    sudo -u www-data php artisan passport:keys
-    ls -l storage/oauth-private.key storage/oauth-public.key
+    {{ $artisan }} passport:keys
+    {{ $asApp }} ls -l storage/oauth-private.key storage/oauth-public.key
 @endtask
 
 {{--
@@ -341,12 +344,12 @@
     existing home — so a second run is harmless, and it is still not something
     a deploy should do: a home somebody deliberately deleted would come back.
 
-    `sudo -u www-data` for the same reason as 'passport': the seeder uploads the
-    page's pictures into storage, and files written as root are files php-fpm
-    cannot serve. `--force` because SeedCommand refuses to run in production
+    As www-data like every artisan call: the seeder uploads the page's pictures
+    into storage, and files written as root are files php-fpm cannot serve.
+    `--force` because SeedCommand refuses to run in production
     without it, and there is no TTY here to confirm.
 --}}
 @task('kb-home', ['on' => 'web'])
     cd {{ $appDir }}
-    sudo -u www-data php artisan db:seed --force --class=KnowledgeBaseHomeSeeder
+    {{ $artisan }} db:seed --force --class=KnowledgeBaseHomeSeeder
 @endtask

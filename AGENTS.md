@@ -379,16 +379,32 @@ rule is for the next one.)
   crontab (`schedule:run` every minute), like php-fpm and the queue workers.
   It ran from root's until 2026-11-02. The Digibee docs sync then left its
   mirror as `0700 root:root`, a directory the app could not even enter, and the
-  local disk's `throw => false` turns a blocked write into silence. Two
-  consequences for a new scheduled command:
-  - Whatever it writes outside `storage/` must be added to the `chown` in
-    `Envoy.blade.php`, since the deploy runs as root. Today the only such file is
-    `database/data/digibee_connector_cards.json`, a git-tracked file the app
-    rewrites, which `git reset --hard` recreates as root.
-  - Anything that must be ready before a reader asks (an index, a cache) belongs
-    BOTH in the schedule and after `up` in the deploy, like
-    `documentation:search-warm`. A cache TTL counts from the write, not from the
-    last read, so "it is read every day" does not keep it alive.
+  local disk's `throw => false` turns a blocked write into silence. Anything a
+  new scheduled command must have ready before a reader asks (an index, a
+  cache) belongs BOTH in the schedule and after `up` in the deploy, like
+  `documentation:search-warm`. A cache TTL counts from the write, not from the
+  last read, so "it is read every day" does not keep it alive.
+
+## Deploy — root stays out of the app's folder
+
+`Envoy.blade.php` connects as root, and www-data can write the whole app
+folder, so anything root runs, reads as configuration or writes there would
+hand a break-in to the app the machine at the next deploy (README § Deploy).
+`tests/Feature/DeployScriptTest.php` refuses a script that breaks these:
+
+- Every command in a task that `cd`s into the folder goes through `$asApp`
+  (git — `diff` and `rev-parse` included — Composer, npm, `cat`, `ls`, `test`)
+  or `$artisan` (every artisan call), both sides of an `a && b` included. A
+  redirect is opened by root's shell, so a write is
+  `{{ $asApp }} sh -c '... > file'`.
+- `pull` and `rollback` run `$handOver` right after the `cd`, before `down`:
+  the whole tree becomes www-data's, so nothing a scheduled command rewrites
+  (today `database/data/digibee_connector_cards.json`) needs a `chown` of its
+  own. No other `chown`, never `chmod -R`.
+- A task that runs as root (`supervisor`) reads nothing from the folder: it
+  installs from `$checkout`, a fresh clone in a root-only temp dir.
+- Supervisor programs run as `user=www-data` and log to `/var/log`, never to
+  `storage/` (supervisord opens the file as root and follows links).
 
 ## Error Handling
 
