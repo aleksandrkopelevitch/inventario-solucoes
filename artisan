@@ -6,6 +6,19 @@ use Symfony\Component\Console\Input\ArgvInput;
 
 define('LARAVEL_START', microtime(true));
 
+// Root may not run the code of a folder another user owns (bootstrap/refuse-root.php).
+if (function_exists('posix_geteuid')) {
+    $owner = (int) fileowner(__DIR__);
+    $refusal = (require __DIR__.'/bootstrap/refuse-root.php')(
+        posix_geteuid(), $owner, (posix_getpwuid($owner) ?: [])['name'] ?? (string) $owner, $argv,
+    );
+
+    if ($refusal !== null) {
+        fwrite(STDERR, $refusal);
+        exit(1);
+    }
+}
+
 // Register the Composer autoloader...
 require __DIR__.'/vendor/autoload.php';
 

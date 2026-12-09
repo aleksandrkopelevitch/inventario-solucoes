@@ -405,6 +405,11 @@ hand a break-in to the app the machine at the next deploy (README § Deploy).
   installs from `$checkout`, a fresh clone in a root-only temp dir.
 - Supervisor programs run as `user=www-data` and log to `/var/log`, never to
   `storage/` (supervisord opens the file as root and follows links).
+- `artisan` refuses root on a folder another user owns, before the autoloader,
+  and prints the `sudo -u <owner> php artisan …` to type instead
+  (`bootstrap/refuse-root.php`, plain PHP so `tests/Unit/RefuseRootTest.php`
+  can call it). It catches a mistake, not an intruder; keep it the first thing
+  `artisan` does.
 
 ## Error Handling
 
