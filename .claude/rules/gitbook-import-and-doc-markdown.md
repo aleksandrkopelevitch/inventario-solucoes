@@ -155,9 +155,10 @@ split said it outright — `300 drwx------ root:root` beside
 It is not specific to this command, only worst here (nothing else writes
 hundreds of files). Any artisan run as root also leaves `storage/framework/views`
 and `bootstrap/cache` root-owned, where `www-data` can still READ but can no
-longer rewrite — so the breakage surfaces at the next deploy's view recompile or
-`config:cache` instead of immediately. The repair is
-`chown -R www-data:www-data storage bootstrap/cache`; the prevention is the
+longer rewrite. The next deploy's hand-over (`$handOver` in `Envoy.blade.php`)
+gives `root:root` files back to www-data, but until then the app is broken. The
+repair by hand is `cd` into the app folder and
+`chown -R --from=root:root www-data:www-data .`; the prevention is the
 `sudo -u www-data` above.
 
 Worth knowing when diagnosing this class of bug: `MediaController` serves an

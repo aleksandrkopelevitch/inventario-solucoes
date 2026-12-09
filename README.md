@@ -112,17 +112,17 @@ sobra. `--dated` recusa `--notebook=` (os dois nomeiam o caderno) e compõe com
 >
 > Vale para **qualquer** artisan rodado em produção, não só este: o mesmo root
 > deixa `storage/framework/views` e `bootstrap/cache` com dono errado, e aí o
-> `www-data` até lê, mas não consegue reescrever no próximo deploy. Se já
-> aconteceu, o conserto é `chown -R www-data:www-data storage bootstrap/cache`
-> (incidente real em 2026-09-25, importando "Dados • BigQuery • GCP": 150
+> `www-data` até lê, mas não consegue reescrever. Se já aconteceu, o conserto
+> é, de dentro da pasta do app, `chown -R --from=root:root www-data:www-data .`
+> — o mesmo que o próximo deploy faz no primeiro passo (incidente real em 2026-09-25, importando "Dados • BigQuery • GCP": 150
 > páginas e 300 anexos baixados corretamente e inacessíveis até o chown).
 >
-> O **deploy** já normaliza isso no último passo (`Envoy.blade.php`), então o
-> que ele mesmo escreve fica certo sozinho. Uma importação, não: ela acontece
-> *entre* deploys e quebra na hora — daí o `sudo -u www-data` continuar sendo a
-> regra aqui. E é `chown`, nunca `chmod -R`: o `0700` da pasta de mídia privada
-> está certo, e um chmod recursivo deixaria todo documento protegido da máquina
-> legível por qualquer um.
+> O **deploy** roda todo artisan como `www-data` (veja § Deploy), então o que
+> ele escreve já nasce com o dono certo. Uma importação não passa por ele: ela
+> acontece *entre* deploys e quebra na hora — daí o `sudo -u www-data` ser a
+> regra aqui também. E é `chown`, nunca `chmod -R`: o `0700` da pasta de mídia
+> privada está certo, e um chmod recursivo deixaria todo documento protegido da
+> máquina legível por qualquer um.
 
 **Backup final: um `.zip` por space, e como voltar dele.** O import escreve no
 banco, que é coisa viva que gente edita. O `gitbook:archive` escreve um
@@ -287,10 +287,51 @@ sessão vence, a resposta é a mesma instrução: rodar o login de novo.
 Ele ficou no root até 2026-11-02, e a sincronização do Digibee de domingo deixou
 `storage/app/private/digibee-docs/` como `drwx------ root:root`, uma pasta onde o
 app nem consegue entrar. Pelo mesmo motivo do `sudo -u www-data` acima: um
-comando agendado grava com o dono de quem o roda. Se um comando agendado
-precisar escrever **fora** de `storage/`, o arquivo entra no `chown` do deploy
-(`Envoy.blade.php`), como já entrou `database/data/digibee_connector_cards.json`,
-o único arquivo do git que o app reescreve em produção.
+comando agendado grava com o dono de quem o roda. Um comando agendado que
+escreva **fora** de `storage/` não pede nada ao deploy: ele roda git, Composer,
+npm e artisan como `www-data` (§ Deploy), então o `git reset --hard` recria
+`database/data/digibee_connector_cards.json` — o único arquivo do git que o app
+reescreve em produção — com o mesmo dono que o reescreve.
+
+## Deploy
+
+`envoy run deploy`, a partir da máquina de quem publica (`Envoy.blade.php`).
+Fora da história do deploy, cada um quando preciso: `envoy run supervisor`
+(quando `deploy/supervisor/` muda), `envoy run passport` (uma vez, as chaves do
+OAuth do MCP), `envoy run kb-home` (uma vez, a capa do `/docs`), `rollback`,
+`cache:clear`, `down` e `up`. Para ver o script sem conectar, `--pretend` vem
+antes de qualquer outra opção: `envoy run --pretend deploy`.
+
+### O root fica fora da pasta do app
+
+A sessão SSH do deploy é root, e a pasta do app pertence ao `www-data`, o
+usuário do php-fpm, dos workers e do agendador. Quem invadir o app pode
+reescrever qualquer coisa ali, e qualquer coisa que o root execute, leia como
+configuração ou grave ali entrega a máquina. Quatro regras mantêm os dois
+separados, e o `DeployScriptTest` segura as que moram neste repositório:
+
+- **O root não executa nada daquela pasta**: nem artisan, Composer ou npm, nem
+  git (que obedece aos hooks e à configuração que encontra em `.git`), nem um
+  `cat` ou `ls`. No Envoy, todo comando dentro da pasta passa por `$asApp`
+  (`sudo -H -u www-data`) ou `$artisan` (`sudo -u www-data php artisan`), os dois
+  lados de um `a && b` inclusive; um redirecionamento (`>`) é aberto pelo shell
+  que lê a linha, então vai dentro de `{{ $asApp }} sh -c '...'`. À mão é o
+  mesmo `sudo -H -u www-data …`, e o agendador fica no crontab do `www-data`.
+- **A árvore inteira é do `www-data`.** O `pull` e o `rollback` começam por
+  `$handOver` (`chown -R --from=root:root www-data:www-data .`), logo depois do
+  `cd` e antes do `down`: de dentro da pasta e sobre `.`, nunca sobre uma
+  subpasta, que pode ser um link. O `--from` deixa em paz o `.env`, que é do
+  root com o grupo do `www-data`. Nunca `chmod -R`.
+- **O que o root instala, ele mesmo busca.** A task `supervisor` clona o
+  repositório (público, por HTTPS) numa pasta temporária só do root e instala o
+  `.conf` a partir dela: ele segue a branch no GitHub, não o que está
+  publicado. O `git fetch` do `pull` usa a mesma URL HTTPS.
+- **O root não grava log ali.** O supervisord abre os logs como root e segue
+  links, então eles ficam em `/var/log` (`/var/log/isol-queue.log`), e todo
+  programa roda com `user=www-data`.
+
+O mesmo vale para todo outro site que roda com o mesmo usuário na máquina: uma
+invasão a um é uma invasão a todos.
 
 ## Papéis de usuário e níveis por módulo
 
