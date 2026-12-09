@@ -317,9 +317,10 @@ separados, e o `DeployScriptTest` segura as que moram neste repositório:
   lados de um `a && b` inclusive; um redirecionamento (`>`) é aberto pelo shell
   que lê a linha, então vai dentro de `{{ $asApp }} sh -c '...'`. À mão é o
   mesmo `sudo -H -u www-data …`, e o agendador fica no crontab do `www-data`.
-  Um `php artisan …` digitado como root numa pasta de outro usuário é recusado
-  antes de carregar qualquer coisa (`bootstrap/refuse-root.php`), com o comando
-  certo para copiar. A trava pega o engano, não um invasor, que pode apagá-la;
+  Um `php artisan …` digitado como root é recusado antes de carregar qualquer
+  coisa quando a pasta, ou o `bootstrap/cache` (cujos `.php` o artisan executa),
+  é de outro usuário (`bootstrap/refuse-root.php`), com o comando certo para
+  copiar. A trava pega o engano, não um invasor, que pode apagá-la;
   numa pasta do próprio root (um container) ela não age.
 - **A árvore inteira é do `www-data`.** O `pull` e o `rollback` começam por
   `$handOver` (`chown -R --from=root:root www-data:www-data .`), logo depois do
