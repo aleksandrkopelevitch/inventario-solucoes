@@ -7,9 +7,10 @@
 |
 | On the server the app's folder belongs to the user php-fpm runs as, who can
 | rewrite every file in it, so root running `php artisan` executes code that
-| user controls (README, "O root fica fora da pasta do app"). The deploy and the
-| scheduler already run as that user; this catches the command typed by hand,
-| and says which one to type instead.
+| user controls (README, "O root fica fora da pasta do app"); and whatever it
+| writes (the day's log, the caches) would be root's, which the app can no
+| longer change. The deploy and the scheduler already run as that user; this
+| catches the command typed by hand, and says which one to type instead.
 |
 | It guards against a mistake, not against an intruder, who can rewrite this
 | file too. A folder that root owns (a container, a CI checkout) is not
@@ -36,7 +37,9 @@ return static function (int $euid, int $folderOwner, string $ownerName, array $a
 
     $command = trim('sudo -u ' . $ownerName . ' php artisan ' . implode(' ', $arguments));
 
-    return "Refusing to run artisan as root: this folder belongs to {$ownerName}, and root\n"
-        . "would run code {$ownerName} can rewrite. Run it as {$ownerName} instead:\n\n"
+    return "Refusing to run artisan as root: {$ownerName} owns this folder. As root, the files\n"
+        . "this command writes (logs, caches) would belong to root and the app could not\n"
+        . "change them, and root would be running code {$ownerName} can change.\n"
+        . "Run it as {$ownerName} instead:\n\n"
         . "    {$command}\n";
 };
