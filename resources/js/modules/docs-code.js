@@ -1,7 +1,8 @@
 // docs-code.js — wraps read-only documentation code blocks (`.html-content
 // pre`, rendered by GitbookRenderer from fenced ``` blocks) in a permanent
 // panel with a header bar (label + an ALWAYS-VISIBLE "Copiar" button — not
-// hover-reveal), and paints the code with highlight.js.
+// hover-reveal), and paints the code with highlight.js. A block longer than
+// COLLAPSE_AFTER lines starts collapsed, with a bar to expand and collapse it.
 // Scoped to [data-ak-docs-content] so it never touches any other
 // `.html-content` (the assistant's chat replies, for one).
 //
@@ -10,6 +11,13 @@
 // which is pure delegation.
 
 const enhanced = new WeakSet()
+
+// Past this many lines a block starts collapsed, faded at the bottom, with a
+// bar to expand it (and, once expanded, to collapse it back). The 25 is also
+// in app.css (`.is-collapsed pre`'s max-height) — change both.
+const COLLAPSE_AFTER = 25
+
+const CHEVRON_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>'
 
 const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>'
 
@@ -42,8 +50,51 @@ function buildPanel(pre) {
     panel.appendChild(header)
     panel.appendChild(pre)
 
+    const lines = lineCount(pre.dataset.akCode)
+    if (lines > COLLAPSE_AFTER) {
+        const toggle = document.createElement('button')
+        toggle.type = 'button'
+        toggle.className = 'ak-code-toggle'
+        toggle.dataset.lines = String(lines)
+        panel.appendChild(toggle)
+        setCollapsed(panel, true)
+    }
+
     return panel
 }
+
+/** Lines as the reader sees them: a fence's trailing newline is not a line. */
+function lineCount(text) {
+    return (text ?? '').replace(/\n$/, '').split('\n').length
+}
+
+function setCollapsed(panel, collapsed) {
+    const toggle = panel.querySelector('.ak-code-toggle')
+    if (!toggle) return
+
+    panel.classList.toggle('is-collapsed', collapsed)
+    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true')
+    toggle.innerHTML = `${CHEVRON_ICON}<span></span>`
+    toggle.querySelector('span').textContent = collapsed
+        ? `Expandir código (${toggle.dataset.lines} linhas)`
+        : 'Recolher código'
+}
+
+document.addEventListener('click', (e) => {
+    const toggle = e.target.closest('.ak-code-toggle')
+    if (!toggle) return
+
+    const panel = toggle.closest('.ak-code-panel')
+    const collapsing = !panel.classList.contains('is-collapsed')
+    setCollapsed(panel, collapsing)
+
+    // Collapsing from far down a long block pulls the page up under the
+    // reader by hundreds of lines; bring the block's top back instead of
+    // leaving them somewhere in whatever came after it.
+    if (collapsing && panel.getBoundingClientRect().top < 0) {
+        panel.scrollIntoView({block: 'start'})
+    }
+})
 
 document.addEventListener('click', async (e) => {
     const btn = e.target.closest('.ak-code-copy')
