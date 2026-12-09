@@ -3,6 +3,8 @@
 // href="#slug" id="slug">#</a>` after every H1–H3. Clicking copies the
 // URL#slug and scrolls to the section. Pure delegation — init() is a no-op.
 
+import {revealTarget} from './docs-tabs.js'
+
 document.addEventListener('click', async (e) => {
     const link = e.target.closest('.heading-permalink')
     if (!link) return
@@ -48,7 +50,9 @@ document.addEventListener('click', (e) => {
     if (!target) return
 
     e.preventDefault()
-    target.scrollIntoView({behavior: 'smooth', block: 'start'})
+    // A heading inside a closed tab has no box until its tab opens, and a
+    // `#aba-…` target IS a tab (docs-tabs.js).
+    revealTarget(target).scrollIntoView({behavior: 'smooth', block: 'start'})
     history.replaceState(null, '', '#' + id)
 })
 

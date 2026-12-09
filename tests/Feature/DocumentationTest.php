@@ -486,19 +486,70 @@ it('leaves no line between an active tab and its panel', function () {
     {% endtabs %}
     MD);
 
-    // The three pieces that make an open tab read as open. Drop any one and the
-    // active tab keeps a closed tab's underline: the panel's own top border is
-    // a SECOND line, below the tablist's rail, which the tab's one pixel of
-    // negative margin can never reach.
+    // What makes an open tab read as open: the rail is the row's inset shadow,
+    // painted under the tabs, so the active tab's own background covers it,
+    // and the panel does not draw a second line of its own below it. A
+    // `border-b` rail plus `-mb-px` cannot work once the row scrolls: the
+    // scroller clips the overlapping pixel.
     expect($html)
-        ->toContain('role="tablist" class="flex flex-wrap gap-1 border-b border-line"')   // the rail
-        ->toContain('relative -mb-px')                                                     // the tab covers it
+        ->toContain('shadow-[inset_0_-1px_0_var(--color-line)]')                           // the rail
         ->toContain('rounded-b-md border border-t-0 border-line')                          // the panel doesn't redraw it
+        ->not->toContain('-mb-px')
         ->not->toContain('border-b-surface');                                              // a border the tab doesn't have
 
     // And the state the client swaps to on a click has to agree with the state
     // the server rendered — they are the same two lists (TAB_*_CLASSES).
     expect($html)->toContain('&quot;activeClasses&quot;:[&quot;bg-surface&quot;,&quot;text-ink&quot;,&quot;border-line&quot;]');
+});
+
+it('keeps many tabs on one scrolling row instead of wrapping them', function () {
+    $tabs = collect(range(1, 12))->map(fn (int $n): string => "{% tab title=\"Aba numero {$n}\" %}\nConteudo {$n}.\n{% endtab %}")->implode("\n");
+    $html = app(GitbookRenderer::class)->render("{% tabs %}\n{$tabs}\n{% endtabs %}");
+
+    // Wrapped, the second line of tabs sat on no rail and lost its alignment.
+    expect($html)
+        ->toContain('role="tablist" class="flex min-w-0 flex-1 gap-1 overflow-x-auto"')
+        ->not->toContain('flex-wrap')
+        ->toContain('shrink-0 whitespace-nowrap')
+        // docs-tabs.js shows the arrows only when the row is cut off.
+        ->toContain('data-ak-doc-tabs-scroll="-1"')
+        ->toContain('data-ak-doc-tabs-scroll="1"');
+});
+
+it('gives every tab an address that survives a group added above it', function () {
+    $group = <<<'MD'
+    {% tabs %}
+    {% tab title="Request" %}
+    Pedido.
+    {% endtab %}
+    {% tab title="Resposta de Sucesso" %}
+    Ok.
+    {% endtab %}
+    {% endtabs %}
+    MD;
+
+    $html = app(GitbookRenderer::class)->render($group . "\n\n" . $group);
+
+    // The title as a slug, numbered from its second appearance on the page.
+    expect($html)
+        ->toContain('id="aba-request"')
+        ->toContain('id="aba-resposta-de-sucesso"')
+        ->toContain('id="aba-request-2"')
+        ->toContain('id="aba-resposta-de-sucesso-2"')
+        ->toContain('data-ak-doc-tab-link');
+
+    // Each tab names its panel and each panel its tab: how docs-tabs.js opens
+    // the tabs around a heading someone linked to.
+    expect($html)->toMatch('/role="tab" id="aba-request"[^>]*aria-controls="(ak-doc-tab-\d+-0)"/');
+    preg_match('/role="tab" id="aba-request"[^>]*aria-controls="(ak-doc-tab-\d+-0)"/', $html, $m);
+    expect($html)->toContain('id="' . $m[1] . '" role="tabpanel" aria-labelledby="aba-request"');
+
+    // A fresh render starts counting again: the address is the text's, not the
+    // renderer instance's.
+    expect(app(GitbookRenderer::class)->render($group))->toContain('id="aba-request"')->not->toContain('aba-request-2');
+    $renderer = app(GitbookRenderer::class);
+    $renderer->render($group);
+    expect($renderer->render($group))->not->toContain('aba-request-2');
 });
 
 it('renders an outline heroicon badge in hints, with a per-style default and an author override', function () {

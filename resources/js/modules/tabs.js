@@ -85,8 +85,27 @@ export function markSelectedTrigger(trigger, data) {
     trigger.setAttribute('aria-selected', 'true')
     trigger.setAttribute('tabindex', 0)
 
-    trigger.parentNode.scrollLeft = trigger.offsetLeft
-    trigger.parentNode.scrollTop = trigger.offsetTop
+    revealInList(trigger)
+}
+
+// Scrolls the trigger's own list just enough to show it whole — the list only,
+// never the page (`scrollIntoView` would also scroll the window, on load, to
+// every group whose first tab is selected). It used to set
+// `scrollLeft = offsetLeft`, which measures from the offsetParent rather than
+// the list and threw every click's tab against the left edge.
+function revealInList(trigger) {
+    const list = trigger.parentNode
+    const lr = list.getBoundingClientRect()
+    const tr = trigger.getBoundingClientRect()
+    if (!lr.width || !tr.width) return // hidden: nothing to measure
+
+    // Room for the faded edge docs-tabs draws over a cut-off side.
+    const pad = 40
+    if (tr.left < lr.left) list.scrollLeft -= lr.left - tr.left + pad
+    else if (tr.right > lr.right) list.scrollLeft += tr.right - lr.right + pad
+
+    if (tr.top < lr.top) list.scrollTop -= lr.top - tr.top
+    else if (tr.bottom > lr.bottom) list.scrollTop += tr.bottom - lr.bottom
 }
 
 export function unmarkAllTriggers(targetContainerId, data) {

@@ -9,6 +9,7 @@ use App\Support\Documentation\UmlDiagram;
 use App\Support\Documentation\UmlSolutionBindings;
 use App\Support\Images\PublicImage;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\GithubFlavoredMarkdownExtension;
@@ -32,7 +33,8 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *   {% hint style="info|warning|danger|success" %} … {% endhint %}
  *       → <aside data-callout="note|warning|danger|tip"> (.html-content callouts)
  *   {% tabs %}{% tab title="…" %} … {% endtab %} … {% endtabs %}
- *       → tabs using the data-ak-tabs contract (resources/js/modules/tabs.js)
+ *       → tabs using the data-ak-tabs contract (resources/js/modules/tabs.js),
+ *         one scrolling row, each tab addressable as #aba-{slug} (docs-tabs.js)
  *   {% file src="/files/{id}" %}
  *       → download card pointing to the authenticated files.show route
  *   {% cards cols="3" %}{% card title="…" image="…" fit="…" link="…" %} … {% endcard %} … {% endcards %}
@@ -61,19 +63,15 @@ class GitbookRenderer
     /**
      * An active tab must READ as the open mouth of the panel below it, which
      * means exactly one thing structurally: no line of any kind between the
-     * two. Getting there takes three cooperating pieces, and it broke because
-     * only two of them were in place —
+     * two. The rail is the tab row's own inset shadow, painted UNDER its
+     * children, so the active tab's background simply covers it; the panel
+     * has `border-t-0`, because its top border is that same rail.
      *
-     *  - the tablist draws the rail (`border-b`), so inactive tabs sit ON a line;
-     *  - the active tab has `-mb-px` (plus `relative`, to pin the paint order)
-     *    so its own background covers that rail underneath it;
-     *  - the panel has `border-t-0`, because its top border is that same rail.
-     *
-     * Without the third, the panel drew a SECOND 1px line right under the
-     * rail — one the active tab's single pixel of overlap could never reach —
-     * and every open tab kept a closed tab's underline. `border-b-surface` in
-     * the old active set was trying to paint a border the tab does not have
-     * (`border-b-0`); it is gone.
+     * The rail used to be the tablist's `border-b` with the active tab pulled
+     * over it by `-mb-px`. That cannot survive the row becoming a horizontal
+     * scroller (many tabs, see renderTabs()): a scroller clips its content at
+     * its padding box, the tab's overlapping pixel with it, and every open tab
+     * would get a closed tab's underline back.
      */
     private const TAB_ACTIVE_CLASSES = ['bg-surface', 'text-ink', 'border-line'];
 
@@ -81,6 +79,15 @@ class GitbookRenderer
 
     /** Counter for unique tab-block ids within the same render. */
     private int $uid = 0;
+
+    /**
+     * Every tab's anchor handed out in this render (`aba-{slug}` → true), so a
+     * second "Request" tab on the page gets `aba-request-2`. Reset on every
+     * `render()`; a cached parse already carries the anchors it was given.
+     *
+     * @var array<string, true>
+     */
+    private array $tabAnchors = [];
 
     /**
      * The order of a `{% uml %}` block in the page, counted from 1 — valid or
@@ -107,6 +114,7 @@ class GitbookRenderer
         // previous call can't leave it behind.
         $this->pageLinks = $pageLinks ?? PageLinks::none();
         $this->umlCount = 0;
+        $this->tabAnchors = [];
 
         if (blank($markdown)) {
             return '';
@@ -138,7 +146,7 @@ class GitbookRenderer
     }
 
     /** Bumped when `renderLines()`'s output changes shape — old entries then miss. */
-    private const PARSE_CACHE_VERSION = 'v5';
+    private const PARSE_CACHE_VERSION = 'v6';
 
     /** Below this many characters a parse costs less than the cache round trip. */
     private const PARSE_CACHE_MIN_LENGTH = 4096;
@@ -557,6 +565,7 @@ class GitbookRenderer
         $panels = '';
         foreach ($tabs as $idx => $tab) {
             $targetId = 'ak-doc-tab-' . $uid . '-' . $idx;
+            $anchor = $this->tabAnchor($tab['title']);
             $selected = $idx === 0;
             $config = json_encode([
                 'targetId'          => $targetId,
@@ -568,26 +577,64 @@ class GitbookRenderer
 
             $state = implode(' ', $selected ? self::TAB_ACTIVE_CLASSES : self::TAB_INACTIVE_CLASSES);
 
-            $tablist .= '<button type="button" role="tab"'
+            $tablist .= '<button type="button" role="tab" id="' . $anchor . '"'
                 . ' data-ak-tabs="' . htmlspecialchars($config, ENT_QUOTES) . '"'
+                . ' aria-controls="' . $targetId . '"'
                 . ' aria-selected="' . ($selected ? 'true' : 'false') . '"'
                 . ' tabindex="' . ($selected ? '0' : '-1') . '"'
-                . ' class="relative -mb-px shrink-0 rounded-t-md border border-b-0 px-3.5 py-1.5 text-sm font-medium transition-colors ' . $state . '">'
+                . ' class="shrink-0 whitespace-nowrap rounded-t-md border border-b-0 px-3.5 py-1.5 text-sm font-medium transition-colors ' . $state . '">'
                 . e($tab['title'])
                 . '</button>';
 
             $panels .= '<div id="' . $targetId . '"'
-                . ' role="tabpanel"'
+                . ' role="tabpanel" aria-labelledby="' . $anchor . '"'
                 . ' class="' . ($selected ? '' : 'hidden ') . 'rounded-b-md border border-t-0 border-line bg-surface px-4 py-3">'
                 . $this->renderLines($tab['lines'])
                 . '</div>';
         }
 
-        return '<div class="ak-doc-tabs my-6">'
-            . '<div role="tablist" class="flex flex-wrap gap-1 border-b border-line">' . $tablist . '</div>'
+        // One row that never wraps. Wrapped, the second line of tabs sat on no
+        // rail at all and the active tab lost its mouth; past the width the row
+        // scrolls instead (scrollbar hidden, edges faded, arrows to page it —
+        // docs-tabs.js shows them only when something is actually cut off).
+        // The rail is the row's inset shadow; see TAB_ACTIVE_CLASSES.
+        $chrome = 'inline-flex size-7 shrink-0 items-center justify-center self-center rounded-md text-muted transition-colors hover:bg-canvas hover:text-ink disabled:pointer-events-none disabled:opacity-30';
+
+        return '<div class="ak-doc-tabs my-6" data-ak-doc-tabs>'
+            . '<div class="flex items-end gap-0.5 shadow-[inset_0_-1px_0_var(--color-line)]">'
+            . '<button type="button" tabindex="-1" data-ak-doc-tabs-scroll="-1" aria-label="Abas anteriores" class="hidden ' . $chrome . '">' . self::CHEVRON_LEFT_ICON . '</button>'
+            . '<div role="tablist" class="flex min-w-0 flex-1 gap-1 overflow-x-auto">' . $tablist . '</div>'
+            . '<button type="button" tabindex="-1" data-ak-doc-tabs-scroll="1" aria-label="Próximas abas" class="hidden ' . $chrome . '">' . self::CHEVRON_RIGHT_ICON . '</button>'
+            . '<button type="button" data-ak-doc-tab-link title="Copiar link desta aba" aria-label="Copiar link desta aba" class="' . $chrome . '">' . self::LINK_ICON . '</button>'
+            . '</div>'
             . '<div id="' . $containerId . '">' . $panels . '</div>'
             . '</div>';
     }
+
+    /**
+     * The tab's address on the page: `aba-` + its title as a slug, numbered
+     * from the second time the same title appears (pages repeat "Request" /
+     * "Response" across groups). Derived from the text, not from position or
+     * the render counter, so a link copied today still opens the same tab
+     * after somebody adds a group above it.
+     */
+    private function tabAnchor(string $title): string
+    {
+        $base = 'aba-' . (Str::slug($title) ?: 'sem-titulo');
+        $anchor = $base;
+        for ($n = 2; isset($this->tabAnchors[$anchor]); $n++) {
+            $anchor = $base . '-' . $n;
+        }
+        $this->tabAnchors[$anchor] = true;
+
+        return $anchor;
+    }
+
+    private const CHEVRON_LEFT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>';
+
+    private const CHEVRON_RIGHT_ICON = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="size-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>';
+
+    private const LINK_ICON = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" /></svg>';
 
     /**
      * How many cards share a row, as the literal classes Tailwind can see.

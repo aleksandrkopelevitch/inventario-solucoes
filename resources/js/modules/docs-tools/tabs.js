@@ -169,6 +169,20 @@ export default class TabsTool {
             tab.tabEl.setAttribute('aria-selected', i === index ? 'true' : 'false')
             tab.panel.classList.toggle('hidden', i !== index)
         })
+        this.scrollTabIntoBar(this.tabs[index].tabEl)
+    }
+
+    // The bar scrolls sideways once the tabs outgrow it: keep the selected one
+    // (a new tab is selected at the far end) in view — the bar only, never the
+    // page, and clear of the "+" pinned over the right edge.
+    scrollTabIntoBar(tabEl) {
+        const bar = this.bar.getBoundingClientRect()
+        const tab = tabEl.getBoundingClientRect()
+        if (!bar.width || !tab.width) return
+
+        const right = bar.right - this.addBtn.offsetWidth
+        if (tab.left < bar.left) this.bar.scrollLeft -= bar.left - tab.left
+        else if (tab.right > right) this.bar.scrollLeft += tab.right - right
     }
 
     reorder(from, to) {
