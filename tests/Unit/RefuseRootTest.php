@@ -14,7 +14,9 @@ it('refuses root on a folder another user owns, and says what to type instead', 
     $message = refuseRoot(0, 33);
 
     expect($message)
-        ->toContain('Refusing to run artisan as root')
+        ->toContain('Refusing to run artisan as root: www-data owns this folder.')
+        ->toContain('would belong to root and the app could not')
+        ->toContain('root would be running code www-data can change.')
         ->toContain('    sudo -u www-data php artisan config:cache' . "\n");
 });
 
