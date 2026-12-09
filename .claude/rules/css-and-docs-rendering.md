@@ -132,6 +132,13 @@ the table itself scrolls away with it. A table pasted as raw HTML never reaches
 the Table node and so is never wrapped, which is why `.html-content table` still
 carries the whole frame on its own.
 
+A scroller that hides columns has to say so: cut off, a table read as a
+narrower table with a defect at its edge. `docs-tables.js` sets `data-fade` on
+the side(s) still hidden (app.css fades them) and adds a "Role para o lado para
+ver todas as colunas →" line under the table until its end is reached — a
+`<div>`, because `.html-content p`'s margin is unlayered and beats any utility
+on a `<p>`.
+
 ### A tool that repaints itself must be `data-mutation-free`
 
 Editor.js decides a block changed by watching its DOM, so a preview that

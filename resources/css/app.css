@@ -624,15 +624,29 @@ dialog[open]::backdrop {
 .html-content aside[data-callout="danger"]              { background: color-mix(in srgb, #DC2626 6%, var(--color-surface)); border-color: color-mix(in srgb, #DC2626 22%, transparent); }
 .html-content aside[data-callout="danger"] .callout-icon { color: #DC2626; }
 
-/* Inline code — corrigido 2026-08-05 pra bater com `.prose code` do modelo
-   aprovado (artifact 895f7854): fundo chapado bem claro (`--color-canvas`,
-   o mesmo tom "papel" usado por trás dos cards no resto do app — aqui vira
-   o "canvas-soft" do modelo), SEM anel/borda. Era verde (`text-accent`)
-   antes disso; uma tentativa intermediária usou `bg-raised` + anel de 1px
-   (receita do Protocol externo), mas o modelo aprovado não tem essa borda
-   e usa um cinza mais neutro que `--color-raised`. */
+/* Inline code. 2026-12-09: in the body's own tone, outlined. It was
+   near-black (`text-ink`) on `--color-canvas`, a fill barely distinguishable
+   from the white page — so what set a code span apart was its WEIGHT, and a
+   paragraph with six identifiers read as six dark blots heavier than the
+   sentence around them. The difference is the frame now (a faint fill and a
+   hairline ring), the same ink as the prose.
+
+   `box-decoration-break: clone`: an identifier that wraps (`evt-envia-` /
+   `construshow-sap`) gets its padding, ring and rounded corners on both
+   halves, instead of two open-ended stubs that read as a rendering fault.
+
+   (2026-08-05 history: it was green `text-accent` before that, and the
+   approved model had no ring — which is what left the span with weight
+   alone to stand out.) */
 .html-content code {
-    @apply text-sm px-1.5 py-0.5 rounded-md bg-canvas text-ink;
+    @apply text-sm;
+    padding: 0.12em 0.4em;
+    border-radius: 5px;
+    color: var(--doc-body);
+    background: color-mix(in srgb, var(--color-ink) 4%, var(--color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 9%, var(--color-surface));
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
 }
 /* Code block — a LIGHT, "Monokai Light"-flavoured theme (2026-08-29). It was
    a near-black panel (`--color-ink`) with white text end to end; it is paper
@@ -1140,6 +1154,13 @@ dialog[open]::backdrop {
     border-radius: var(--radius-card);
     background: var(--color-surface);
 }
+/* A table wider than the column hides columns with nothing to say so; the
+   reader saw four columns and a defect at the edge. docs-tables.js sets
+   `data-fade` to the side(s) with something still hidden, and shows the
+   "role para o lado" line under the table until its end is reached. */
+.html-content .ak-table-scroll[data-fade='end']   { mask-image: linear-gradient(to left, transparent, #000 4rem); }
+.html-content .ak-table-scroll[data-fade='start'] { mask-image: linear-gradient(to right, transparent, #000 4rem); }
+.html-content .ak-table-scroll[data-fade='both']  { mask-image: linear-gradient(to right, transparent, #000 4rem, #000 calc(100% - 4rem), transparent); }
 .html-content .ak-table-scroll:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
