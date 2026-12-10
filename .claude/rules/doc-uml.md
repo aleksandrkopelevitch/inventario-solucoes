@@ -146,6 +146,14 @@ expression under it. Two things about how it is drawn:
   every line. For the same reason the hourglass, not the box, sits on the
   row's middle line; the name hangs into the gap under it.
 - **A line leaving downward starts under the name**, or it would cross it.
+- **A decision's question sits centred OVER the diamond**, wrapped at
+  `DECISION_LABEL` px, and joins `taken` so a guard label avoids it. It used to
+  start at the diamond's right corner, and "Possui saldo suficiente?" ran
+  under the next box of the row.
+- **Two relations of one pair in opposite directions are two lines.** The
+  fan-out's normal is taken from the edge's own direction, so the offset flips
+  with it; before that, a→b and b→a (a flowchart's "back to the previous step")
+  landed on one line and read as a single double-headed arrow.
 
 **An element may be BOUND to a catalog solution** (`"solution": "<slug>"`,
 since 2026-11-26): that is where the solution pages' "Relacionamentos" and the

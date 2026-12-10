@@ -651,6 +651,9 @@ const STEREOTYPE = {interface: 'interface', enum: 'enumeration', artifact: 'arti
 
 const COMPARTMENT_KINDS = ['class', 'abstract', 'interface', 'enum', 'object']
 
+/** How wide a decision's question may run over the diamond before it wraps. */
+const DECISION_LABEL = 150
+
 /** A time event's hourglass. */
 const TIME = {w: 20, h: 24}
 
@@ -717,8 +720,14 @@ function sizeNode(node, measure) {
             return {w: 34, h: 34, shape: 'diamond'}
         case 'divider':
             return {w: 24, h: 110, shape: 'rect'}
-        case 'decision':
-            return {w: 40, h: 40, shape: 'diamond', stereo}
+        case 'decision': {
+            // The question goes centred over the diamond, wrapped: beside it,
+            // a long one ran under the next element of the row.
+            const label = [stereo ? `«${stereo}»` : '', name].filter(Boolean).join(' ')
+            const above = label ? wrap(label, FONT, DECISION_LABEL, measure) : []
+
+            return {w: 40, h: 40, shape: 'diamond', stereo, above, aboveW: Math.max(0, ...above.map((l) => measure(l, FONT)))}
+        }
         case 'initial':
             return {w: 20, h: 20, shape: 'circle', r: 10}
         case 'final':
@@ -820,12 +829,9 @@ function drawNodeShape(node, box, measure) {
         case 'divider':
             return line(cx, y, cx, y + h, 'uml-line uml-dash')
                 + (node.name ? text(cx, cy, `{${node.name}}`, 'uml-t uml-halo') : '')
-        case 'decision': {
-            const label = [s.stereo ? `«${s.stereo}»` : '', node.name || ''].filter(Boolean).join(' ')
-
+        case 'decision':
             return `<path d="M${r1(cx)} ${r1(y)}L${r1(x + w)} ${r1(cy)}L${r1(cx)} ${r1(y + h)}L${r1(x)} ${r1(cy)}Z" class="uml-box"/>`
-                + (label ? text(x + w + 6, y - 2, label, 'uml-t uml-halo', 'start') : '')
-        }
+                + s.above.map((l, k) => text(cx, y - 8 - (s.above.length - 1 - k) * LINE, l, 'uml-t uml-halo')).join('')
         case 'time':
             return `<path d="M${r1(cx - TIME.w / 2)} ${r1(y)}H${r1(cx + TIME.w / 2)}L${r1(cx - TIME.w / 2)} ${r1(y + TIME.h)}H${r1(cx + TIME.w / 2)}Z" class="uml-box"/>`
                 + (s.stereo ? text(cx, y + h - 7 - LINE, `«${s.stereo}»`, 'uml-t') : '')
@@ -906,6 +912,13 @@ function segmentHitsRect(x0, y0, x1, y1, box) {
     }
 
     return true
+}
+
+/** The room a decision's question takes over the diamond. */
+function aboveRect(box) {
+    const lines = box.size.above.length
+
+    return {x: box.x + box.w / 2 - box.size.aboveW / 2 - 3, y: box.y - 8 - (lines - 1) * LINE - LINE / 2 - 2, w: box.size.aboveW + 6, h: lines * LINE + 2}
 }
 
 /**
@@ -1026,9 +1039,11 @@ function renderGrid(d, measure) {
     boxes.forEach((b) => {
         grow(b.x, b.y)
         grow(b.x + b.w, b.y + b.h)
-        if (['decision', 'fork'].includes(b.node.kind) && (b.node.name || b.size.stereo)) {
-            const label = [b.size.stereo ? `«${b.size.stereo}»` : '', b.node.name || ''].filter(Boolean).join(' ')
-            grow(b.x + b.w + 10 + measure(label, FONT), b.y - 10)
+        if (b.node.kind === 'fork' && b.node.name) grow(b.x + b.w + 10 + measure(b.node.name, FONT), b.y - 10)
+        if (b.node.kind === 'decision' && b.size.above.length) {
+            const r = aboveRect(b)
+            grow(r.x, r.y)
+            grow(r.x + r.w, r.y + r.h)
         }
         if (b.node.kind === 'port' && (b.node.name || b.node.stereotype)) grow(b.x + b.w + 10 + measure(`«${b.node.stereotype || ''}» ${b.node.name || ''}`, FONT), b.y)
         if (b.size.template) grow(b.x + b.w + 8, b.y - 12)
@@ -1087,6 +1102,7 @@ function renderGrid(d, measure) {
     const crossings = []
     // Everything a label must not land on: the boxes, then each label placed.
     const taken = [...boxes.values()].map((b) => ({x: b.x - 3, y: b.y - 3, w: b.w + 6, h: b.h + 6}))
+    boxes.forEach((b) => b.node.kind === 'decision' && b.size.above.length && taken.push(aboveRect(b)))
     boxes.forEach((b) => b.node._logo && taken.push({x: b.x - BADGE / 2, y: b.y - BADGE / 2, w: BADGE, h: BADGE}))
     const free = (r) => !taken.some((t) => r.x < t.x + t.w && t.x < r.x + r.w && r.y < t.y + t.h && t.y < r.y + r.h)
     const place = (r) => { taken.push(r); grow(r.x, r.y); grow(r.x + r.w, r.y + r.h) }
@@ -1121,7 +1137,9 @@ function renderGrid(d, measure) {
         const len = Math.hypot(bc[0] - ac[0], bc[1] - ac[1]) || 1
         const ux = (bc[0] - ac[0]) / len
         const uy = (bc[1] - ac[1]) / len
-        const offset = (k - (total - 1) / 2) * 14
+        // The normal below flips with the edge's direction, so the offset
+        // flips with it: a→b and b→a would otherwise land on one line.
+        const offset = (k - (total - 1) / 2) * 14 * (key.startsWith(`${e.from}|`) ? 1 : -1)
         const ox = -uy * offset
         const oy = ux * offset
         const [x0, y0] = clip(a, bc[0] + ox, bc[1] + oy).map((v, i) => v + (i ? oy : ox) * 0.999)
