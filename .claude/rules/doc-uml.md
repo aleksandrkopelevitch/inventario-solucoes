@@ -134,9 +134,10 @@ ways of being surprised:**
 
 **A flowchart IS the activity diagram** (asked for on 2026-12-10 as if it were
 missing): steps are `action`, the question is a `decision`'s `name`, each exit's
-guard is its relation's `label`, and a loop that comes back before the
-question enters a second, unnamed `decision` (the merge) so the two lines do not
-overlap. The editor's type picker says "(fluxograma)" beside it for that
+guard is its relation's `label`, and a loop goes straight back to the step or
+the decision it left: the two relations of that pair are drawn side by side.
+(A second, unnamed `decision` as the merge was taught for a day, while the pair
+still landed on one line; readers took it for a second question.) The editor's type picker says "(fluxograma)" beside it for that
 reason. What a flowchart had and the palette did not was the schedule, so
 `time` (an accept time event action) joined it: an hourglass with the time
 expression under it. Two things about how it is drawn:
