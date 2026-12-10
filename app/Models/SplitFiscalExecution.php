@@ -27,6 +27,7 @@ class SplitFiscalExecution extends Model
         'executed_at',
         'status_code',
         'outcome',
+        'destination',
         'elapsed_ms',
         'reference',
         'detail',
@@ -47,7 +48,7 @@ class SplitFiscalExecution extends Model
     /** Everything but the payloads — what a list needs. */
     public function scopeWithoutPayloads(Builder $query): void
     {
-        $query->select(['id', 'execution_key', 'pipeline', 'pipeline_version', 'executed_at', 'status_code', 'outcome', 'elapsed_ms', 'reference', 'detail']);
+        $query->select(['id', 'execution_key', 'pipeline', 'pipeline_version', 'executed_at', 'status_code', 'outcome', 'destination', 'elapsed_ms', 'reference', 'detail']);
     }
 
     /** Only the board's own pipelines — the scope of every query a board makes. */

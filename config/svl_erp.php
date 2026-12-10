@@ -12,13 +12,14 @@
 | roteamento") and production logs read on 2026-12-10.
 |
 | Every pipeline here is a synchronous RFC call: the SAP.Api POSTs a SOAP
-| envelope, the pipeline converts it and routes it by PARTNER_ID — a Leo store
-| (1xxx) to the SAP CPI → S/4HANA, a partner store (2xxx) to Viasoft
-| Construshow — and answers the RFC's envelope back. The answer IS the result
-| (`E_RESULTADO` OK/NOK, `E_ERROR`), so there is no return pipeline and no
-| "accepted, confirmed later" as in Split Fiscal. Which ERP answered is not in
-| the payloads (the Viasoft answer is converted to the same envelope), which is
-| why the right-hand system is "ERP" and the reference names the store.
+| envelope, the pipeline converts it and routes it by PARTNER_ID — the store —
+| to the SAP CPI → S/4HANA or to Viasoft Construshow, and answers the RFC's
+| envelope back. The answer IS the result (`E_RESULTADO` OK/NOK, `E_ERROR`), so
+| there is no return pipeline and no "accepted, confirmed later" as in Split
+| Fiscal. The answer does not say which ERP gave it (the Viasoft one is
+| converted to the same envelope), so the board works it out from the store
+| (`destinations`): the right-hand system is "ERP", and each execution names
+| the one that served it.
 |
 */
 
@@ -41,12 +42,29 @@ return [
         'erp'     => ['name' => 'ERP', 'phrase' => 'o ERP', 'logo' => 'erp'],
     ],
 
+    // Which ERP serves an execution, from the request's `field`: the first
+    // rule whose `below` the number is under, or the one without `below`.
+    // Stores up to 1999 are Leo's, on the SAP; from 2000 on they are partner
+    // stores on Viasoft Construshow (the user's rule, 2026-12-10). Stored per
+    // execution (`destination`), counted on the cards, filtered on the feed.
+    'destinations' => [
+        'field' => 'PARTNER_ID',
+        'rules' => [
+            ['below' => 2000, 'system' => 'sap'],
+            ['system' => 'viasoft'],
+        ],
+        'systems' => [
+            'sap'     => ['name' => 'SAP', 'phrase' => 'o SAP', 'logo' => 'sap', 'detail' => 'lojas Leo (até 1999)'],
+            'viasoft' => ['name' => 'Viasoft', 'phrase' => 'a Viasoft', 'logo' => 'viasoft', 'detail' => 'lojas parceiras (2000+)'],
+        ],
+    ],
+
     // `kind` `sincrona`: one call, its answer is the outcome.
     //
     // `reference` templates read the RFC's fields, request first, then the
     // response: PURCH_NO_C is the SVL's own order number, E_VBELN / I_VBELN the
-    // ERP's sales order, PARTNER_ID the store (its first digit says which ERP:
-    // 1 SAP, 2 Viasoft — an inference of the caderno, not a rule read).
+    // ERP's sales order, PARTNER_ID the store (which also says which ERP —
+    // `destinations` above).
     'processes' => [
         'cria-ordem' => [
             'name'        => 'Criação da ordem de venda',

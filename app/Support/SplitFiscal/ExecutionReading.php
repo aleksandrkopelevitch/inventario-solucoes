@@ -27,7 +27,7 @@ final class ExecutionReading
     public function __construct(private readonly LogRedactor $redactor) {}
 
     /**
-     * @return array{status_code: ?int, outcome: string, reference: ?string, detail: ?string, request: ?string, response: ?string}
+     * @return array{status_code: ?int, outcome: string, destination: ?string, reference: ?string, detail: ?string, request: ?string, response: ?string}
      */
     public function derive(DigibeeBoard $board, string $pipeline, mixed $request, mixed $response, ?int $code = null): array
     {
@@ -46,15 +46,19 @@ final class ExecutionReading
             // ("Pedido {PURCH_NO_C}" is sent, "ordem {E_VBELN}" answered).
             $fields = SapRfcReading::fields($request) + SapRfcReading::fields($response);
             $reference = ExecutionOutcome::reference($fields, null, $step['reference'] ?? []);
+            // The store says which ERP answered; the answer does not.
+            $destination = SplitFiscalFlows::destinationOf($board, SapRfcReading::fields($request));
         } else {
             $outcome = ExecutionOutcome::outcome($code, $response, $request, $kind);
             $detail = ExecutionOutcome::detail($outcome, $response, $request, $kind);
             $reference = ExecutionOutcome::reference($request, $response, $step['reference'] ?? []);
+            $destination = null;
         }
 
         return [
             'status_code' => $code !== null && $code >= 0 && $code < 65536 ? $code : null,
             'outcome'     => $outcome->value,
+            'destination' => $destination,
             'reference'   => $reference,
             'detail'      => $detail,
             'request'     => self::storedText($request),

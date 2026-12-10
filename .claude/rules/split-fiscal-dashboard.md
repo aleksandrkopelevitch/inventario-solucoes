@@ -55,6 +55,14 @@ don't rename them for the sake of it (old migrations call
   is not an envelope falls back to `ExecutionOutcome`. Reference templates read
   ONE map, request fields first, then the answer's (`E_VBELN` is only answered).
   `""` is how an empty order number comes back and counts as empty.
+- **Which ERP answered is worked out from the store** (`destinations` in the
+  board's config; `SplitFiscalFlows::destinationOf()`): the request's
+  `PARTNER_ID` below 2000 is a Leo store on the SAP, from 2000 on a partner
+  store on Viasoft Construshow (the user's rule, 2026-12-10). The answer cannot
+  tell — the Viasoft one is converted to the same envelope. Stored per
+  execution (`destination`), it puts the real mark in the feed and the dialog,
+  splits the "ERP" block and each card ("Destino"), and is a feed filter. The
+  lanes and the systems strip keep the generic "ERP".
 - **What SVL ⇄ ERP never stores:** the delivery address (`omit_xml_elements`,
   `I_ZFLTB010` → `[omitido]`), the HTTP `headers`, and the order tables the
   answer echoes (`drop_response_xml_elements`). XML is stored without the

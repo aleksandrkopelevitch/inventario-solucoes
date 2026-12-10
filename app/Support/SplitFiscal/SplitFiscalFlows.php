@@ -96,11 +96,52 @@ final class SplitFiscalFlows
     /** @return array{name: string, phrase: string, logo: string} */
     public static function system(DigibeeBoard $board, string $key): array
     {
-        $system = $board->config("systems.{$key}");
+        $system = $board->config("systems.{$key}") ?? $board->config("destinations.systems.{$key}");
 
         return is_array($system)
             ? ['name' => (string) $system['name'], 'phrase' => (string) ($system['phrase'] ?? $system['name']), 'logo' => (string) $system['logo']]
             : ['name' => $key, 'phrase' => $key, 'logo' => 'digibee'];
+    }
+
+    /**
+     * The systems one call may really reach, when the board routes it
+     * (`destinations`: SVL ⇄ ERP's SAP and Viasoft); empty when it does not.
+     *
+     * @return array<string, array{name: string, phrase: string, logo: string, detail: string}>
+     */
+    public static function destinations(DigibeeBoard $board): array
+    {
+        return array_map(fn (array $system) => [
+            'name'   => (string) $system['name'],
+            'phrase' => (string) ($system['phrase'] ?? $system['name']),
+            'logo'   => (string) $system['logo'],
+            'detail' => (string) ($system['detail'] ?? ''),
+        ], (array) $board->config('destinations.systems', []));
+    }
+
+    /**
+     * Which of those served one execution, from its request's fields: the
+     * first rule whose `below` the routing field's number is under, or the
+     * rule without one. Null without routing, or without a number to route by.
+     *
+     * @param  array<string, string>  $fields
+     */
+    public static function destinationOf(DigibeeBoard $board, array $fields): ?string
+    {
+        $field = $board->config('destinations.field');
+        $value = is_string($field) ? trim($fields[$field] ?? '') : '';
+
+        if ($value === '' || ! ctype_digit($value)) {
+            return null;
+        }
+
+        foreach ((array) $board->config('destinations.rules', []) as $rule) {
+            if (! isset($rule['below']) || (int) $value < (int) $rule['below']) {
+                return (string) $rule['system'];
+            }
+        }
+
+        return null;
     }
 
     public static function processName(DigibeeBoard $board, string $key): string

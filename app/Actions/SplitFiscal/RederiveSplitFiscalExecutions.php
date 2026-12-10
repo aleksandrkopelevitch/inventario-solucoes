@@ -29,7 +29,9 @@ class RederiveSplitFiscalExecutions
 
         SplitFiscalExecution::query()
             ->forBoard($board)
-            ->select(['id', 'pipeline', 'status_code', 'outcome', 'reference', 'detail', 'request', 'response'])
+            // Every column, not a list: older migrations run this command
+            // before later columns (`destination`) exist, and a column that a
+            // derivation fills must be loaded for `isDirty()` to compare it.
             ->lazyById(200)
             ->each(function (SplitFiscalExecution $execution) use ($board, &$changed) {
                 $derived = $this->reading->derive($board, $execution->pipeline, $execution->request, $execution->response, $execution->status_code);

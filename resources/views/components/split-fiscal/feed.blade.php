@@ -26,6 +26,8 @@
                 @php
                     $step = SplitFiscalFlows::step($board->digibeeBoard, $execution->pipeline);
                     $tone = $execution->outcome->tone();
+                    // Who really answered, when the board routes the call (SVL ⇄ ERP: SAP or Viasoft).
+                    $receiver = $step ? ($execution->destination ?? $step['to']) : null;
                 @endphp
                 <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-canvas/70 sm:px-5">
                     <div class="w-[88px] shrink-0">
@@ -34,10 +36,15 @@
                     </div>
 
                     @if ($step)
-                        <div class="flex shrink-0 items-center gap-1" aria-label="{{ SplitFiscalFlows::system($board->digibeeBoard, $step['from'])['name'] }} para {{ SplitFiscalFlows::system($board->digibeeBoard, $step['to'])['name'] }}">
-                            <x-split-fiscal.logo :system="$step['from']" class="h-5 w-auto" />
-                            <x-heroicon-s-arrow-long-right class="size-4 text-faint" />
-                            <x-split-fiscal.logo :system="$step['to']" class="h-5 w-auto" />
+                        <div class="flex shrink-0 flex-col items-center gap-0.5" aria-label="{{ SplitFiscalFlows::system($board->digibeeBoard, $step['from'])['name'] }} para {{ SplitFiscalFlows::system($board->digibeeBoard, $receiver)['name'] }}">
+                            <div class="flex items-center gap-1">
+                                <x-split-fiscal.logo :system="$step['from']" class="h-5 w-auto" />
+                                <x-heroicon-s-arrow-long-right class="size-4 text-faint" />
+                                <x-split-fiscal.logo :system="$receiver" class="h-5 w-auto" />
+                            </div>
+                            @if ($execution->destination)
+                                <span class="text-[10px] font-semibold text-muted">{{ SplitFiscalFlows::system($board->digibeeBoard, $execution->destination)['name'] }}</span>
+                            @endif
                         </div>
                     @endif
 
