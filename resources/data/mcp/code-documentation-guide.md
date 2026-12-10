@@ -269,6 +269,10 @@ desenha as setas a partir deles.
   `node`, `database`, `artifact`, `actor`, `object`, `package`, `class`, `abstract` e
   `interface`, e em grupos. Um elemento sem vínculo próprio dentro de um grupo vinculado
   conta como aquela solução.
+- Num diagrama de atividades (fluxograma), vincule cada `action` à solução que
+  **executa** o passo: ela ganha o logo da solução, e um `flow` do passo de uma solução
+  para o de outra conta como chamada. Deixe sem vínculo o passo que é de uma pessoa ou
+  que não passa por sistema.
 - **Um componente interno do sistema documentado não é uma solução**: não o vincule
   sozinho. Ponha-o dentro de um grupo vinculado ao sistema.
 - O sentido vem do desenho: uma mensagem `sync`/`async`/`create`/`destroy` ou uma

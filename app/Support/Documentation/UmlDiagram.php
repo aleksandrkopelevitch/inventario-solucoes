@@ -58,10 +58,14 @@ final class UmlDiagram
      * Grid kinds that can BE a system, and so may be bound to a catalog
      * solution with `"solution": "<slug>"` (every sequence participant may).
      * A note, a decision or a fork is never a system: a binding there is a
-     * mistake the author is told about, not a relationship.
+     * mistake the author is told about, not a relationship. An `action` is a
+     * step a system performs: bound, it wears that solution's logo, and a
+     * `flow` from one system's step to another's counts as a call, as it
+     * does between components.
      */
     public const BINDABLE_KINDS = [
         'component', 'node', 'database', 'artifact', 'actor', 'object', 'package', 'class', 'abstract', 'interface',
+        'action',
     ];
 
     /** Kinds whose box may carry a template parameter (`template`, drawn in a dashed box on the corner). */

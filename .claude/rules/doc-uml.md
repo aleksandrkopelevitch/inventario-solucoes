@@ -146,6 +146,14 @@ expression under it. Two things about how it is drawn:
   every line. For the same reason the hourglass, not the box, sits on the
   row's middle line; the name hangs into the gap under it.
 - **A line leaving downward starts under the name**, or it would cross it.
+- **A decision is the one tinted shape** (`.uml-choice`, violet, its gradient
+  `ak-uml-{n}-choice` scoped to the figure like the others): a flow's
+  questions stand out from its steps.
+- **An `action` may be bound** (`BINDABLE_KINDS`, since 2026-12-10) to the
+  solution that PERFORMS the step, and wears its logo. Its flows count as calls
+  like any other bound element's — a flow from one system's step to another's
+  is a hand-off. The badge's frame is 1 px (it was 3): thumbnails carry their
+  own margin, and the frame ate a quarter of the logo.
 - **A decision's question sits centred OVER the diamond**, wrapped at
   `DECISION_LABEL` px, and joins `taken` so a guard label avoids it. It used to
   start at the diamond's right corner, and "Possui saldo suficiente?" ran
