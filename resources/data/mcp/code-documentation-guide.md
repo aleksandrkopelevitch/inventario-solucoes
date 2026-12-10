@@ -140,7 +140,8 @@ de leitura (numa sequência, as mensagens na ordem em que acontecem). O bloco oc
 ```
 
 `type`: `sequence`, `class`, `component`, `deployment`, `usecase`, `activity`, `state`,
-`package`. `title` é opcional. Textos curtos (até 80 caracteres; notas até 240).
+`package` (um fluxograma — passos, decisões, laços de reprocessamento — é um
+`activity`). `title` é opcional. Textos curtos (até 80 caracteres; notas até 240).
 O JSON é validado ao salvar; um erro recusa a escrita listando cada problema.
 **Nunca ponha um `{% uml %}` dentro de um `{% hint %}`**: o editor do
 app mostra ali só o texto cru, e a escrita é recusada.
@@ -222,7 +223,12 @@ largura do seu maior elemento; deixe uma coluna vazia para afastar grupos.
     `artifact`, `package`, `lollipop` (interface fornecida), `actor`;
   - casos de uso: `actor`, `usecase`;
   - atividade/estado: `initial`, `final`, `action`, `decision`, `fork`, `state`
-    (`attributes` = `entry / …`, `exit / …`);
+    (`attributes` = `entry / …`, `exit / …`), `time` (evento de tempo, uma ampulheta
+    com o horário em `name` — `"às 03:30"`, `"a cada 5 min"` — ligada por `flow` à
+    ação que ele dispara). Num fluxo, a condição vai no `name` da `decision`
+    (`"Deu erro?"`) e cada saída leva a guarda no `label` da relação (`"[Sim]"`,
+    `"[Não]"`); um laço que volta antes da decisão entra num segundo `decision`
+    sem nome (o nó de junção), para não sobrepor as duas linhas;
   - `note` e `text` (texto livre, sem borda), com o texto em `text` em vez de `name`;
   - `port` (porta na borda de um componente, nome ao lado), `nary` (losango de uma
     associação n-ária: ligue cada classe a ele), `divider` (divisor vertical

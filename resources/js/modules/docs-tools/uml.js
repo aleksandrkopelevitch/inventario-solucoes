@@ -140,7 +140,8 @@ export default class UmlTool {
         Object.entries(TYPES).forEach(([value, label]) => {
             const option = document.createElement('option')
             option.value = value
-            option.textContent = label
+            // People look for a flowchart by that name: say where it lives.
+            option.textContent = value === 'activity' ? `${label} (fluxograma)` : label
             option.selected = value === this.data.type
             type.appendChild(option)
         })
