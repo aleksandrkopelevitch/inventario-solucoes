@@ -3,6 +3,7 @@
 use App\Mcp\Tools\GetCodeDocumentationGuide;
 use App\Models\Solution;
 use App\Support\Documentation\UmlDiagram;
+use App\Support\Documentation\UmlSolutionBindings;
 use App\Support\GitbookRenderer;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 
@@ -246,6 +247,12 @@ it('draws a flowchart with a time event and asks the time of it', function () {
 
     $flow['nodes'][0]['name'] = '';
     expect(UmlDiagram::parse('activity', '', json_encode($flow))['problems'])->not->toBe([]);
+
+    // A step names the solution that performs it, and wears its logo.
+    $flow['nodes'][0]['name'] = 'às 03:30';
+    $flow['nodes'][2]['solution'] = 'sap-s-4hana';
+    expect(UmlDiagram::parse('activity', '', json_encode($flow))['problems'])->toBe([])
+        ->and(UmlSolutionBindings::slugsOf(UmlDiagram::parse('activity', '', json_encode($flow))['diagram']))->toBe(['sap-s-4hana']);
 });
 
 it('refuses a gate with both ends and a template on what is not a class', function () {

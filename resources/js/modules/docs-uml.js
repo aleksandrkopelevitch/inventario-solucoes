@@ -118,13 +118,16 @@ const figureStyle = (uid) => `<style>
 .uml-i{font-style:italic}
 .uml-u{text-decoration:underline}
 .uml-logo{fill:#ffffff;stroke:#d4d4d8;stroke-width:1}
+.uml-choice{stroke:#5b4bb7;stroke-width:1.2}
 #${uid} .uml-box{fill:url(#${uid}-fill)}
+#${uid} .uml-choice{fill:url(#${uid}-choice)}
 #${uid} .uml-head{fill:url(#${uid}-head)}
 #${uid} .uml-note{fill:url(#${uid}-note)}
 </style>
 <defs>
 <linearGradient id="${uid}-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#ececef"/></linearGradient>
 <linearGradient id="${uid}-head" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#d9d9de"/></linearGradient>
+<linearGradient id="${uid}-choice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f0ff"/><stop offset="1" stop-color="#d9d2fb"/></linearGradient>
 <linearGradient id="${uid}-note" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4f0fd"/></linearGradient>
 </defs>`
 
@@ -196,7 +199,9 @@ const BADGE = 24
 function badge(url, x, y) {
     if (!url) return ''
     const h = BADGE / 2
-    const pad = 3
+    // The frame is only there to keep a logo legible on a busy line: most
+    // thumbnails carry their own margin, so this one stays thin.
+    const pad = 1
 
     return `<g class="uml-badge"><rect x="${r1(x - h)}" y="${r1(y - h)}" width="${BADGE}" height="${BADGE}" rx="6" class="uml-logo"/>`
         + `<image href="${esc(url)}" x="${r1(x - h + pad)}" y="${r1(y - h + pad)}" width="${BADGE - 2 * pad}" height="${BADGE - 2 * pad}" preserveAspectRatio="xMidYMid meet"/></g>`
@@ -830,7 +835,8 @@ function drawNodeShape(node, box, measure) {
             return line(cx, y, cx, y + h, 'uml-line uml-dash')
                 + (node.name ? text(cx, cy, `{${node.name}}`, 'uml-t uml-halo') : '')
         case 'decision':
-            return `<path d="M${r1(cx)} ${r1(y)}L${r1(x + w)} ${r1(cy)}L${r1(cx)} ${r1(y + h)}L${r1(x)} ${r1(cy)}Z" class="uml-box"/>`
+            // The one tinted shape: a flow's questions stand out from its steps.
+            return `<path d="M${r1(cx)} ${r1(y)}L${r1(x + w)} ${r1(cy)}L${r1(cx)} ${r1(y + h)}L${r1(x)} ${r1(cy)}Z" class="uml-choice"/>`
                 + s.above.map((l, k) => text(cx, y - 8 - (s.above.length - 1 - k) * LINE, l, 'uml-t uml-halo')).join('')
         case 'time':
             return `<path d="M${r1(cx - TIME.w / 2)} ${r1(y)}H${r1(cx + TIME.w / 2)}L${r1(cx - TIME.w / 2)} ${r1(y + TIME.h)}H${r1(cx + TIME.w / 2)}Z" class="uml-box"/>`
