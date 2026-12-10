@@ -227,8 +227,8 @@ largura do seu maior elemento; deixe uma coluna vazia para afastar grupos.
     com o horário em `name` — `"às 03:30"`, `"a cada 5 min"` — ligada por `flow` à
     ação que ele dispara). Num fluxo, a condição vai no `name` da `decision`
     (`"Deu erro?"`) e cada saída leva a guarda no `label` da relação (`"[Sim]"`,
-    `"[Não]"`); um laço que volta antes da decisão entra num segundo `decision`
-    sem nome (o nó de junção), para não sobrepor as duas linhas;
+    `"[Não]"`); um laço volta direto ao passo ou à decisão de onde saiu (as duas
+    setas entre o mesmo par são desenhadas lado a lado), sem um segundo losango;
   - `note` e `text` (texto livre, sem borda), com o texto em `text` em vez de `name`;
   - `port` (porta na borda de um componente, nome ao lado), `nary` (losango de uma
     associação n-ária: ligue cada classe a ele), `divider` (divisor vertical
