@@ -2,14 +2,17 @@
 
 namespace App\Models;
 
+use App\Enums\DigibeeBoard;
 use App\Enums\SplitFiscalOutcome;
+use App\Support\SplitFiscal\SplitFiscalFlows;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * One execution of a Split Fiscal pipeline, copied from Digibee by
- * `SyncSplitFiscalExecutions` for the dashboard to read. `request` and
+ * One execution of a monitored pipeline — any board's (App\Enums\DigibeeBoard;
+ * a pipeline belongs to one board, so its name says which) — copied from
+ * Digibee by `SyncSplitFiscalExecutions` for the dashboard to read. `request` and
  * `response` are stored already redacted — nothing unredacted reaches the
  * database, so no screen built on it (the magic link included) can leak it.
  */
@@ -47,8 +50,34 @@ class SplitFiscalExecution extends Model
         $query->select(['id', 'execution_key', 'pipeline', 'pipeline_version', 'executed_at', 'status_code', 'outcome', 'elapsed_ms', 'reference', 'detail']);
     }
 
+    /** Only the board's own pipelines — the scope of every query a board makes. */
+    public function scopeForBoard(Builder $query, DigibeeBoard $board): void
+    {
+        $query->whereIn('pipeline', SplitFiscalFlows::pipelines($board));
+    }
+
+    public function belongsToBoard(DigibeeBoard $board): bool
+    {
+        return in_array($this->pipeline, SplitFiscalFlows::pipelines($board), true);
+    }
+
+    /**
+     * Each board's executions past its own retention, and those of a pipeline
+     * no board lists any more past the longest one.
+     */
     public function prunable(): Builder
     {
-        return static::query()->where('executed_at', '<', now()->subDays((int) config('split_fiscal.retention_days')));
+        $boards = DigibeeBoard::cases();
+        $longest = max(array_map(fn (DigibeeBoard $board) => (int) $board->config('retention_days'), $boards));
+        $listed = array_merge([], ...array_map(fn (DigibeeBoard $board) => SplitFiscalFlows::pipelines($board), $boards));
+
+        return static::query()->where(function (Builder $query) use ($boards, $longest, $listed) {
+            foreach ($boards as $board) {
+                $query->orWhere(fn (Builder $q) => $q->forBoard($board)
+                    ->where('executed_at', '<', now()->subDays((int) $board->config('retention_days'))));
+            }
+
+            $query->orWhere(fn (Builder $q) => $q->whereNotIn('pipeline', $listed)->where('executed_at', '<', now()->subDays($longest)));
+        });
     }
 }

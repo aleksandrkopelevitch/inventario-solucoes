@@ -1,5 +1,7 @@
-{{-- The three systems of the Split Fiscal dashboard, redrawn as inline SVG
-     from the marks the user supplied (2026-12-02) — simplified, so they stay
+{{-- The systems of the monitoring boards, redrawn as inline SVG — Split
+     Fiscal's from the marks the user supplied (2026-12-02), SVL ⇄ ERP's as
+     plain wordmarks in Leo's green (the SVL is Leo's own; "ERP" is SAP or
+     Viasoft, which the payloads do not tell apart) — simplified, so they stay
      crisp at 24px and cost no request. `mark` is the symbol alone (lanes,
      feed rows); `full` adds the wordmark (the systems strip). --}}
 @props(['system', 'variant' => 'mark'])
@@ -58,6 +60,38 @@
             <svg viewBox="0 0 60 60" role="img" aria-label="Promob" {{ $attributes->merge(['class' => 'h-7 w-auto']) }}>
                 <rect x="1" y="1" width="58" height="58" rx="14" fill="#3d4146" />
                 <text x="13" y="45" fill="#fff" font-family="Inter, Arial, Helvetica, sans-serif" font-size="44" font-weight="700" font-style="italic">p</text>
+            </svg>
+        @endif
+        @break
+
+    @case('svl')
+        @if ($variant === 'full')
+            <svg viewBox="0 0 220 84" role="img" aria-label="SVL — Sistema de Vendas Leo" {{ $attributes->merge(['class' => 'h-10 w-auto']) }}>
+                <rect x="0" y="6" width="96" height="60" rx="14" fill="#1B4D2E" />
+                <text x="12" y="50" fill="#AADB1E" font-family="Inter, Arial, Helvetica, sans-serif" font-size="38" font-weight="800" letter-spacing="-1">SVL</text>
+                <text x="106" y="34" fill="#1B4D2E" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="600">Sistema de</text>
+                <text x="106" y="56" fill="#1B4D2E" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="600">Vendas Leo</text>
+            </svg>
+        @else
+            <svg viewBox="0 0 84 60" role="img" aria-label="SVL" {{ $attributes->merge(['class' => 'h-7 w-auto']) }}>
+                <rect x="1" y="1" width="82" height="58" rx="14" fill="#1B4D2E" />
+                <text x="9" y="42" fill="#AADB1E" font-family="Inter, Arial, Helvetica, sans-serif" font-size="32" font-weight="800" letter-spacing="-1">SVL</text>
+            </svg>
+        @endif
+        @break
+
+    @case('erp')
+        @if ($variant === 'full')
+            <svg viewBox="0 0 220 84" role="img" aria-label="ERP — SAP ou Viasoft" {{ $attributes->merge(['class' => 'h-10 w-auto']) }}>
+                <rect x="1" y="7" width="94" height="58" rx="14" fill="none" stroke="#3d4146" stroke-width="4" />
+                <text x="12" y="50" fill="#3d4146" font-family="Inter, Arial, Helvetica, sans-serif" font-size="36" font-weight="800" letter-spacing="-1">ERP</text>
+                <text x="106" y="34" fill="#3d4146" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="600">SAP S/4HANA</text>
+                <text x="106" y="56" fill="#3d4146" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="600">ou Viasoft</text>
+            </svg>
+        @else
+            <svg viewBox="0 0 84 60" role="img" aria-label="ERP" {{ $attributes->merge(['class' => 'h-7 w-auto']) }}>
+                <rect x="2" y="2" width="80" height="56" rx="14" fill="#fff" stroke="#3d4146" stroke-width="4" />
+                <text x="10" y="42" fill="#3d4146" font-family="Inter, Arial, Helvetica, sans-serif" font-size="30" font-weight="800" letter-spacing="-1">ERP</text>
             </svg>
         @endif
         @break

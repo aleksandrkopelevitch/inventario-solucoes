@@ -2,6 +2,7 @@
 
 namespace App\Services\SplitFiscal;
 
+use App\Enums\DigibeeBoard;
 use App\Enums\SplitFiscalOutcome;
 use App\Models\SplitFiscalExecution;
 use App\Models\SplitFiscalSync;
@@ -12,10 +13,11 @@ use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Everything the Split Fiscal dashboard shows, read from the local copy
- * (`split_fiscal_executions`) — never from Digibee. One instance answers one
- * render: the period, process, status and reference filters are fixed at
- * construction, so the numbers and the feed agree.
+ * Everything one monitoring board shows (Split Fiscal, SVL ⇄ ERP —
+ * `$digibeeBoard`), read from the local copy (`split_fiscal_executions`) —
+ * never from Digibee. One instance answers one render: the period, process,
+ * status and reference filters are fixed at construction, so the numbers and
+ * the feed agree.
  */
 class SplitFiscalBoard
 {
@@ -40,6 +42,7 @@ class SplitFiscalBoard
     public readonly CarbonImmutable $from;
 
     public function __construct(
+        public readonly DigibeeBoard $digibeeBoard,
         public readonly string $period = '24h',
         public readonly ?string $process = null,
         public readonly string $status = 'all',
@@ -71,7 +74,7 @@ class SplitFiscalBoard
 
         return array_values(array_map(fn (array $process) => $process + [
             'stats' => array_map(fn (array $step) => $stats[$step['pipeline']], $process['steps']),
-        ], SplitFiscalFlows::processes()));
+        ], SplitFiscalFlows::processes($this->digibeeBoard)));
     }
 
     /**
@@ -82,10 +85,10 @@ class SplitFiscalBoard
      */
     public function systems(): array
     {
-        $systems = array_fill_keys(array_keys((array) config('split_fiscal.systems')), ['sent' => 0, 'received' => 0, 'total' => 0, 'errors' => 0]);
+        $systems = array_fill_keys(SplitFiscalFlows::systemKeys($this->digibeeBoard), ['sent' => 0, 'received' => 0, 'total' => 0, 'errors' => 0]);
         $stats = $this->stepStats();
 
-        foreach (SplitFiscalFlows::processes() as $process) {
+        foreach (SplitFiscalFlows::processes($this->digibeeBoard) as $process) {
             foreach ($process['steps'] as $step) {
                 $numbers = $stats[$step['pipeline']];
                 $systems[$step['from']]['sent'] += $numbers['total'];
@@ -181,21 +184,21 @@ class SplitFiscalBoard
 
     public function lastSync(): ?SplitFiscalSync
     {
-        return SplitFiscalSync::lastFinished();
+        return SplitFiscalSync::lastFinished($this->digibeeBoard);
     }
 
     public function lastSucceeded(): ?SplitFiscalSync
     {
-        return SplitFiscalSync::lastSucceeded();
+        return SplitFiscalSync::lastSucceeded($this->digibeeBoard);
     }
 
     /**
-     * What the poll compares: the newest finished read. The board is rendered
-     * again only once a newer one exists.
+     * What the poll compares: the board's newest finished read. The board is
+     * rendered again only once a newer one exists.
      */
-    public static function version(): int
+    public static function version(DigibeeBoard $board): int
     {
-        return (int) SplitFiscalSync::query()->whereNotNull('finished_at')->max('id');
+        return (int) SplitFiscalSync::query()->forBoard($board)->whereNotNull('finished_at')->max('id');
     }
 
     /** The period, and the process when one is chosen. */
@@ -204,8 +207,8 @@ class SplitFiscalBoard
         $query->where('executed_at', '>=', $this->from)->where('executed_at', '<=', $this->to);
 
         return $this->process !== null
-            ? $query->whereIn('pipeline', SplitFiscalFlows::pipelinesOf($this->process))
-            : $query->whereIn('pipeline', SplitFiscalFlows::pipelines());
+            ? $query->whereIn('pipeline', SplitFiscalFlows::pipelinesOf($this->digibeeBoard, $this->process))
+            : $query->forBoard($this->digibeeBoard);
     }
 
     /** Most frequent error messages shown under each step. */
@@ -227,7 +230,7 @@ class SplitFiscalBoard
             return $this->stepStats;
         }
 
-        $pipelines = SplitFiscalFlows::pipelines();
+        $pipelines = SplitFiscalFlows::pipelines($this->digibeeBoard);
         $stats = array_fill_keys($pipelines, ['total' => 0, 'success' => 0, 'error' => 0, 'unknown' => 0, 'avg_ms' => null, 'last_at' => null, 'last_outcome' => null, 'errors' => []]);
         $elapsed = array_fill_keys($pipelines, [0, 0]);
 

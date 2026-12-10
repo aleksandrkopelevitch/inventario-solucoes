@@ -2,6 +2,7 @@
 
 namespace App\Actions\SplitFiscal;
 
+use App\Enums\DigibeeBoard;
 use App\Models\SplitFiscalExecution;
 use App\Support\SplitFiscal\ExecutionReading;
 
@@ -21,16 +22,17 @@ class RederiveSplitFiscalExecutions
 {
     public function __construct(private readonly ExecutionReading $reading) {}
 
-    /** @return int how many rows changed */
-    public function handle(): int
+    /** @return int how many of the board's rows changed */
+    public function handle(DigibeeBoard $board): int
     {
         $changed = 0;
 
         SplitFiscalExecution::query()
+            ->forBoard($board)
             ->select(['id', 'pipeline', 'status_code', 'outcome', 'reference', 'detail', 'request', 'response'])
             ->lazyById(200)
-            ->each(function (SplitFiscalExecution $execution) use (&$changed) {
-                $derived = $this->reading->derive($execution->pipeline, $execution->request, $execution->response, $execution->status_code);
+            ->each(function (SplitFiscalExecution $execution) use ($board, &$changed) {
+                $derived = $this->reading->derive($board, $execution->pipeline, $execution->request, $execution->response, $execution->status_code);
 
                 $execution->forceFill($derived);
 

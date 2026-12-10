@@ -2,15 +2,17 @@
 
 namespace App\Models;
 
+use App\Enums\DigibeeBoard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One read of the Split Fiscal pipelines from Digibee — by the schedule or by
- * the "Atualizar agora" button. The last successful one is where the next
- * window starts and what the board's "Atualizado há…" says.
+ * One read of a board's pipelines from Digibee — by the schedule or by the
+ * "Atualizar agora" button. Per board (`board`, App\Enums\DigibeeBoard): the
+ * last successful one is where that board's next window starts and what its
+ * "Atualizado há…" says.
  */
 class SplitFiscalSync extends Model
 {
@@ -21,6 +23,7 @@ class SplitFiscalSync extends Model
     public const TRIGGER_BUTTON = 'button';
 
     protected $fillable = [
+        'board',
         'trigger',
         'window_from',
         'window_to',
@@ -34,6 +37,7 @@ class SplitFiscalSync extends Model
     protected function casts(): array
     {
         return [
+            'board'       => DigibeeBoard::class,
             'window_from' => 'datetime',
             'window_to'   => 'datetime',
             'started_at'  => 'datetime',
@@ -54,19 +58,30 @@ class SplitFiscalSync extends Model
         $query->whereNotNull('finished_at')->whereNull('error');
     }
 
-    public static function lastSucceeded(): ?self
+    public function scopeForBoard(Builder $query, DigibeeBoard $board): void
     {
-        return static::query()->succeeded()->latest('id')->first();
+        $query->where('board', $board->value);
+    }
+
+    public static function lastSucceeded(DigibeeBoard $board): ?self
+    {
+        return static::query()->forBoard($board)->succeeded()->latest('id')->first();
     }
 
     /** The last run that finished, well or not — what the board's notice reads. */
-    public static function lastFinished(): ?self
+    public static function lastFinished(DigibeeBoard $board): ?self
     {
-        return static::query()->whereNotNull('finished_at')->latest('id')->first();
+        return static::query()->forBoard($board)->whereNotNull('finished_at')->latest('id')->first();
     }
 
+    /** Each board's reads, kept as long as that board keeps its executions. */
     public function prunable(): Builder
     {
-        return static::query()->where('created_at', '<', now()->subDays((int) config('split_fiscal.retention_days')));
+        return static::query()->where(function (Builder $query) {
+            foreach (DigibeeBoard::cases() as $board) {
+                $query->orWhere(fn (Builder $q) => $q->forBoard($board)
+                    ->where('created_at', '<', now()->subDays((int) $board->config('retention_days'))));
+            }
+        });
     }
 }

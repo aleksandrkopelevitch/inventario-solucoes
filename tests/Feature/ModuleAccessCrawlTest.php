@@ -41,8 +41,9 @@ const OPEN_ROUTES = [
     'mcp.connect',
     // The knowledge base: published cadernos, any account (docs-reader-surfaces).
     'docs.index', 'docs.notebook', 'docs.page', 'docs.search', 'docs.file',
-    // The Split Fiscal dashboard belongs to no module: any Leo account, by decision.
+    // The monitoring boards belong to no module: any Leo account, by decision.
     'split-fiscal.index', 'split-fiscal.board', 'split-fiscal.executions.show',
+    'svl-erp.index', 'svl-erp.board', 'svl-erp.executions.show',
     // Admin screens: closed to every member by their own policies.
     'mcp-tokens.index', 'mcp-writes.index', 'people.accounts', 'attribute-options.index', 'attribute-options.options',
     'digibee-session.index', 'digibee-session.import',

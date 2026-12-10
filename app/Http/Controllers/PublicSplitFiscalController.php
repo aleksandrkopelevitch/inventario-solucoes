@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\SplitFiscal\RefreshSplitFiscalBoard;
+use App\Enums\DigibeeBoard;
 use App\Http\Requests\SplitFiscalBoardRequest;
 use App\Models\PublicLink;
 use App\Models\SplitFiscalExecution;
@@ -40,7 +41,7 @@ class PublicSplitFiscalController extends Controller
     {
         PublicLink::resolve(PublicLink::SPLIT_FISCAL, $token);
 
-        return SplitFiscalController::refreshed($refresh->handle(null), $request->board(), SplitFiscalUrls::shared($token));
+        return SplitFiscalController::refreshed($refresh->handle(DigibeeBoard::SplitFiscal, null), $request->board(), SplitFiscalUrls::shared($token));
     }
 
     public function execution(string $token, SplitFiscalExecution $execution): JsonResponse

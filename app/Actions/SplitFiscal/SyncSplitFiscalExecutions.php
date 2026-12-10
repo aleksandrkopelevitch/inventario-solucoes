@@ -2,6 +2,7 @@
 
 namespace App\Actions\SplitFiscal;
 
+use App\Enums\DigibeeBoard;
 use App\Exceptions\DigibeeApiException;
 use App\Models\SplitFiscalExecution;
 use App\Models\SplitFiscalSync;
@@ -17,23 +18,21 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Copies the Split Fiscal pipelines' executions from Digibee into
+ * Copies one board's pipelines' executions from Digibee into
  * `split_fiscal_executions`, for the dashboard to read — the work behind both
  * the five-minute schedule and the "Atualizar agora" button.
  *
  * One run asks the Executions route once per pipeline (pages of 100, up to
- * `split_fiscal.max_pages`) over the window since the last SUCCESSFUL run,
+ * the board's `max_pages`) over the window since the board's last SUCCESSFUL run,
  * minus an overlap, so an execution recorded late still lands; the upsert on
  * the execution key makes the overlap free. A failed run moves nothing: the
  * next one asks the same window again.
  *
- * The schedule and the button share one lock, so a click during a scheduled
- * run does not start a second read of the same window.
+ * The schedule and the button share one lock per board (`{board}:sync`), so a
+ * click during a scheduled run does not start a second read of the same window.
  */
 class SyncSplitFiscalExecutions
 {
-    private const LOCK = 'split-fiscal:sync';
-
     /** Seconds the lock outlives a run that died without releasing it. */
     private const LOCK_SECONDS = 300;
 
@@ -42,34 +41,35 @@ class SyncSplitFiscalExecutions
     /**
      * @return SplitFiscalSync|null the run's record, or null when another run held the lock
      */
-    public function handle(string $trigger, ?User $user = null): ?SplitFiscalSync
+    public function handle(DigibeeBoard $board, string $trigger, ?User $user = null): ?SplitFiscalSync
     {
-        $lock = Cache::lock(self::LOCK, self::LOCK_SECONDS);
+        $lock = Cache::lock($board->value . ':sync', self::LOCK_SECONDS);
 
         if (! $lock->get()) {
             return null;
         }
 
         try {
-            return $this->run($trigger, $user);
+            return $this->run($board, $trigger, $user);
         } finally {
             $lock->release();
         }
     }
 
-    private function run(string $trigger, ?User $user): SplitFiscalSync
+    private function run(DigibeeBoard $board, string $trigger, ?User $user): SplitFiscalSync
     {
         $to = CarbonImmutable::now();
-        $last = SplitFiscalSync::lastSucceeded();
+        $last = SplitFiscalSync::lastSucceeded($board);
         $from = $last !== null
-            ? CarbonImmutable::instance($last->window_to)->subMinutes((int) config('split_fiscal.overlap_minutes'))
-            : $to->subHours((int) config('split_fiscal.first_lookback_hours'));
+            ? CarbonImmutable::instance($last->window_to)->subMinutes((int) $board->config('overlap_minutes'))
+            : $to->subHours((int) $board->config('first_lookback_hours'));
 
         // Never further back than what is kept: a server that stayed without a
         // session for two weeks has nothing older than ten days to recover.
-        $from = $from->max($to->subDays((int) config('split_fiscal.retention_days')));
+        $from = $from->max($to->subDays((int) $board->config('retention_days')));
 
         $sync = new SplitFiscalSync([
+            'board'       => $board,
             'trigger'     => $trigger,
             'window_from' => $from,
             'window_to'   => $to,
@@ -85,18 +85,18 @@ class SyncSplitFiscalExecutions
         }
 
         $client = new DigibeeMonitorClient($session);
-        $environment = (string) config('split_fiscal.environment');
+        $environment = (string) $board->config('environment');
         $fetched = 0;
         $truncated = false;
 
         try {
-            foreach (SplitFiscalFlows::pipelines() as $pipeline) {
+            foreach (SplitFiscalFlows::pipelines($board) as $pipeline) {
                 [$records, , $hasNext] = ExecutionCollector::paged(
                     fn (?string $cursor) => $client->executions($environment, $from, $to, DigibeeMonitorClient::MAX_PAGE, $pipeline, null, $cursor),
-                    (int) config('split_fiscal.max_pages'),
+                    (int) $board->config('max_pages'),
                 );
 
-                $fetched += $this->store($records, $pipeline);
+                $fetched += $this->store($board, $records, $pipeline);
                 $truncated = $truncated || $hasNext;
             }
         } catch (DigibeeApiException|ConnectionException $e) {
@@ -111,7 +111,7 @@ class SyncSplitFiscalExecutions
     /**
      * @param  list<array<string, mixed>>  $records
      */
-    private function store(array $records, string $pipeline): int
+    private function store(DigibeeBoard $board, array $records, string $pipeline): int
     {
         $rows = [];
         $now = now();
@@ -134,6 +134,7 @@ class SyncSplitFiscalExecutions
                 'executed_at'      => CarbonImmutable::parse((string) $record['timestamp'])->utc(),
                 'elapsed_ms'       => is_numeric($elapsed) && $elapsed >= 0 ? (int) $elapsed : null,
             ] + $this->reading->derive(
+                $board,
                 $pipeline,
                 $attributes['payload.request'] ?? null,
                 $attributes['payload.response'] ?? null,

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\DigibeeBoard;
 use App\Models\DigibeeLogLookup;
 use App\Models\DigibeeLogReport;
 use App\Models\McpWrite;
@@ -105,8 +106,8 @@ Schedule::command('model:prune', ['--model' => [
     // The MCP write log keeps its own retention (McpWrite::RETENTION_DAYS,
     // 180 days) — long enough to notice and revert a wrong edit.
     McpWrite::class,
-    // The Split Fiscal dashboard's local copy and its read log, kept as long
-    // as Digibee keeps the logs they were read from (split_fiscal.retention_days).
+    // The monitoring boards' local copy and their read log, each board's kept
+    // for its own `retention_days` (Digibee keeps ten).
     SplitFiscalExecution::class,
     SplitFiscalSync::class,
 ]])
@@ -117,22 +118,25 @@ Schedule::command('model:prune', ['--model' => [
 
 /*
 |--------------------------------------------------------------------------
-| Split Fiscal dashboard
+| "Monitoramento Digibee" dashboards
 |--------------------------------------------------------------------------
 |
-| Copies the five Split Fiscal pipelines' executions from Digibee with the
-| server's session, so the dashboard (`/split-fiscal` and its magic link)
-| reads a local table and never spends that session on a page view. The
-| dashboard's "Atualizar agora" runs the same action, behind the same lock.
-| Without a session the run is recorded as failed and the admins are told
+| Copies each board's pipelines' executions from Digibee with the server's
+| session (Split Fiscal, SVL ⇄ ERP — App\Enums\DigibeeBoard), so the
+| dashboards (`/split-fiscal` and its magic link, `/svl-erp`) read a local
+| table and never spend that session on a page view. A dashboard's "Atualizar
+| agora" runs the same action, behind the same per-board lock. Without a
+| session the run is recorded as failed and the admins are told
 | (ServerSession), once per lapse.
 |
 */
-Schedule::command('split-fiscal:sync')
-    ->everyFiveMinutes()
-    ->onOneServer()
-    ->withoutOverlapping()
-    ->runInBackground();
+foreach (DigibeeBoard::cases() as $board) {
+    Schedule::command('digibee-board:sync', [$board->value])
+        ->everyFiveMinutes()
+        ->onOneServer()
+        ->withoutOverlapping()
+        ->runInBackground();
+}
 
 /*
 |--------------------------------------------------------------------------

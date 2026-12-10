@@ -1,6 +1,10 @@
 ---
 paths:
   - "config/split_fiscal.php"
+  - "config/svl_erp.php"
+  - "app/Enums/DigibeeBoard.php"
+  - "resources/views/components/layouts/rail-group.blade.php"
+  - "tests/Feature/SvlErpBoardTest.php"
   - "app/Support/SplitFiscal/**"
   - "app/Actions/SplitFiscal/**"
   - "app/Services/SplitFiscal/**"
@@ -22,6 +26,46 @@ paths:
   - "tests/Feature/SplitFiscalDashboardTest.php"
 ---
 
+### "Monitoramento Digibee": one board, several processes
+
+Since 2026-12-10 the module serves more than Split Fiscal. `App\Enums\DigibeeBoard`
+lists the boards — `split-fiscal` and `svl-erp` (SVL ⇄ ERP: the sales-order RFCs
+`zfl-cria-ordem-vendas`, `zcav-cria-ordem-vendas`, `zfl-muda-status-ordem`,
+`zfl-cancela-ordem-vendas`) — and everything below applies to each. The classes,
+tables and the old command names keep "Split Fiscal" because it came first;
+don't rename them for the sake of it (old migrations call
+`split-fiscal:rederive`, which is now an alias).
+
+- **A board is a config file** (`DigibeeBoard::configFile()`): title, texts,
+  systems, processes, `reader`, what is never stored, look-back, pages,
+  retention. A new board is a new case + a new file, not a new module.
+- **Routes are one group per board**, `/{board}/…` named `{board}.*`, whose
+  `board` DEFAULT tells the shared controller which (`DigibeeBoard::current()`).
+  Only Split Fiscal has a magic link (`publicLinkSubject()`); SVL ⇄ ERP's
+  payloads are customers' orders and stay inside Leo.
+- **A pipeline belongs to one board**, so executions carry no `board` column —
+  `forBoard()` is the board's pipeline list, and the payload dialog 404s an
+  execution of another board's pipeline (ids are sequential). Syncs DO carry
+  `board`: each board has its own window, lock (`{board}:sync`), cooldown
+  (`{board}:refresh-cooldown`), freshness line and poll version.
+- **`reader` says how payloads speak.** `promob` is the Split Fiscal contract
+  (`ExecutionOutcome`, below). `sap-rfc` (`SapRfcReading`) reads SOAP
+  envelopes: a refusal is an HTTP **200** with `E_RESULTADO` `NOK`, `E_ERROR`
+  and `E_T_MATNR_ERRO`, so the code alone would paint it green; an answer that
+  is not an envelope falls back to `ExecutionOutcome`. Reference templates read
+  ONE map, request fields first, then the answer's (`E_VBELN` is only answered).
+  `""` is how an empty order number comes back and counts as empty.
+- **What SVL ⇄ ERP never stores:** the delivery address (`omit_xml_elements`,
+  `I_ZFLTB010` → `[omitido]`), the HTTP `headers`, and the order tables the
+  answer echoes (`drop_response_xml_elements`). XML is stored without the
+  indentation the SAP.Api pads it with; `SplitFiscalDisplay::payload()` lifts it
+  out of the JSON and indents it again. That matters at ~40 thousand executions
+  a day (`zfl-muda-status-ordem` alone is ~30 thousand), which is also why its
+  retention is 7 days and its first look-back 24 h.
+- **The rail groups them**: one "Monitoramento Digibee" icon whose hover (or
+  focus) flyout lists the boards (`x-layouts.rail-group`, an item with
+  `children` in the layout's `$sections`); the drawer lists them indented.
+
 ### The Split Fiscal dashboard — a local copy, read by people who never open a log
 
 `/split-fiscal` (any account, through Entra like `/docs`) and its magic link
@@ -33,7 +77,7 @@ assumes and is easy to undo.
 
 - **Nothing on the screen reads Digibee.** Every view, poll and payload dialog
   reads `split_fiscal_executions`. Only `SyncSplitFiscalExecutions` reaches
-  the platform: from the schedule (`split-fiscal:sync`, every five minutes) and
+  the platform: from the schedule (`digibee-board:sync {board}`, every five minutes) and
   from "Atualizar agora". A magic-link visitor must never be able to spend the
   server's Digibee session ("Sessão Digibee") by loading a page.
 - **Payloads are redacted BEFORE they are stored** (`LogRedactor::json()` per

@@ -2,12 +2,14 @@
 
 namespace App\Support\SplitFiscal;
 
+use App\Enums\DigibeeBoard;
 use App\Support\Digibee\Monitor\LogRedactor;
 
 /**
- * Everything the dashboard stores about one execution, derived from its two
- * payloads: what is kept of them (opened, `xml` omitted, redacted) and what is
- * read off them (status code, outcome, the main message, the reference).
+ * Everything a board stores about one execution, derived from its two
+ * payloads: what is kept of them (opened, the configured keys omitted,
+ * redacted) and what is read off them (status code, outcome, the main
+ * message, the reference).
  *
  * One place, used twice: by the sync, on what Digibee answers, and by
  * `split-fiscal:rederive`, on what an older version of these rules already
@@ -15,6 +17,10 @@ use App\Support\Digibee\Monitor\LogRedactor;
  * improves would otherwise apply to new executions only. Rows written by the
  * first version kept a bare "6218" as their reference, no message, and the
  * NF-e XML (2026-12-02); re-deriving is what fixes rows like those.
+ *
+ * The board's `reader` says how the payloads speak: `promob` (Split Fiscal's
+ * JSON contract, `ExecutionOutcome`) or `sap-rfc` (SOAP envelopes,
+ * `SapRfcReading`).
  */
 final class ExecutionReading
 {
@@ -23,20 +29,34 @@ final class ExecutionReading
     /**
      * @return array{status_code: ?int, outcome: string, reference: ?string, detail: ?string, request: ?string, response: ?string}
      */
-    public function derive(string $pipeline, mixed $request, mixed $response, ?int $code = null): array
+    public function derive(DigibeeBoard $board, string $pipeline, mixed $request, mixed $response, ?int $code = null): array
     {
-        $step = SplitFiscalFlows::step($pipeline);
+        $step = SplitFiscalFlows::step($board, $pipeline);
         $kind = $step['kind'] ?? 'ida';
-        $request = $this->prepare($request);
-        $response = $this->prepare($response);
+        $rfc = $board->config('reader') === 'sap-rfc';
+
+        $request = $this->prepare($board, $request, $rfc ? (array) $board->config('omit_xml_elements', []) : [], []);
+        $response = $this->prepare($board, $response, [], $rfc ? (array) $board->config('drop_response_xml_elements', []) : []);
         $code ??= ExecutionOutcome::code($response);
-        $outcome = ExecutionOutcome::outcome($code, $response, $request, $kind);
+
+        if ($rfc) {
+            $outcome = SapRfcReading::outcome($code, $response);
+            $detail = SapRfcReading::detail($outcome, $response);
+            // One map, the request's fields first: a template mixes both sides
+            // ("Pedido {PURCH_NO_C}" is sent, "ordem {E_VBELN}" answered).
+            $fields = SapRfcReading::fields($request) + SapRfcReading::fields($response);
+            $reference = ExecutionOutcome::reference($fields, null, $step['reference'] ?? []);
+        } else {
+            $outcome = ExecutionOutcome::outcome($code, $response, $request, $kind);
+            $detail = ExecutionOutcome::detail($outcome, $response, $request, $kind);
+            $reference = ExecutionOutcome::reference($request, $response, $step['reference'] ?? []);
+        }
 
         return [
             'status_code' => $code !== null && $code >= 0 && $code < 65536 ? $code : null,
             'outcome'     => $outcome->value,
-            'reference'   => ExecutionOutcome::reference($request, $response, $step['reference'] ?? []),
-            'detail'      => ExecutionOutcome::detail($outcome, $response, $request, $kind),
+            'reference'   => $reference,
+            'detail'      => $detail,
             'request'     => self::storedText($request),
             'response'    => self::storedText($response),
         ];
@@ -44,19 +64,27 @@ final class ExecutionReading
 
     /**
      * A payload, opened (JSON in a string decoded, at every level), stripped of
-     * what is never stored (`split_fiscal.omit_payload_keys`) and REDACTED —
-     * before anything reads it, so the outcome, the message and the reference
-     * come from exactly what the database will hold. `LogRedactor::json()`
-     * redacts each string at its own level, then the whole. Running it over a
-     * payload it already produced changes nothing.
+     * what is never stored (the board's `omit_payload_keys`, and for an RFC
+     * board the XML elements it names) and REDACTED — before anything reads
+     * it, so the outcome, the message and the reference come from exactly what
+     * the database will hold. `LogRedactor::json()` redacts each string at its
+     * own level, then the whole. Running it over a payload it already produced
+     * changes nothing.
+     *
+     * @param  list<string>  $omitXml
+     * @param  list<string>  $dropXml
      */
-    private function prepare(mixed $payload): mixed
+    private function prepare(DigibeeBoard $board, mixed $payload, array $omitXml, array $dropXml): mixed
     {
         if ($payload === null || $payload === '') {
             return null;
         }
 
-        $data = ExecutionOutcome::omit(ExecutionOutcome::open($payload), (array) config('split_fiscal.omit_payload_keys'));
+        $data = ExecutionOutcome::omit(ExecutionOutcome::open($payload), (array) $board->config('omit_payload_keys', []));
+
+        if ($omitXml !== [] || $dropXml !== []) {
+            $data = SapRfcReading::trim($data, $omitXml, $dropXml);
+        }
 
         if (! is_array($data)) {
             return $this->redactor->redact(is_string($data) ? $data : (string) json_encode($data));

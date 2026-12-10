@@ -33,8 +33,13 @@
             ['route' => 'watch.index', 'label' => 'Acompanhamento', 'icon' => 'clipboard-document-check', 'active' => 'watch.*', 'can' => 'viewAny', 'canModel' => \App\Models\WatchItem::class],
             ['route' => 'documentation.index', 'label' => 'Cobertura da documentação', 'icon' => 'chart-bar-square', 'active' => 'documentation.*', 'can' => 'viewAny'],
             ['route' => 'solutions.map', 'label' => 'Mapa do ecossistema', 'icon' => 'globe-alt', 'active' => 'solutions.map'],
-            // Open to every account, like the map: it belongs to no module.
-            ['route' => 'split-fiscal.index', 'label' => 'Split Fiscal', 'icon' => 'arrows-right-left', 'active' => 'split-fiscal.*'],
+            // A GROUP: one rail icon whose hover flyout lists its `children`
+            // (each a plain item, `can` included). The boards are open to every
+            // account, like the map: they belong to no module.
+            ['label' => 'Monitoramento Digibee', 'icon' => 'signal', 'children' => [
+                ['route' => 'split-fiscal.index', 'label' => 'Split Fiscal', 'icon' => 'arrows-right-left', 'active' => 'split-fiscal.*'],
+                ['route' => 'svl-erp.index', 'label' => 'SVL ⇄ ERP', 'icon' => 'shopping-cart', 'active' => 'svl-erp.*'],
+            ]],
             // Two entries, because they are two audiences. Connecting a chat
             // client is ungated — any account does it for itself
             // (App\Mcp\Actor). Minting a TOKEN is
@@ -66,11 +71,22 @@
     // default stays `Notebook` for the entry that was already here. Every
     // module's entries carry their `viewAny`, so a module whose level is None
     // (App\Enums\AccessLevel) is simply absent from the rail.
-    $sections = array_map(
-        fn (array $items) => array_values(array_filter($items, fn (array $item) => ! isset($item['can'])
-            || (auth()->user()?->can($item['can'], $item['canModel'] ?? \App\Models\Notebook::class) ?? false))),
-        $sections,
-    );
+    $allowed = fn (array $item) => ! isset($item['can'])
+        || (auth()->user()?->can($item['can'], $item['canModel'] ?? \App\Models\Notebook::class) ?? false);
+
+    // A group keeps the children an account may open, and goes when none is
+    // left; it lights up when one of them does.
+    $sections = array_map(fn (array $items) => array_values(array_filter(array_map(function (array $item) use ($allowed) {
+        if (! isset($item['children'])) {
+            return $allowed($item) ? $item : null;
+        }
+
+        $item['children'] = array_values(array_filter($item['children'], $allowed));
+
+        return $item['children'] === [] ? null : $item + [
+            'active' => array_merge(...array_map(fn (array $child) => (array) $child['active'], $item['children'])),
+        ];
+    }, $items))), $sections);
 
     // A section whose every item was gated away would still draw its divider
     // (desktop) and its heading (mobile) — a label over nothing.
@@ -107,6 +123,10 @@
             @endunless
             <nav class="flex w-full flex-col items-center gap-1" aria-label="{{ $sectionLabel }}">
                 @foreach ($items as $item)
+                    @if (isset($item['children']))
+                        <x-layouts.rail-group :item="$item" />
+                        @continue
+                    @endif
                     @php
                         $has = \Illuminate\Support\Facades\Route::has($item['route']);
                         $on = $has && request()->routeIs(...(array) $item['active']);
@@ -276,6 +296,30 @@
         @foreach ($sections as $sectionLabel => $items)
             <p class="px-3 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-wide text-sidebar-faint">{{ $sectionLabel }}</p>
             @foreach ($items as $item)
+                @if (isset($item['children']))
+                    {{-- A group: its label, then its children indented under it. --}}
+                    <p class="flex items-center gap-3 px-3 pb-1 pt-2.5 text-sm font-medium text-sidebar-ink">
+                        <x-dynamic-component :component="'heroicon-o-'.$item['icon']" class="size-5 shrink-0 text-sidebar-faint" />
+                        {{ $item['label'] }}
+                    </p>
+                    @foreach ($item['children'] as $child)
+                        @php
+                            $childOn = request()->routeIs(...(array) $child['active']);
+                        @endphp
+                        <a href="{{ route($child['route']) }}" data-ak-mobile-nav-close
+                           @class([
+                               'relative ml-8 flex items-center rounded-field px-3 py-2 text-sm no-underline transition-colors',
+                               'text-sidebar-ink hover:bg-white/[0.06] hover:text-white' => ! $childOn,
+                               'bg-lime/15 text-white' => $childOn,
+                           ])>
+                            @if ($childOn)
+                                <span class="absolute left-0 inset-y-2 w-[3px] rounded-r bg-lime"></span>
+                            @endif
+                            {{ $child['label'] }}
+                        </a>
+                    @endforeach
+                    @continue
+                @endif
                 @php
                     $has = \Illuminate\Support\Facades\Route::has($item['route']);
                     $on = $has && request()->routeIs(...(array) $item['active']);

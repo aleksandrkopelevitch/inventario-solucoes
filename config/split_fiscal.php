@@ -20,6 +20,17 @@
 
 return [
 
+    // How the board presents itself (App\Enums\DigibeeBoard::SplitFiscal).
+    'title'              => 'Split Fiscal',
+    'description'        => 'Acompanhe, quase em tempo real, as notas e títulos trocados entre o SAP e o Promob ERP pela Digibee: o que foi enviado, o que voltou e o que deu erro.',
+    'search_placeholder' => 'Nota, pedido ou erro…',
+    // Under every payload dialog: what the stored copy leaves out.
+    'privacy_note' => 'Credenciais, CPF/CNPJ, e-mails e telefones aparecem mascarados, e o XML da nota não é guardado (só o tamanho).',
+
+    // How a payload is read (App\Support\SplitFiscal\ExecutionReading):
+    // `promob` is the Split Fiscal API contract's JSON (ExecutionOutcome).
+    'reader' => 'promob',
+
     // Digibee environment the dashboard reads.
     'environment' => 'prod',
 
