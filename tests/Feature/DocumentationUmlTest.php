@@ -221,6 +221,33 @@ it('draws the rest of the reference palette and says so in the text', function (
         ->toContain('<em>(chamada)</em>');
 });
 
+it('draws a flowchart with a time event and asks the time of it', function () {
+    $flow = [
+        'nodes' => [
+            ['id' => 'relogio', 'kind' => 'time', 'name' => 'às 03:30', 'at' => [1, 0]],
+            ['id' => 'inicio', 'kind' => 'initial', 'at' => [0, 1]],
+            ['id' => 'processa', 'kind' => 'action', 'name' => 'SAP processa NFs', 'at' => [1, 1]],
+            ['id' => 'erro', 'kind' => 'decision', 'name' => 'Deu erro?', 'at' => [2, 1]],
+            ['id' => 'envia', 'kind' => 'action', 'name' => 'Envia à Devpartner', 'at' => [3, 1]],
+            ['id' => 'fim', 'kind' => 'final', 'at' => [4, 1]],
+        ],
+        'edges' => [
+            ['from' => 'relogio', 'to' => 'processa', 'kind' => 'flow'],
+            ['from' => 'inicio', 'to' => 'processa', 'kind' => 'flow'],
+            ['from' => 'processa', 'to' => 'erro', 'kind' => 'flow'],
+            ['from' => 'erro', 'to' => 'envia', 'kind' => 'flow', 'label' => '[Não]'],
+            ['from' => 'envia', 'to' => 'fim', 'kind' => 'flow'],
+        ],
+    ];
+    $html = (new GitbookRenderer)->render(umlBlock('activity', $flow));
+
+    expect((new GitbookRenderer)->problems(umlBlock('activity', $flow)))->toBe([])
+        ->and($html)->toContain('às 03:30')->toContain('evento de tempo');
+
+    $flow['nodes'][0]['name'] = '';
+    expect(UmlDiagram::parse('activity', '', json_encode($flow))['problems'])->not->toBe([]);
+});
+
 it('refuses a gate with both ends and a template on what is not a class', function () {
     $sequence = sequenceBody();
     $sequence['messages'][0]['gate'] = true;

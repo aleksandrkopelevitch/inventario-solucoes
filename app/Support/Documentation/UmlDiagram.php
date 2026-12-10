@@ -46,6 +46,9 @@ final class UmlDiagram
         'class', 'abstract', 'interface', 'enum', 'object', 'component', 'node', 'artifact',
         'package', 'actor', 'usecase', 'database', 'lollipop', 'note',
         'action', 'decision', 'initial', 'final', 'fork', 'state',
+        // The accept time event action: an hourglass, its name the time
+        // expression ("às 03:30", "a cada 5 min") that starts or holds the flow.
+        'time',
         // The rest of the reference palette: a port on a component's edge,
         // the diamond of an n-ary association, free text, a vertical divider.
         'port', 'nary', 'text', 'divider',
@@ -83,6 +86,7 @@ final class UmlDiagram
         'lollipop' => 'interface fornecida', 'note' => 'nota', 'action' => 'ação', 'decision' => 'decisão',
         'initial'  => 'início', 'final' => 'fim', 'fork' => 'bifurcação', 'state' => 'estado',
         'port'     => 'porta', 'nary' => 'associação n-ária', 'text' => 'texto', 'divider' => 'divisor',
+        'time'     => 'evento de tempo',
     ];
 
     public const EDGE_LABELS = [

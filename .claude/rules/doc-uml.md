@@ -132,6 +132,21 @@ ways of being surprised:**
   interface only) and the `callout` relation in grids; and `from_role`/`to_role`
   beside the multiplicity, on the other side of the line.
 
+**A flowchart IS the activity diagram** (asked for on 2026-12-10 as if it were
+missing): steps are `action`, the question is a `decision`'s `name`, each exit's
+guard is its relation's `label`, and a loop that comes back before the
+question enters a second, unnamed `decision` (the merge) so the two lines do not
+overlap. The editor's type picker says "(fluxograma)" beside it for that
+reason. What a flowchart had and the palette did not was the schedule, so
+`time` (an accept time event action) joined it: an hourglass with the time
+expression under it. Two things about how it is drawn:
+
+- **Relations aim at the SYMBOL, not the box** (`centre()`, shared with the
+  lollipop): the box also holds the name below, and its middle would slant
+  every line. For the same reason the hourglass, not the box, sits on the
+  row's middle line; the name hangs into the gap under it.
+- **A line leaving downward starts under the name**, or it would cross it.
+
 **An element may be BOUND to a catalog solution** (`"solution": "<slug>"`,
 since 2026-11-26): that is where the solution pages' "Relacionamentos" and the
 `/map` arrows come from. `parse()` checks only the shape (a slug, on a

@@ -651,6 +651,9 @@ const STEREOTYPE = {interface: 'interface', enum: 'enumeration', artifact: 'arti
 
 const COMPARTMENT_KINDS = ['class', 'abstract', 'interface', 'enum', 'object']
 
+/** A time event's hourglass. */
+const TIME = {w: 20, h: 24}
+
 /** An element's box, its pieces of text, and how to clip a line at its outline. */
 function sizeNode(node, measure) {
     const stereo = node.stereotype || STEREOTYPE[node.kind] || ''
@@ -722,6 +725,16 @@ function sizeNode(node, measure) {
             return {w: 24, h: 24, shape: 'circle', r: 12}
         case 'fork':
             return {w: Math.max(80, measure(name, FONT) + 20), h: 7, shape: 'rect'}
+        case 'time':
+            // The hourglass on top, the time expression under it.
+            return {
+                w: Math.max(TIME.w + 8, measure(name, FONT) + 6, stereo ? measure(`«${stereo}»`, FONT) + 6 : 0),
+                h: TIME.h + 4 + LINE + 2 + (stereo ? LINE : 0),
+                shape: 'glyph',
+                gw: TIME.w,
+                gh: TIME.h,
+                stereo,
+            }
         default: {
             // component, node, artifact, package, action, state
             const lines = wrapped(190)
@@ -813,6 +826,10 @@ function drawNodeShape(node, box, measure) {
             return `<path d="M${r1(cx)} ${r1(y)}L${r1(x + w)} ${r1(cy)}L${r1(cx)} ${r1(y + h)}L${r1(x)} ${r1(cy)}Z" class="uml-box"/>`
                 + (label ? text(x + w + 6, y - 2, label, 'uml-t uml-halo', 'start') : '')
         }
+        case 'time':
+            return `<path d="M${r1(cx - TIME.w / 2)} ${r1(y)}H${r1(cx + TIME.w / 2)}L${r1(cx - TIME.w / 2)} ${r1(y + TIME.h)}H${r1(cx + TIME.w / 2)}Z" class="uml-box"/>`
+                + (s.stereo ? text(cx, y + h - 7 - LINE, `«${s.stereo}»`, 'uml-t') : '')
+                + text(cx, y + h - 7, node.name, 'uml-t')
         case 'initial':
             return `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="10" class="uml-ink"/>`
         case 'final':
@@ -891,10 +908,21 @@ function segmentHitsRect(x0, y0, x1, y1, box) {
     return true
 }
 
-/** Where the ray from a box's centre toward (tx, ty) leaves its outline. */
-function clip(box, tx, ty) {
+/**
+ * Where a relation aims: the middle of the SHAPE, which for a lollipop and a
+ * time event is the symbol on top, not the box that also holds its name.
+ */
+function centre(box) {
     const cx = box.x + box.w / 2
-    const cy = box.y + box.h / 2
+    if (box.node.kind === 'lollipop') return [cx, box.y + 10]
+    if (box.size.shape === 'glyph') return [cx, box.y + box.size.gh / 2]
+
+    return [cx, box.y + box.h / 2]
+}
+
+/** Where the ray from a shape's centre toward (tx, ty) leaves its outline. */
+function clip(box, tx, ty) {
+    const [cx, cy] = centre(box)
     const dx = tx - cx
     const dy = ty - cy
     if (!dx && !dy) return [cx, cy]
@@ -903,10 +931,14 @@ function clip(box, tx, ty) {
     let t
     if (s.shape === 'circle') {
         t = (s.r + 1) / Math.hypot(dx, dy)
-
-        return [cx + dx * t, (box.node.kind === 'lollipop' ? box.y + 10 : cy) + dy * t]
-    }
-    if (s.shape === 'ellipse') {
+    } else if (s.shape === 'glyph') {
+        t = Math.min(dx ? (s.gw / 2 + 2) / Math.abs(dx) : Infinity, dy ? (s.gh / 2 + 2) / Math.abs(dy) : Infinity)
+        // A line leaving downward would cross the name under the symbol: it
+        // starts under the name instead.
+        const below = box.y + box.h - cy + 2
+        const tBox = Math.min(dx ? (box.w / 2) / Math.abs(dx) : Infinity, dy > 0 ? below / dy : Infinity)
+        if (dy > 0 && below / dy <= tBox) t = Math.max(t, below / dy)
+    } else if (s.shape === 'ellipse') {
         t = 1 / Math.sqrt((dx * dx) / ((box.w / 2) ** 2) + (dy * dy) / ((box.h / 2) ** 2))
     } else if (s.shape === 'diamond') {
         t = 1 / (Math.abs(dx) / (box.w / 2) + Math.abs(dy) / (box.h / 2))
@@ -967,7 +999,11 @@ function renderGrid(d, measure) {
         const s = sizes.get(node.id)
         const [c, r] = node.at || [0, 0]
 
-        return [node.id, {node, size: s, w: s.w, h: s.h, x: colX[c] + (colW[c] - s.w) / 2, y: rowY[r] + (rowH[r] - s.h) / 2}]
+        // A time event's hourglass sits on the row's middle line, like the
+        // boxes it connects to; its name hangs below, into the gap.
+        const y = s.shape === 'glyph' ? rowY[r] + (rowH[r] - s.gh) / 2 : rowY[r] + (rowH[r] - s.h) / 2
+
+        return [node.id, {node, size: s, w: s.w, h: s.h, x: colX[c] + (colW[c] - s.w) / 2, y}]
     }))
 
     // The animation's order (see MOTION): the frames at 0, then the elements
@@ -1080,8 +1116,8 @@ function renderGrid(d, measure) {
         const total = pairs.get(key)
         const k = seen.get(key) || 0
         seen.set(key, k + 1)
-        const ac = [a.x + a.w / 2, a.y + a.h / 2]
-        const bc = [b.x + b.w / 2, b.y + b.h / 2]
+        const ac = centre(a)
+        const bc = centre(b)
         const len = Math.hypot(bc[0] - ac[0], bc[1] - ac[1]) || 1
         const ux = (bc[0] - ac[0]) / len
         const uy = (bc[1] - ac[1]) / len
