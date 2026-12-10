@@ -33,6 +33,10 @@ class ToolRegistry
         Tools\GetPerson::class,
         Tools\SearchCompanies::class,
         Tools\GetCompany::class,
+        // The "Monitoramento Digibee" boards, from the local copy: every
+        // account, like the screens (/split-fiscal, /svl-erp).
+        Tools\Monitoring\GetDigibeeBoard::class,
+        Tools\Monitoring\GetDigibeeBoardExecution::class,
         // Writes come after every reader: the useful shape of a change is
         // "find it, open it, then change it", and a model reading this list
         // top-down meets the readers first. Shown only to a connection that

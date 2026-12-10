@@ -5,6 +5,8 @@ paths:
   - "app/Enums/DigibeeBoard.php"
   - "resources/views/components/layouts/rail-group.blade.php"
   - "tests/Feature/SvlErpBoardTest.php"
+  - "tests/Feature/DigibeeBoardMcpTest.php"
+  - "app/Mcp/Tools/Monitoring/**"
   - "app/Support/SplitFiscal/**"
   - "app/Actions/SplitFiscal/**"
   - "app/Services/SplitFiscal/**"
@@ -70,6 +72,13 @@ don't rename them for the sake of it (old migrations call
   out of the JSON and indents it again. That matters at ~40 thousand executions
   a day (`zfl-muda-status-ordem` alone is ~30 thousand), which is also why its
   retention is 7 days and its first look-back 24 h.
+- **The MCP reads them too** (since 2026-12-10): `get_digibee_board` (the
+  board's summary and feed, the screen's filters, `SplitFiscalBoard::executions()`
+  — the feed's own query) and `get_digibee_board_execution` (one execution's
+  stored payloads, by `execution_key`, refused on another board). From the local
+  copy only, so they cost no Digibee session and have no module (`module()`
+  null), like the screens that open to every account. The live log tools stay
+  Integrations'.
 - **The rail groups them**: one "Monitoramento Digibee" icon whose hover (or
   focus) flyout lists the boards (`x-layouts.rail-group`, an item with
   `children` in the layout's `$sections`); the drawer lists them indented.
