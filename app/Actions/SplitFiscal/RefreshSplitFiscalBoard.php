@@ -2,16 +2,17 @@
 
 namespace App\Actions\SplitFiscal;
 
+use App\Enums\DigibeeBoard;
 use App\Models\SplitFiscalSync;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * "Atualizar agora" on the Split Fiscal dashboard, from either surface.
+ * "Atualizar agora" on a board, from either surface.
  *
- * The cooldown is GLOBAL — once in `split_fiscal.refresh_cooldown_seconds` for
- * everybody, not per person — because what it protects is the one Digibee
+ * The cooldown is GLOBAL — once in the board's `refresh_cooldown_seconds` for
+ * everybody, not per person (one per board) — because what it protects is the one Digibee
  * account whose session the server holds: two people, two tabs or a
  * magic-link visitor pressing at once are still one account's burst. The
  * browser mirrors it (the button comes back disabled until `cooldownUntil()`),
@@ -19,22 +20,21 @@ use Illuminate\Support\Facades\Cache;
  */
 class RefreshSplitFiscalBoard
 {
-    public const COOLDOWN_KEY = 'split-fiscal:refresh-cooldown';
-
     public function __construct(private readonly SyncSplitFiscalExecutions $sync) {}
 
     /** @return array{type: string, message: string} */
-    public function handle(?User $user): array
+    public function handle(DigibeeBoard $board, ?User $user): array
     {
-        $seconds = (int) config('split_fiscal.refresh_cooldown_seconds');
+        $seconds = (int) $board->config('refresh_cooldown_seconds');
+        $key = self::cooldownKey($board);
 
-        if (! Cache::add(self::COOLDOWN_KEY, now()->addSeconds($seconds)->getTimestamp(), $seconds)) {
-            $left = max(1, (int) Cache::get(self::COOLDOWN_KEY, 0) - now()->getTimestamp());
+        if (! Cache::add($key, now()->addSeconds($seconds)->getTimestamp(), $seconds)) {
+            $left = max(1, (int) Cache::get($key, 0) - now()->getTimestamp());
 
             return ['type' => 'warning', 'message' => "O painel acabou de ser atualizado. Aguarde {$left}s para atualizar de novo."];
         }
 
-        $run = $this->sync->handle(SplitFiscalSync::TRIGGER_BUTTON, $user);
+        $run = $this->sync->handle($board, SplitFiscalSync::TRIGGER_BUTTON, $user);
 
         if ($run === null) {
             return ['type' => 'info', 'message' => 'Uma atualização já está em andamento. O painel mostra o resultado assim que ela terminar.'];
@@ -50,10 +50,15 @@ class RefreshSplitFiscalBoard
     }
 
     /** When the button may be pressed again, or null when it may now. */
-    public static function cooldownUntil(): ?CarbonImmutable
+    public static function cooldownUntil(DigibeeBoard $board): ?CarbonImmutable
     {
-        $until = Cache::get(self::COOLDOWN_KEY);
+        $until = Cache::get(self::cooldownKey($board));
 
         return is_int($until) && $until > now()->getTimestamp() ? CarbonImmutable::createFromTimestamp($until) : null;
+    }
+
+    public static function cooldownKey(DigibeeBoard $board): string
+    {
+        return $board->value . ':refresh-cooldown';
     }
 }

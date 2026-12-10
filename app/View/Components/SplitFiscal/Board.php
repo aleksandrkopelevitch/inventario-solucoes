@@ -10,7 +10,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\View\Component;
 
 /**
- * The top of the Split Fiscal dashboard: freshness and "Atualizar agora", the
+ * The top of a monitoring board (Split Fiscal, SVL ⇄ ERP): freshness and "Atualizar agora", the
  * three systems with the animated lanes between them, and the period in four
  * numbers. An updatable slot — the refresh and the poll swap it — and it
  * carries the poll's marker, keyed by the newest read it shows, so a newer
@@ -43,7 +43,7 @@ class Board extends Component
 
     public function render(): View
     {
-        $version = SplitFiscalBoard::version();
+        $version = SplitFiscalBoard::version($this->board->digibeeBoard);
 
         return view('components.split-fiscal.board', [
             'domId'         => self::DOM_ID,
@@ -51,7 +51,7 @@ class Board extends Component
             'totals'        => $this->board->totals(),
             'lastSync'      => $this->board->lastSync(),
             'lastSucceeded' => $this->board->lastSucceeded(),
-            'cooldownUntil' => RefreshSplitFiscalBoard::cooldownUntil(),
+            'cooldownUntil' => RefreshSplitFiscalBoard::cooldownUntil($this->board->digibeeBoard),
             'pollUrl'       => $this->urls->board(['v' => $version] + $this->board->filters()),
             'periodLabel'   => SplitFiscalBoard::PERIODS[$this->board->period][0],
         ]);

@@ -40,8 +40,9 @@ final class SplitFiscalDisplay
 
     /**
      * A stored (already redacted) payload, made readable: JSON pretty-printed,
-     * and a string holding JSON — a body inside the payload — opened up so it
-     * reads as structure rather than one escaped line.
+     * a string holding JSON — a body inside the payload — opened up so it
+     * reads as structure rather than one escaped line, and a string holding
+     * XML lifted out below it, indented.
      *
      * @return array{text: string, truncated: bool, json: bool}
      */
@@ -53,12 +54,69 @@ final class SplitFiscalDisplay
 
         $data = ExecutionOutcome::open($payload);
         $json = is_array($data);
+        $documents = [];
+
+        if ($json) {
+            $data = self::liftXml($data, '', $documents);
+        }
+
         $text = $json
             ? (string) json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
-            : $payload;
+            : (SapRfcReading::isXml($payload) ? self::indentXml($payload) : $payload);
+
+        // An SOAP envelope inside the payload (SVL ⇄ ERP) reads as XML under
+        // the JSON around it, indented again: it is stored without whitespace.
+        foreach ($documents as $path => $xml) {
+            $text .= "\n\n── {$path} ──\n" . self::indentXml($xml);
+        }
 
         $truncated = mb_strlen($text) > self::PAYLOAD_LIMIT;
 
         return ['text' => $truncated ? mb_substr($text, 0, self::PAYLOAD_LIMIT) : $text, 'truncated' => $truncated, 'json' => $json];
+    }
+
+    /**
+     * The XML strings of an opened payload, moved into `$documents` (keyed by
+     * their path, `body`) and named in their place.
+     *
+     * @param  array<mixed>  $data
+     * @param  array<string, string>  $documents
+     * @return array<mixed>
+     */
+    private static function liftXml(array $data, string $path, array &$documents): array
+    {
+        foreach ($data as $key => $value) {
+            $at = ltrim($path . '.' . $key, '.');
+
+            if (SapRfcReading::isXml($value)) {
+                $documents[$at] = $value;
+                $data[$key] = '[XML abaixo]';
+            } elseif (is_array($value)) {
+                $data[$key] = self::liftXml($value, $at, $documents);
+            }
+        }
+
+        return $data;
+    }
+
+    /** XML indented for reading; as it came when it does not parse. */
+    private static function indentXml(string $xml): string
+    {
+        $document = new \DOMDocument;
+        $document->preserveWhiteSpace = false;
+        $document->formatOutput = true;
+
+        $previous = libxml_use_internal_errors(true);
+        $loaded = $document->loadXML($xml, LIBXML_NONET);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        if (! $loaded) {
+            return $xml;
+        }
+
+        $root = $document->documentElement;
+
+        return $root === null ? $xml : (string) $document->saveXML($root);
     }
 }

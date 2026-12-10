@@ -2,26 +2,32 @@
 
 namespace App\Support\SplitFiscal;
 
+use App\Enums\DigibeeBoard;
 use App\Models\SplitFiscalExecution;
 
 /**
- * Where the Split Fiscal board's links point. The board is one body on two
- * surfaces — `/split-fiscal` (any Leo account) and the magic link
- * (`/public-split-fiscal/{token}`) — that differ in nothing but their URLs,
- * the same split as `App\Support\Documentation\ReaderUrls`.
+ * Where a board's links point. A board is one body on up to two surfaces —
+ * its internal page (`/split-fiscal`, `/svl-erp`: any Leo account) and, for a
+ * board that has one, its magic link (`/public-split-fiscal/{token}`) — that
+ * differ in nothing but their URLs, the same split as
+ * `App\Support\Documentation\ReaderUrls`.
  */
 final class SplitFiscalUrls
 {
-    private function __construct(private readonly ?string $token) {}
+    private function __construct(
+        public readonly DigibeeBoard $board,
+        private readonly ?string $token,
+    ) {}
 
-    public static function internal(): self
+    public static function internal(DigibeeBoard $board): self
     {
-        return new self(null);
+        return new self($board, null);
     }
 
+    /** The magic link — Split Fiscal's, the one board that has one. */
     public static function shared(string $token): self
     {
-        return new self($token);
+        return new self(DigibeeBoard::SplitFiscal, $token);
     }
 
     public function isShared(): bool
@@ -33,7 +39,7 @@ final class SplitFiscalUrls
     public function page(array $query = []): string
     {
         return $this->token === null
-            ? route('split-fiscal.index', $query)
+            ? route($this->board->route('index'), $query)
             : route('public.split-fiscal', ['token' => $this->token] + $query);
     }
 
@@ -41,21 +47,21 @@ final class SplitFiscalUrls
     public function board(array $query = []): string
     {
         return $this->token === null
-            ? route('split-fiscal.board', $query)
+            ? route($this->board->route('board'), $query)
             : route('public.split-fiscal.board', ['token' => $this->token] + $query);
     }
 
     public function refresh(): string
     {
         return $this->token === null
-            ? route('split-fiscal.refresh')
+            ? route($this->board->route('refresh'))
             : route('public.split-fiscal.refresh', $this->token);
     }
 
     public function execution(SplitFiscalExecution $execution): string
     {
         return $this->token === null
-            ? route('split-fiscal.executions.show', $execution)
+            ? route($this->board->route('executions.show'), $execution)
             : route('public.split-fiscal.executions.show', ['token' => $this->token, 'execution' => $execution]);
     }
 }

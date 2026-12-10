@@ -4,13 +4,13 @@
 @use('App\Support\SplitFiscal\SplitFiscalDisplay', 'D')
 @use('App\Support\SplitFiscal\SplitFiscalFlows')
 @php
-    $from = $step ? SplitFiscalFlows::system($step['from'])['name'] : 'Origem';
-    $to = $step ? SplitFiscalFlows::system($step['to'])['name'] : 'Destino';
+    $from = $step ? SplitFiscalFlows::system($digibeeBoard, $step['from'])['name'] : 'Origem';
+    $to = $step ? SplitFiscalFlows::system($digibeeBoard, $step['to'])['name'] : 'Destino';
     // The request is what the sender handed Digibee; the response is what the
     // RECEIVER answered, which Digibee passes back: "o que a Promob devolveu à
     // Digibee" (the user's wording, 2026-12-02).
-    $sender = $step ? SplitFiscalFlows::system($step['from'])['phrase'] : 'a origem';
-    $receiver = $step ? SplitFiscalFlows::system($step['to'])['phrase'] : 'o destino';
+    $sender = $step ? SplitFiscalFlows::system($digibeeBoard, $step['from'])['phrase'] : 'a origem';
+    $receiver = $step ? SplitFiscalFlows::system($digibeeBoard, $step['to'])['phrase'] : 'o destino';
     $parts = [
         ['title' => 'Envio', 'subtitle' => "o que {$sender} mandou para a Digibee", 'payload' => D::payload($execution->request), 'icon' => 'arrow-up-tray'],
         ['title' => 'Resposta', 'subtitle' => "o que {$receiver} devolveu à Digibee", 'payload' => D::payload($execution->response), 'icon' => 'arrow-down-tray'],
@@ -25,7 +25,7 @@
 <div class="flex max-h-[85vh] flex-col">
     <div class="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div class="min-w-0">
-            <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ $process ?? 'Split Fiscal' }}{{ $step ? ' · ' . $step['label'] : '' }}</p>
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ $process ?? $digibeeBoard->title() }}{{ $step ? ' · ' . $step['label'] : '' }}</p>
             <h2 class="mt-0.5 flex flex-wrap items-center gap-2 font-display text-base font-semibold text-ink">
                 {{ D::local($execution->executed_at, 'd/m/Y H:i:s') }}
                 <span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold {{ $chips[$execution->outcome->tone()] }}">
@@ -82,7 +82,7 @@
     </div>
 
     <div class="border-t border-line px-5 py-3 text-[11px] text-muted">
-        Credenciais, CPF/CNPJ, e-mails e telefones aparecem mascarados, e o XML da nota não é guardado (só o tamanho).
+        {{ $digibeeBoard->config('privacy_note') }}
         @if (! $shared && auth()->user()?->canView(\App\Enums\AccessModule::Integrations))
             O log completo desta execução pode ser lido por um agente conectado ao MCP do iSol
             (chave {{ $execution->execution_key }}).

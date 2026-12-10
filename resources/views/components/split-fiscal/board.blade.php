@@ -6,7 +6,7 @@
      shown, so a swap that brings a newer one restarts the loop on it. --}}
 @use('App\Support\SplitFiscal\SplitFiscalDisplay', 'D')
 @php
-    $systemKeys = array_keys((array) config('split_fiscal.systems'));
+    $systemKeys = \App\Support\SplitFiscal\SplitFiscalFlows::systemKeys($board->digibeeBoard);
 
     $stale = $lastSucceeded === null || $lastSucceeded->finished_at->lt(now()->subMinutes(15));
     $failed = $lastSync !== null && $lastSync->error !== null;

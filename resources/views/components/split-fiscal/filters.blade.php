@@ -19,7 +19,7 @@
 
     <x-forms.select name="process" auto aria-label="Processo">
         <option value="">Todos os processos</option>
-        @foreach (\App\Support\SplitFiscal\SplitFiscalFlows::processes() as $key => $process)
+        @foreach (\App\Support\SplitFiscal\SplitFiscalFlows::processes($board->digibeeBoard) as $key => $process)
             <option value="{{ $key }}" @selected($board->process === $key)>{{ $process['name'] }}</option>
         @endforeach
     </x-forms.select>
@@ -31,7 +31,7 @@
     </x-forms.select>
 
     <div class="w-56">
-        <x-forms.input name="reference" :value="$board->reference" placeholder="Nota, pedido ou erro…" aria-label="Buscar por nota, pedido ou mensagem de erro" />
+        <x-forms.input name="reference" :value="$board->reference" placeholder="{{ $board->digibeeBoard->config('search_placeholder') }}" aria-label="Buscar por referência ou mensagem de erro" />
     </div>
 
     <x-forms.button class="!h-[38px] !text-sm">

@@ -141,8 +141,8 @@ final class ExecutionOutcome
     }
 
     /**
-     * The configured keys' values replaced by a description of them — the NF-e
-     * XML carries a recipient's CPF and address as bare digits the redactor
+     * The configured keys' values replaced by a description of them — Split
+     * Fiscal's NF-e XML carries a recipient's CPF and address as bare digits the redactor
      * cannot recognise, and the NFS-e is Base64.
      *
      * @param  list<string>  $keys
@@ -156,8 +156,18 @@ final class ExecutionOutcome
         $keys = array_map('strtolower', $keys);
 
         foreach ($payload as $name => $value) {
-            if (is_string($name) && in_array(strtolower($name), $keys, true) && is_string($value) && $value !== '') {
+            $named = is_string($name) && in_array(strtolower($name), $keys, true);
+
+            // Already omitted by an earlier pass: re-deriving must change nothing.
+            if ($named && is_string($value) && str_starts_with($value, '[omitido')) {
+                continue;
+            }
+
+            if ($named && is_string($value) && $value !== '') {
                 $payload[$name] = '[omitido: ' . number_format(mb_strlen($value), 0, ',', '.') . ' caracteres]';
+            } elseif ($named && is_array($value) && $value !== []) {
+                // A whole structure (SVL ⇄ ERP's HTTP `headers`): named, not described.
+                $payload[$name] = '[omitido]';
             } elseif (is_array($value)) {
                 $payload[$name] = self::omit($value, $keys);
             }

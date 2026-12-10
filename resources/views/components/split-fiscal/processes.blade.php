@@ -5,7 +5,7 @@
 @use('App\Support\SplitFiscal\SplitFiscalDisplay', 'D')
 @use('App\Support\SplitFiscal\SplitFiscalFlows')
 @php
-    $systemKeys = array_keys((array) config('split_fiscal.systems'));
+    $systemKeys = SplitFiscalFlows::systemKeys($board->digibeeBoard);
     $left = $systemKeys[0];
     $right = $systemKeys[count($systemKeys) - 1];
 
@@ -35,8 +35,8 @@
                             $stats = $process['stats'][$i];
                             $tone = $stats['total'] === 0 ? 'idle' : ($stats['last_outcome']?->tone() ?? 'idle');
                             $back = $step['from'] === $right;
-                            $from = SplitFiscalFlows::system($step['from'])['name'];
-                            $to = SplitFiscalFlows::system($step['to'])['name'];
+                            $from = SplitFiscalFlows::system($board->digibeeBoard, $step['from'])['name'];
+                            $to = SplitFiscalFlows::system($board->digibeeBoard, $step['to'])['name'];
                         @endphp
                         <div class="rounded-field border border-line bg-canvas/70 p-3.5">
                             <div class="flex items-start justify-between gap-2">
@@ -136,7 +136,7 @@
         <div class="flex flex-wrap items-baseline justify-between gap-2">
             <h3 class="font-display text-base font-semibold text-ink">
                 Atividade
-                <span class="text-sm font-normal text-muted">· {{ mb_strtolower($periodLabel) }}{{ $board->process ? ' · ' . SplitFiscalFlows::processName($board->process) : '' }}, por {{ $activity['hours'] === 1 ? 'hora' : $activity['hours'] . ' horas' }}</span>
+                <span class="text-sm font-normal text-muted">· {{ mb_strtolower($periodLabel) }}{{ $board->process ? ' · ' . SplitFiscalFlows::processName($board->digibeeBoard, $board->process) : '' }}, por {{ $activity['hours'] === 1 ? 'hora' : $activity['hours'] . ' horas' }}</span>
             </h3>
             <ul class="flex items-center gap-3 text-[11px] text-muted">
                 <li class="flex items-center gap-1"><span class="size-2 rounded-sm bg-cat-emerald"></span> Sucesso</li>

@@ -5,6 +5,7 @@ use App\Actions\SplitFiscal\RefreshSplitFiscalBoard;
 use App\Actions\SplitFiscal\SyncSplitFiscalExecutions;
 use App\Enums\AccessLevel;
 use App\Enums\AccessModule;
+use App\Enums\DigibeeBoard;
 use App\Enums\SplitFiscalOutcome;
 use App\Enums\UserRole;
 use App\Models\DigibeeMonitorSession;
@@ -98,7 +99,7 @@ it('copies every pipeline\'s executions as the API contract shapes them: redacte
         ],
     ]);
 
-    $sync = app(SyncSplitFiscalExecutions::class)->handle(SplitFiscalSync::TRIGGER_SCHEDULE);
+    $sync = app(SyncSplitFiscalExecutions::class)->handle(DigibeeBoard::SplitFiscal, SplitFiscalSync::TRIGGER_SCHEDULE);
 
     expect($sync->error)->toBeNull()->and($sync->fetched)->toBe(5);
     expect(SplitFiscalExecution::where('execution_key', 'k-unable')->value('detail'))->toBe('Unable to process the received payment at this time.');
@@ -136,9 +137,9 @@ it('upserts on the execution key and starts the next window where the last one e
     $record = splitFiscalRecord('k-1', 'promoberp-nota-entrada', ['numeroNota' => '1'], ['code' => 200]);
     splitFiscalFakePlatform(['promoberp-nota-entrada' => [$record]]);
 
-    $first = app(SyncSplitFiscalExecutions::class)->handle(SplitFiscalSync::TRIGGER_SCHEDULE);
+    $first = app(SyncSplitFiscalExecutions::class)->handle(DigibeeBoard::SplitFiscal, SplitFiscalSync::TRIGGER_SCHEDULE);
     $this->travel(5)->minutes();
-    $second = app(SyncSplitFiscalExecutions::class)->handle(SplitFiscalSync::TRIGGER_SCHEDULE);
+    $second = app(SyncSplitFiscalExecutions::class)->handle(DigibeeBoard::SplitFiscal, SplitFiscalSync::TRIGGER_SCHEDULE);
 
     expect(SplitFiscalExecution::count())->toBe(1)
         ->and($second->window_from->equalTo($first->window_to->copy()->subMinutes(10)))->toBeTrue()
@@ -148,10 +149,10 @@ it('upserts on the execution key and starts the next window where the last one e
 it('records a failed read without a session, tells the admins, and keeps the window', function () {
     splitFiscalFakePlatform([]);
 
-    $sync = app(SyncSplitFiscalExecutions::class)->handle(SplitFiscalSync::TRIGGER_SCHEDULE);
+    $sync = app(SyncSplitFiscalExecutions::class)->handle(DigibeeBoard::SplitFiscal, SplitFiscalSync::TRIGGER_SCHEDULE);
 
     expect($sync->error)->toContain('Sessão da Digibee expirada')
-        ->and(SplitFiscalSync::lastSucceeded())->toBeNull();
+        ->and(SplitFiscalSync::lastSucceeded(DigibeeBoard::SplitFiscal))->toBeNull();
     Http::assertNothingSent();
 });
 
@@ -161,7 +162,7 @@ it('runs from the schedule command', function () {
 
     $this->artisan('split-fiscal:sync')->assertSuccessful();
 
-    expect(SplitFiscalSync::lastSucceeded())->not->toBeNull();
+    expect(SplitFiscalSync::lastSucceeded(DigibeeBoard::SplitFiscal))->not->toBeNull();
 });
 
 it('reads an outcome without a code from the answer itself', function () {
@@ -204,7 +205,7 @@ it('re-derives what an older version stored: the main message, the reference, th
         ->and($row->request)->not->toContain('MTIzNDU2Nzg5MDkgUnVhIFg=')->toContain('[omitido: 24 caracteres]');
 
     // Running it again changes nothing.
-    expect(app(RederiveSplitFiscalExecutions::class)->handle())->toBe(0);
+    expect(app(RederiveSplitFiscalExecutions::class)->handle(DigibeeBoard::SplitFiscal))->toBe(0);
 });
 
 it('joins the generic message with the ERP\'s cause, as production answers', function () {
@@ -253,7 +254,7 @@ it('refreshes at most once in ten seconds, whoever pressed first', function () {
         ->assertJsonPath('message', fn (string $m) => str_contains($m, 'Aguarde'));
 
     expect(SplitFiscalSync::count())->toBe(1)
-        ->and(RefreshSplitFiscalBoard::cooldownUntil())->not->toBeNull();
+        ->and(RefreshSplitFiscalBoard::cooldownUntil(DigibeeBoard::SplitFiscal))->not->toBeNull();
 
     $this->travel(9)->seconds();
     $this->postJson(route('public.split-fiscal.refresh', $link->token))->assertOk()->assertJson(['type' => 'success']);

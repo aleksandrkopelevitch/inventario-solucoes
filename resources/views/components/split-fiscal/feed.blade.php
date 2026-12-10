@@ -24,7 +24,7 @@
         <ul class="divide-y divide-line">
             @foreach ($executions as $execution)
                 @php
-                    $step = SplitFiscalFlows::step($execution->pipeline);
+                    $step = SplitFiscalFlows::step($board->digibeeBoard, $execution->pipeline);
                     $tone = $execution->outcome->tone();
                 @endphp
                 <li class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-canvas/70 sm:px-5">
@@ -34,7 +34,7 @@
                     </div>
 
                     @if ($step)
-                        <div class="flex shrink-0 items-center gap-1" aria-label="{{ SplitFiscalFlows::system($step['from'])['name'] }} para {{ SplitFiscalFlows::system($step['to'])['name'] }}">
+                        <div class="flex shrink-0 items-center gap-1" aria-label="{{ SplitFiscalFlows::system($board->digibeeBoard, $step['from'])['name'] }} para {{ SplitFiscalFlows::system($board->digibeeBoard, $step['to'])['name'] }}">
                             <x-split-fiscal.logo :system="$step['from']" class="h-5 w-auto" />
                             <x-heroicon-s-arrow-long-right class="size-4 text-faint" />
                             <x-split-fiscal.logo :system="$step['to']" class="h-5 w-auto" />
@@ -43,7 +43,7 @@
 
                     <div class="min-w-0 flex-1 basis-48">
                         <p class="truncate text-sm font-medium text-ink">
-                            {{ $step ? SplitFiscalFlows::processName($step['process']) : $execution->pipeline }}
+                            {{ $step ? SplitFiscalFlows::processName($board->digibeeBoard, $step['process']) : $execution->pipeline }}
                             @if ($step)<span class="font-normal text-muted">· {{ $step['label'] }}</span>@endif
                         </p>
                         <p class="truncate font-mono text-[11px] text-muted">{{ $execution->pipeline }}@if ($execution->pipeline_version) v{{ $execution->pipeline_version }}@endif</p>

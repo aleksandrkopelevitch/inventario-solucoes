@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\DigibeeBoard;
 use App\Http\Controllers\AttributeOptionController;
 use App\Http\Controllers\Auth\AccessLinkController;
 use App\Http\Controllers\Auth\EntraController;
@@ -103,15 +104,23 @@ Route::middleware(['entra.silent', 'auth'])->group(function () {
     Route::get('mcp/connect', [ConnectController::class, 'index'])->name('mcp.connect');
     Route::delete('mcp/connections/{token}', [ConnectController::class, 'destroy'])->name('mcp.connections.destroy');
 
-    // The Split Fiscal dashboard — any Leo account, like `/docs`; it belongs to
-    // no module. It reads a local copy of the five pipelines' executions
-    // (`split-fiscal:sync`); "Atualizar agora" runs that sync behind a global
-    // ten-second cooldown (RefreshSplitFiscalBoard), with a per-client limiter
-    // in front. Sharing it outside Leo is an admin's call.
-    Route::get('split-fiscal', [SplitFiscalController::class, 'index'])->name('split-fiscal.index');
-    Route::get('split-fiscal/board', [SplitFiscalController::class, 'board'])->name('split-fiscal.board');
-    Route::post('split-fiscal/refresh', [SplitFiscalController::class, 'refresh'])->middleware('throttle:split-fiscal-refresh')->name('split-fiscal.refresh');
-    Route::get('split-fiscal/executions/{execution}', [SplitFiscalController::class, 'execution'])->name('split-fiscal.executions.show');
+    // The "Monitoramento Digibee" boards — Split Fiscal and SVL ⇄ ERP
+    // (App\Enums\DigibeeBoard), any Leo account, like `/docs`; they belong to
+    // no module. One group per board, at `/{board}` and named `{board}.*`,
+    // whose `board` default tells the shared controller which. Each reads a
+    // local copy of its pipelines' executions (`digibee-board:sync`);
+    // "Atualizar agora" runs that sync behind a global ten-second cooldown
+    // per board (RefreshSplitFiscalBoard), with a per-client limiter in front.
+    foreach (DigibeeBoard::cases() as $digibeeBoard) {
+        Route::prefix($digibeeBoard->value)->name($digibeeBoard->value . '.')->group(function () use ($digibeeBoard) {
+            Route::get('/', [SplitFiscalController::class, 'index'])->defaults('board', $digibeeBoard->value)->name('index');
+            Route::get('board', [SplitFiscalController::class, 'board'])->defaults('board', $digibeeBoard->value)->name('board');
+            Route::post('refresh', [SplitFiscalController::class, 'refresh'])->defaults('board', $digibeeBoard->value)->middleware('throttle:split-fiscal-refresh')->name('refresh');
+            Route::get('executions/{execution}', [SplitFiscalController::class, 'execution'])->defaults('board', $digibeeBoard->value)->name('executions.show');
+        });
+    }
+    // Sharing a board outside Leo is an admin's call, and only Split Fiscal
+    // has a magic link (DigibeeBoard::publicLinkSubject()).
     Route::post('split-fiscal/share', [SplitFiscalController::class, 'share'])->name('split-fiscal.share');
     Route::delete('split-fiscal/share', [SplitFiscalController::class, 'unshare'])->name('split-fiscal.unshare');
 
