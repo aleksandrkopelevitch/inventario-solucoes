@@ -11,47 +11,53 @@
     $destinations = \App\Support\SplitFiscal\SplitFiscalFlows::destinations($board->digibeeBoard);
 @endphp
 
-<form method="GET" action="{{ $urls->page() }}#ultimas-execucoes" id="ultimas-execucoes" {{ $attributes->merge(['class' => 'flex scroll-mt-6 flex-wrap items-end gap-3']) }}>
-    <h2 class="mr-auto self-center font-display text-lg font-semibold text-ink">Últimas execuções</h2>
-
-    <x-forms.select name="period" auto aria-label="Período">
-        @foreach (\App\Services\SplitFiscal\SplitFiscalBoard::PERIODS as $key => [$label])
-            <option value="{{ $key }}" @selected($board->period === $key)>{{ $label }}</option>
-        @endforeach
-    </x-forms.select>
-
-    <x-forms.select name="process" auto aria-label="Processo">
-        <option value="">Todos os processos</option>
-        @foreach (\App\Support\SplitFiscal\SplitFiscalFlows::processes($board->digibeeBoard) as $key => $process)
-            <option value="{{ $key }}" @selected($board->process === $key)>{{ $process['name'] }}</option>
-        @endforeach
-    </x-forms.select>
-
-    <x-forms.select name="status" auto aria-label="Status">
-        @foreach (\App\Services\SplitFiscal\SplitFiscalBoard::STATUSES as $key => $label)
-            <option value="{{ $key }}" @selected($board->status === $key)>{{ $label }}</option>
-        @endforeach
-    </x-forms.select>
-
-    {{-- Only on a board that routes its calls (SVL ⇄ ERP: SAP or Viasoft, by store). --}}
-    @if ($destinations !== [])
-        <x-forms.select name="destination" auto aria-label="Destino">
-            <option value="">Todos os destinos</option>
-            @foreach ($destinations as $key => $destination)
-                <option value="{{ $key }}" @selected($board->destination === $key)>{{ $destination['name'] }}{{ $destination['detail'] ? ' — ' . $destination['detail'] : '' }}</option>
-            @endforeach
-        </x-forms.select>
-    @endif
-
-    <div class="w-56">
-        <x-forms.input name="reference" :value="$board->reference" placeholder="{{ $board->digibeeBoard->config('search_placeholder') }}" aria-label="Buscar por referência ou mensagem de erro" />
+<form method="GET" action="{{ $urls->page() }}#ultimas-execucoes" id="ultimas-execucoes" {{ $attributes->merge(['class' => 'scroll-mt-6 space-y-3']) }}>
+    {{-- The heading has a row of its own: beside four selects it pushed the
+         search box onto a half-empty second line. Below it the controls wrap,
+         and the search box takes whatever width the line has left. --}}
+    <div class="flex items-center justify-between gap-3">
+        <h2 class="font-display text-lg font-semibold text-ink">Últimas execuções</h2>
+        @if ($board->filters() !== [])
+            <a href="{{ $urls->page() }}#ultimas-execucoes" class="text-xs font-medium text-accent hover:underline">Limpar filtros</a>
+        @endif
     </div>
 
-    <x-forms.button class="!h-[38px] !text-sm">
-        <x-heroicon-o-funnel class="size-4" /> Filtrar
-    </x-forms.button>
+    <div class="flex flex-wrap items-center gap-3">
+        <x-forms.select name="period" auto aria-label="Período">
+            @foreach (\App\Services\SplitFiscal\SplitFiscalBoard::PERIODS as $key => [$label])
+                <option value="{{ $key }}" @selected($board->period === $key)>{{ $label }}</option>
+            @endforeach
+        </x-forms.select>
 
-    @if ($board->filters() !== [])
-        <a href="{{ $urls->page() }}#ultimas-execucoes" class="self-center text-xs font-medium text-accent hover:underline">Limpar filtros</a>
-    @endif
+        <x-forms.select name="process" auto aria-label="Processo">
+            <option value="">Todos os processos</option>
+            @foreach (\App\Support\SplitFiscal\SplitFiscalFlows::processes($board->digibeeBoard) as $key => $process)
+                <option value="{{ $key }}" @selected($board->process === $key)>{{ $process['name'] }}</option>
+            @endforeach
+        </x-forms.select>
+
+        <x-forms.select name="status" auto aria-label="Status">
+            @foreach (\App\Services\SplitFiscal\SplitFiscalBoard::STATUSES as $key => $label)
+                <option value="{{ $key }}" @selected($board->status === $key)>{{ $label }}</option>
+            @endforeach
+        </x-forms.select>
+
+        {{-- Only on a board that routes its calls (SVL ⇄ ERP: SAP or Viasoft, by store). --}}
+        @if ($destinations !== [])
+            <x-forms.select name="destination" auto aria-label="Destino">
+                <option value="">Todos os destinos</option>
+                @foreach ($destinations as $key => $destination)
+                    <option value="{{ $key }}" @selected($board->destination === $key)>{{ $destination['name'] }}{{ $destination['detail'] ? ' · ' . $destination['detail'] : '' }}</option>
+                @endforeach
+            </x-forms.select>
+        @endif
+
+        <div class="min-w-52 flex-1">
+            <x-forms.input name="reference" :value="$board->reference" placeholder="{{ $board->digibeeBoard->config('search_placeholder') }}" aria-label="Buscar por referência ou mensagem de erro" />
+        </div>
+
+        <x-forms.button class="!h-[38px] !text-sm">
+            <x-heroicon-o-funnel class="size-4" /> Filtrar
+        </x-forms.button>
+    </div>
 </form>

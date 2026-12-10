@@ -46,7 +46,10 @@ are the ONE exception to "this app's database and nothing beyond it": they
 read the platform live with the session an admin sent, so they implement
 `App\Mcp\ReachesOutside` and are described with `openWorldHint: true`. Their
 rules (time-bounded search, who-asked record, rate limit, renewal message)
-live in `.claude/rules/digibee-knowledge-base.md`. Never hard-code the tool
+live in `.claude/rules/digibee-knowledge-base.md`. The two "Monitoramento Digibee" board
+tools (`App\Mcp\Tools\Monitoring\*`, since 2026-12-10) are NOT among them: they
+read the boards' local copy, so they reach nothing outside and declare no
+module, like the boards themselves (`.claude/rules/split-fiscal-dashboard.md`). Never hard-code the tool
 count in a test: count `ToolRegistry::TOOLS`. It is the app's one non-browser
 surface — `routes/mcp.php`, the `mcp` middleware group, **no session, no CSRF,
 no `web` middleware** — and it is deliberately small: `App\Mcp\McpServer` speaks the four

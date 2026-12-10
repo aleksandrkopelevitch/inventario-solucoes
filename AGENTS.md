@@ -24,7 +24,7 @@ their own browser ("Sessão Digibee"; Integrations module), the
 SAP ⇄ Digibee ⇄ PromobERP pipelines drawn for non-technical readers, from a
 local copy synced every five minutes; any Leo account, and a magic link for
 people outside Leo) and **SVL ⇄ ERP** (`/svl-erp`, the sales-order RFCs between
-the SVL and the ERP, the same board; any Leo account), a **proactive watch**
+the SVL and the ERP, the same board; any Leo account; both read through the MCP too), a **proactive watch**
 ("Acompanhamento", `/watch` — iSol reads the cadernos every night and keeps a board
 of open tasks, missing owners, expirations and routines, each with the page's own
 words, and mails what is due), and an **MCP server**

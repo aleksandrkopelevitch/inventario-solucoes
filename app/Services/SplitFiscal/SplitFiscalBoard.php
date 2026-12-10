@@ -173,6 +173,20 @@ class SplitFiscalBoard
     /** The feed, newest first, filters applied, without the payloads. */
     public function feed(string $path): Paginator
     {
+        return $this->executions()
+            ->simplePaginate(self::PER_PAGE)
+            ->withPath($path)
+            ->appends($this->filters())
+            ->fragment('ultimas-execucoes');
+    }
+
+    /**
+     * The feed's query, every filter applied, newest first, without the
+     * payloads — the screen pages it, the MCP (`get_digibee_board`) takes a
+     * slice, so both list exactly the same executions.
+     */
+    public function executions(): Builder
+    {
         $query = $this->scoped(SplitFiscalExecution::query()->withoutPayloads());
 
         if ($this->status !== 'all') {
@@ -185,11 +199,7 @@ class SplitFiscalBoard
             $query->where(fn (Builder $q) => $q->whereFolded('reference', $this->reference)->orWhereFolded('detail', $this->reference));
         }
 
-        return $query->orderByDesc('executed_at')->orderByDesc('id')
-            ->simplePaginate(self::PER_PAGE)
-            ->withPath($path)
-            ->appends($this->filters())
-            ->fragment('ultimas-execucoes');
+        return $query->orderByDesc('executed_at')->orderByDesc('id');
     }
 
     public function lastSync(): ?SplitFiscalSync

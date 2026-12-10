@@ -156,8 +156,17 @@ class McpServer
         conhecimento interna. Um caderno que existe no app mas não foi publicado é
         invisível por aqui — ao relatar que algo não está documentado, diga que não foi
         encontrado NA BASE PUBLICADA, nunca que não existe documentação.
-        TXT . "\n\n" . $this->access($actor) . $this->codeGuide($actor) . $limit;
+        TXT . "\n\n" . $this->access($actor) . $this->codeGuide($actor) . self::MONITORING . $limit;
     }
+
+    /**
+     * Every account reads the boards (their tools have no module), so this is
+     * said to all: a question about "o painel do Split Fiscal" or "o SVL ⇄
+     * ERP" is answered from the board, not by spending the Digibee session.
+     */
+    private const MONITORING = "\n\nOs painéis \"Monitoramento Digibee\" do iSol (Split Fiscal, em /split-fiscal, e SVL ⇄ ERP, "
+        . 'em /svl-erp) são lidos com get_digibee_board e get_digibee_board_execution: os mesmos números, erros e '
+        . 'execuções que a tela mostra, já interpretados. Prefira-os às ferramentas de log da Digibee para perguntas sobre esses painéis.';
 
     /**
      * Pointed at once, here, because the moment it is needed — "documente
