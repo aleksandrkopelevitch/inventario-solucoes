@@ -7,6 +7,7 @@
 @use('App\Support\SplitFiscal\SplitFiscalDisplay', 'D')
 @php
     $systemKeys = \App\Support\SplitFiscal\SplitFiscalFlows::systemKeys($board->digibeeBoard);
+    $destinations = \App\Support\SplitFiscal\SplitFiscalFlows::destinations($board->digibeeBoard);
 
     $stale = $lastSucceeded === null || $lastSucceeded->finished_at->lt(now()->subMinutes(15));
     $failed = $lastSync !== null && $lastSync->error !== null;
@@ -87,6 +88,24 @@
                             <span class="block"><strong class="font-semibold text-ink">{{ D::number($numbers['sent']) }}</strong> <span class="text-muted">envios</span></span>
                             <span class="block"><strong class="font-semibold text-ink">{{ D::number($numbers['received']) }}</strong> <span class="text-muted">recebimentos</span></span>
                         </p>
+                        {{-- A receiver the board routes (SVL ⇄ ERP's "ERP"): who really took them. --}}
+                        @if ($numbers['by'] !== [])
+                            <ul class="w-full max-w-[240px] space-y-1.5 border-t border-line pt-2.5 text-left">
+                                @foreach ($numbers['by'] as $destination => $count)
+                                    @php
+                                        $routed = $destinations[$destination] ?? null;
+                                    @endphp
+                                    <li class="flex items-center gap-2 text-xs">
+                                        <x-split-fiscal.logo :system="$destination" class="h-5 w-auto shrink-0" />
+                                        <span class="min-w-0 flex-1">
+                                            <strong class="font-semibold text-ink">{{ $routed['name'] ?? $destination }}</strong>
+                                            @if ($routed['detail'] ?? '')<span class="block text-[10.5px] leading-tight text-muted">{{ $routed['detail'] }}</span>@endif
+                                        </span>
+                                        <strong class="font-semibold tabular-nums text-ink">{{ D::number($count) }}</strong>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
                     @endif
                 </div>
 

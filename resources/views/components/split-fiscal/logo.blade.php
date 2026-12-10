@@ -1,7 +1,8 @@
 {{-- The systems of the monitoring boards, redrawn as inline SVG — Split
      Fiscal's from the marks the user supplied (2026-12-02), SVL ⇄ ERP's as
-     plain wordmarks in Leo's green (the SVL is Leo's own; "ERP" is SAP or
-     Viasoft, which the payloads do not tell apart) — simplified, so they stay
+     plain wordmarks (the SVL is Leo's own, in Leo's green; "ERP" stands for
+     both ERPs, and each execution shows the SAP or Viasoft mark of the one
+     its store is served by) — simplified, so they stay
      crisp at 24px and cost no request. `mark` is the symbol alone (lanes,
      feed rows); `full` adds the wordmark (the systems strip). --}}
 @props(['system', 'variant' => 'mark'])
@@ -92,6 +93,20 @@
             <svg viewBox="0 0 84 60" role="img" aria-label="ERP" {{ $attributes->merge(['class' => 'h-7 w-auto']) }}>
                 <rect x="2" y="2" width="80" height="56" rx="14" fill="#fff" stroke="#3d4146" stroke-width="4" />
                 <text x="10" y="42" fill="#3d4146" font-family="Inter, Arial, Helvetica, sans-serif" font-size="30" font-weight="800" letter-spacing="-1">ERP</text>
+            </svg>
+        @endif
+        @break
+
+    @case('viasoft')
+        @if ($variant === 'full')
+            <svg viewBox="0 0 220 84" role="img" aria-label="Viasoft Construshow" {{ $attributes->merge(['class' => 'h-10 w-auto']) }}>
+                <text x="2" y="48" fill="#e5731c" font-family="Inter, Arial, Helvetica, sans-serif" font-size="46" font-weight="800" letter-spacing="-1.5">viasoft</text>
+                <text x="4" y="74" fill="#3d4146" font-family="Inter, Arial, Helvetica, sans-serif" font-size="19" font-weight="600">Construshow</text>
+            </svg>
+        @else
+            <svg viewBox="0 0 60 60" role="img" aria-label="Viasoft" {{ $attributes->merge(['class' => 'h-7 w-auto']) }}>
+                <rect x="1" y="1" width="58" height="58" rx="14" fill="#e5731c" />
+                <text x="14" y="44" fill="#fff" font-family="Inter, Arial, Helvetica, sans-serif" font-size="40" font-weight="800">V</text>
             </svg>
         @endif
         @break

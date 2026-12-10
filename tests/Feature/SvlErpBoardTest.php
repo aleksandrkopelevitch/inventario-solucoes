@@ -98,6 +98,11 @@ function svlErpSampleSync(): SplitFiscalSync
             svlErpRecord('k-nok', 'zfl-cria-ordem-vendas', svlErpEnvelope('ZFL_CRIA_ORDEM_VENDAS', '1075', svlErpOrder('1075')), ['code' => 200, 'body' => svlErpAnswer('ZFL_CRIA_ORDEM_VENDAS',
                 "      <E_ERROR>Material 000000000005048067 com estoque menor ou igual 0</E_ERROR>\n      <E_RESULTADO>NOK</E_RESULTADO>\n      <E_T_MATNR_ERRO>\n\t\t\t\t<item>000000000005048067</item>\n      </E_T_MATNR_ERRO>\n      <E_VBELN>\"\"</E_VBELN>\n{$echo}")]),
         ],
+        // A partner store (2000+): served by Viasoft, answered in the same envelope.
+        'zcav-cria-ordem-vendas' => [
+            svlErpRecord('k-via', 'zcav-cria-ordem-vendas', svlErpEnvelope('ZCAV_CRIA_ORDEM_VENDAS', '2425', svlErpOrder('2425', '1926223999')), ['code' => 200, 'body' => svlErpAnswer('ZCAV_CRIA_ORDEM_VENDAS',
+                "      <E_ERROR></E_ERROR>\n      <E_RESULTADO>OK</E_RESULTADO>\n      <E_VBELN>51234</E_VBELN>")]),
+        ],
         'zfl-muda-status-ordem' => [
             svlErpRecord('k-status', 'zfl-muda-status-ordem', svlErpEnvelope('ZFL_MUDA_STATUS_ORDEM', '1081', '<REQUEST>  <I_VBELN>1926227233</I_VBELN>  <I_STATUS>A</I_STATUS>  <I_ATUALIZA>X</I_ATUALIZA></REQUEST>'),
                 ['code' => 200, 'body' => svlErpAnswer('ZFL_MUDA_STATUS_ORDEM', '<E_ERROR></E_ERROR><E_RESULTADO>OK</E_RESULTADO><E_STATUS></E_STATUS>')]),
@@ -118,7 +123,7 @@ it('reads the RFC envelopes: outcome from E_RESULTADO and E_ERROR, the ERP\'s me
 
     $sync = svlErpSampleSync();
 
-    expect($sync->error)->toBeNull()->and($sync->fetched)->toBe(4)->and($sync->board)->toBe(DigibeeBoard::SvlErp);
+    expect($sync->error)->toBeNull()->and($sync->fetched)->toBe(5)->and($sync->board)->toBe(DigibeeBoard::SvlErp);
     Http::assertSentCount(4); // one read per pipeline, zcav included
 
     $ok = SplitFiscalExecution::where('execution_key', 'k-ok')->sole();
@@ -134,6 +139,13 @@ it('reads the RFC envelopes: outcome from E_RESULTADO and E_ERROR, the ERP\'s me
         ->and($nok->detail)->toBe('Material 000000000005048067 com estoque menor ou igual 0')
         // `""` is how an empty order number comes back: not an order.
         ->and($nok->reference)->toBe('Pedido 40104122 · loja 1075');
+
+    // Which ERP answered, from the store: up to 1999 SAP, 2000 on Viasoft.
+    expect($ok->destination)->toBe('sap')
+        ->and(SplitFiscalExecution::where('execution_key', 'k-via')->sole())
+        ->destination->toBe('viasoft')
+        ->outcome->toBe(SplitFiscalOutcome::Success)
+        ->reference->toBe('Pedido 40104122 · ordem 51234 · loja 2425');
 
     expect(SplitFiscalExecution::where('execution_key', 'k-status')->sole())
         ->outcome->toBe(SplitFiscalOutcome::Success)
@@ -203,8 +215,12 @@ it('re-derives one board without touching the other', function () {
     svlErpSampleSync();
     SplitFiscalExecution::where('execution_key', 'k-nok')->update(['outcome' => 'unknown', 'detail' => null]);
 
+    SplitFiscalExecution::where('execution_key', 'k-via')->update(['destination' => null]);
+
     expect(app(RederiveSplitFiscalExecutions::class)->handle(DigibeeBoard::SplitFiscal))->toBe(0)
-        ->and(app(RederiveSplitFiscalExecutions::class)->handle(DigibeeBoard::SvlErp))->toBe(1)
+        ->and(app(RederiveSplitFiscalExecutions::class)->handle(DigibeeBoard::SvlErp))->toBe(2)
+        ->and(app(RederiveSplitFiscalExecutions::class)->handle(DigibeeBoard::SvlErp))->toBe(0)
+        ->and(SplitFiscalExecution::where('execution_key', 'k-via')->value('destination'))->toBe('viasoft')
         ->and(SplitFiscalExecution::where('execution_key', 'k-nok')->value('detail'))->toBe('Material 000000000005048067 com estoque menor ou igual 0');
 });
 
@@ -237,6 +253,19 @@ it('shows the board to any account: systems, processes, the feed with the ERP\'s
     $this->get(route('svl-erp.index', ['status' => 'error', 'process' => 'cria-ordem']))
         ->assertOk()->assertSee('com estoque menor ou igual 0')->assertDontSee('1926223477 · loja 1048');
 
+    // Who is who: the ERP block and the cards split the calls by destination,
+    // and the feed filters by it.
+    $this->get(route('svl-erp.index'))
+        ->assertSee('lojas Leo (até 1999)')->assertSee('lojas parceiras (2000+)')
+        ->assertSee('Todos os destinos')
+        ->assertSee('aria-label="Viasoft"', false);
+
+    $this->get(route('svl-erp.index', ['destination' => 'viasoft']))
+        ->assertOk()->assertSee('ordem 51234 · loja 2425')->assertDontSee('ordem 1926223477 · loja 1048');
+
+    $this->getJson(route('svl-erp.index', ['destination' => 'promob']))->assertUnprocessable();
+    $this->getJson(route('split-fiscal.index', ['destination' => 'sap']))->assertUnprocessable();
+
     // A process of the other board is not a valid filter here.
     $this->getJson(route('svl-erp.index', ['process' => 'nota-entrada']))->assertUnprocessable();
 });
@@ -254,6 +283,9 @@ it('opens the stored payloads indented, and never another board\'s', function ()
         ->toContain('── body ──')
         ->toContain("\n  &lt;soap:Body&gt;")
         ->toContain('o endereço de entrega');
+
+    $viasoft = $this->getJson(route('svl-erp.executions.show', SplitFiscalExecution::where('execution_key', 'k-via')->sole()))->assertOk()->json('content');
+    expect($viasoft)->toContain('a Viasoft devolveu à Digibee')->toContain('lojas parceiras (2000+)');
 
     $this->getJson(route('svl-erp.executions.show', $other))->assertNotFound();
     $this->getJson(route('split-fiscal.executions.show', $nok))->assertNotFound();

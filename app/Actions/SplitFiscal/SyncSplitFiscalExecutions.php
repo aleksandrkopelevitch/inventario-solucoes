@@ -149,7 +149,7 @@ class SyncSplitFiscalExecutions
             SplitFiscalExecution::query()->upsert(
                 $chunk,
                 ['execution_key'],
-                ['pipeline', 'pipeline_version', 'executed_at', 'status_code', 'outcome', 'elapsed_ms', 'reference', 'detail', 'request', 'response', 'updated_at'],
+                ['pipeline', 'pipeline_version', 'executed_at', 'status_code', 'outcome', 'destination', 'elapsed_ms', 'reference', 'detail', 'request', 'response', 'updated_at'],
             );
         }
 

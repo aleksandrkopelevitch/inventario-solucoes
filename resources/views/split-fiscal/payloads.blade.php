@@ -5,12 +5,15 @@
 @use('App\Support\SplitFiscal\SplitFiscalFlows')
 @php
     $from = $step ? SplitFiscalFlows::system($digibeeBoard, $step['from'])['name'] : 'Origem';
-    $to = $step ? SplitFiscalFlows::system($digibeeBoard, $step['to'])['name'] : 'Destino';
+    // Who really answered, when the board routes the call (SVL ⇄ ERP: the
+    // store says SAP or Viasoft); otherwise the step's own receiver.
+    $receiverKey = $step ? ($execution->destination ?? $step['to']) : null;
+    $to = $step ? SplitFiscalFlows::system($digibeeBoard, $receiverKey)['name'] : 'Destino';
     // The request is what the sender handed Digibee; the response is what the
     // RECEIVER answered, which Digibee passes back: "o que a Promob devolveu à
     // Digibee" (the user's wording, 2026-12-02).
     $sender = $step ? SplitFiscalFlows::system($digibeeBoard, $step['from'])['phrase'] : 'a origem';
-    $receiver = $step ? SplitFiscalFlows::system($digibeeBoard, $step['to'])['phrase'] : 'o destino';
+    $receiver = $step ? SplitFiscalFlows::system($digibeeBoard, $receiverKey)['phrase'] : 'o destino';
     $parts = [
         ['title' => 'Envio', 'subtitle' => "o que {$sender} mandou para a Digibee", 'payload' => D::payload($execution->request), 'icon' => 'arrow-up-tray'],
         ['title' => 'Resposta', 'subtitle' => "o que {$receiver} devolveu à Digibee", 'payload' => D::payload($execution->response), 'icon' => 'arrow-down-tray'],
@@ -44,8 +47,12 @@
             <x-heroicon-s-arrow-long-right class="size-4" />
             <x-split-fiscal.logo system="digibee" class="h-6 w-auto" />
             <x-heroicon-s-arrow-long-right class="size-4" />
-            <x-split-fiscal.logo :system="$step['to']" class="h-6 w-auto" />
-            <span class="ml-2"><strong class="text-body">{{ $from }}</strong> envia → <strong class="text-body">{{ $to }}</strong> recebe</span>
+            <x-split-fiscal.logo :system="$receiverKey" class="h-6 w-auto" />
+            <span class="ml-2"><strong class="text-body">{{ $from }}</strong> envia → <strong class="text-body">{{ $to }}</strong> recebe
+                @if ($execution->destination && ($routing = SplitFiscalFlows::destinations($digibeeBoard)[$execution->destination]['detail'] ?? ''))
+                    <span class="text-faint">· {{ $routing }}</span>
+                @endif
+            </span>
         </div>
     @endif
 

@@ -46,6 +46,7 @@ class SplitFiscalBoard
         public readonly string $period = '24h',
         public readonly ?string $process = null,
         public readonly string $status = 'all',
+        public readonly ?string $destination = null,
         public readonly ?string $reference = null,
     ) {
         $this->to = CarbonImmutable::now();
@@ -56,10 +57,11 @@ class SplitFiscalBoard
     public function filters(): array
     {
         return array_filter([
-            'period'    => $this->period !== '24h' ? $this->period : null,
-            'process'   => $this->process,
-            'status'    => $this->status !== 'all' ? $this->status : null,
-            'reference' => $this->reference,
+            'period'      => $this->period !== '24h' ? $this->period : null,
+            'process'     => $this->process,
+            'status'      => $this->status !== 'all' ? $this->status : null,
+            'destination' => $this->destination,
+            'reference'   => $this->reference,
         ]);
     }
 
@@ -81,11 +83,14 @@ class SplitFiscalBoard
      * How many executions each system sent and received, and how many passed
      * through Digibee, over the period.
      *
-     * @return array<string, array{sent: int, received: int, total: int, errors: int}>
+     * A receiver the board routes (SVL ⇄ ERP's "ERP") also says how many of
+     * those each real destination took (`by`: SAP, Viasoft).
+     *
+     * @return array<string, array{sent: int, received: int, total: int, errors: int, by: array<string, int>}>
      */
     public function systems(): array
     {
-        $systems = array_fill_keys(SplitFiscalFlows::systemKeys($this->digibeeBoard), ['sent' => 0, 'received' => 0, 'total' => 0, 'errors' => 0]);
+        $systems = array_fill_keys(SplitFiscalFlows::systemKeys($this->digibeeBoard), ['sent' => 0, 'received' => 0, 'total' => 0, 'errors' => 0, 'by' => []]);
         $stats = $this->stepStats();
 
         foreach (SplitFiscalFlows::processes($this->digibeeBoard) as $process) {
@@ -93,6 +98,11 @@ class SplitFiscalBoard
                 $numbers = $stats[$step['pipeline']];
                 $systems[$step['from']]['sent'] += $numbers['total'];
                 $systems[$step['to']]['received'] += $numbers['total'];
+
+                foreach ($numbers['destinations'] as $destination => $count) {
+                    $systems[$step['to']]['by'][$destination] = ($systems[$step['to']]['by'][$destination] ?? 0) + $count;
+                }
+
                 $systems['digibee']['total'] += $numbers['total'];
                 $systems['digibee']['errors'] += $numbers['error'];
             }
@@ -201,10 +211,14 @@ class SplitFiscalBoard
         return (int) SplitFiscalSync::query()->forBoard($board)->whereNotNull('finished_at')->max('id');
     }
 
-    /** The period, and the process when one is chosen. */
+    /** The period, and the process and the destination when chosen. */
     private function scoped(Builder $query): Builder
     {
         $query->where('executed_at', '>=', $this->from)->where('executed_at', '<=', $this->to);
+
+        if ($this->destination !== null) {
+            $query->where('destination', $this->destination);
+        }
 
         return $this->process !== null
             ? $query->whereIn('pipeline', SplitFiscalFlows::pipelinesOf($this->digibeeBoard, $this->process))
@@ -222,7 +236,7 @@ class SplitFiscalBoard
      * over the period, whatever process is filtered (the cards always show
      * every process; the filter narrows the chart and the feed).
      *
-     * @return array<string, array{total: int, success: int, error: int, unknown: int, avg_ms: ?int, last_at: ?CarbonImmutable, last_outcome: ?SplitFiscalOutcome, errors: list<array{detail: string, count: int}>}>
+     * @return array<string, array{total: int, success: int, error: int, unknown: int, avg_ms: ?int, last_at: ?CarbonImmutable, last_outcome: ?SplitFiscalOutcome, errors: list<array{detail: string, count: int}>, destinations: array<string, int>}>
      */
     private function stepStats(): array
     {
@@ -231,7 +245,7 @@ class SplitFiscalBoard
         }
 
         $pipelines = SplitFiscalFlows::pipelines($this->digibeeBoard);
-        $stats = array_fill_keys($pipelines, ['total' => 0, 'success' => 0, 'error' => 0, 'unknown' => 0, 'avg_ms' => null, 'last_at' => null, 'last_outcome' => null, 'errors' => []]);
+        $stats = array_fill_keys($pipelines, ['total' => 0, 'success' => 0, 'error' => 0, 'unknown' => 0, 'avg_ms' => null, 'last_at' => null, 'last_outcome' => null, 'errors' => [], 'destinations' => []]);
         $elapsed = array_fill_keys($pipelines, [0, 0]);
 
         $rows = SplitFiscalExecution::query()->toBase()
@@ -247,6 +261,30 @@ class SplitFiscalBoard
             $stats[$row->pipeline]['total'] += (int) $row->total;
             $elapsed[$row->pipeline][0] += (int) $row->elapsed_sum;
             $elapsed[$row->pipeline][1] += (int) $row->elapsed_count;
+        }
+
+        // Where the calls really went, when the board routes them (SVL ⇄
+        // ERP: SAP or Viasoft, by store). Every destination is listed, a zero
+        // included, so a card says "Viasoft 0" rather than nothing.
+        $destinations = array_keys(SplitFiscalFlows::destinations($this->digibeeBoard));
+
+        if ($destinations !== []) {
+            foreach ($pipelines as $pipeline) {
+                $stats[$pipeline]['destinations'] = array_fill_keys($destinations, 0);
+            }
+
+            $routed = SplitFiscalExecution::query()->toBase()
+                ->whereIn('pipeline', $pipelines)
+                ->where('executed_at', '>=', $this->from)
+                ->where('executed_at', '<=', $this->to)
+                ->whereIn('destination', $destinations)
+                ->groupBy('pipeline', 'destination')
+                ->selectRaw('pipeline, destination, count(*) as total')
+                ->get();
+
+            foreach ($routed as $row) {
+                $stats[$row->pipeline]['destinations'][$row->destination] = (int) $row->total;
+            }
         }
 
         // What failed, grouped by the ERP's own message — the cards' "principais

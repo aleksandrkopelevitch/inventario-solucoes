@@ -6,6 +6,7 @@
 @use('App\Support\SplitFiscal\SplitFiscalFlows')
 @php
     $systemKeys = SplitFiscalFlows::systemKeys($board->digibeeBoard);
+    $destinations = SplitFiscalFlows::destinations($board->digibeeBoard);
     $left = $systemKeys[0];
     $right = $systemKeys[count($systemKeys) - 1];
 
@@ -95,6 +96,18 @@
                                     <dd class="text-sm font-semibold text-ink">{{ D::duration($stats['avg_ms']) }}</dd>
                                 </div>
                             </dl>
+                            {{-- Where the calls really went, when the board routes them (SVL ⇄ ERP: SAP or Viasoft, by store). --}}
+                            @if ($stats['destinations'] !== [])
+                                <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line pt-2.5 text-[11px] text-muted">
+                                    <span class="font-semibold uppercase tracking-wide text-[10.5px]">Destino</span>
+                                    @foreach ($stats['destinations'] as $destination => $count)
+                                        <span class="inline-flex items-center gap-1.5" title="{{ $destinations[$destination]['detail'] ?? '' }}">
+                                            <x-split-fiscal.logo :system="$destination" class="h-4 w-auto" />
+                                            <span><strong class="font-semibold text-body">{{ $destinations[$destination]['name'] ?? $destination }}</strong> {{ D::number($count) }}</span>
+                                        </span>
+                                    @endforeach
+                                </div>
+                            @endif
                             @if ($stats['last_at'])
                                 <p class="mt-2 text-[11px] text-muted">
                                     Última execução {{ D::ago($stats['last_at']) }} ({{ D::local($stats['last_at'], 'd/m H:i') }})

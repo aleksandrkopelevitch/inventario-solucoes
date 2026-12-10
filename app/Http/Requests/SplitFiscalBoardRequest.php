@@ -26,10 +26,12 @@ class SplitFiscalBoardRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'period'    => ['nullable', Rule::in(array_keys(SplitFiscalBoard::PERIODS))],
-            'process'   => ['nullable', Rule::in(array_keys(SplitFiscalFlows::processes($this->digibeeBoard())))],
-            'status'    => ['nullable', Rule::in(array_keys(SplitFiscalBoard::STATUSES))],
-            'reference' => ['nullable', 'string', 'max:120'],
+            'period'  => ['nullable', Rule::in(array_keys(SplitFiscalBoard::PERIODS))],
+            'process' => ['nullable', Rule::in(array_keys(SplitFiscalFlows::processes($this->digibeeBoard())))],
+            'status'  => ['nullable', Rule::in(array_keys(SplitFiscalBoard::STATUSES))],
+            // Only on a board that routes its calls (SVL ⇄ ERP: SAP, Viasoft).
+            'destination' => ['nullable', Rule::in(array_keys(SplitFiscalFlows::destinations($this->digibeeBoard())))],
+            'reference'   => ['nullable', 'string', 'max:120'],
             // The poll: the newest read the screen already shows.
             'v' => ['nullable', 'integer', 'min:0'],
         ];
@@ -44,6 +46,7 @@ class SplitFiscalBoardRequest extends FormRequest
             period: $this->validated('period') ?? '24h',
             process: $this->validated('process'),
             status: $this->validated('status') ?? 'all',
+            destination: $this->validated('destination'),
             reference: $reference === '' ? null : $reference,
         );
     }
