@@ -104,7 +104,7 @@ Route::middleware(['entra.silent', 'auth'])->group(function () {
     Route::get('mcp/connect', [ConnectController::class, 'index'])->name('mcp.connect');
     Route::delete('mcp/connections/{token}', [ConnectController::class, 'destroy'])->name('mcp.connections.destroy');
 
-    // The "Monitoramento Digibee" boards — Split Fiscal and SVL ⇄ ERP
+    // The "Monitoramento Digibee" boards — Split Fiscal, SVL ⇄ ERP and VTEX
     // (App\Enums\DigibeeBoard), any Leo account, like `/docs`; they belong to
     // no module. One group per board, at `/{board}` and named `{board}.*`,
     // whose `board` default tells the shared controller which. Each reads a

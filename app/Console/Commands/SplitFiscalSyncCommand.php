@@ -21,7 +21,7 @@ use Illuminate\Console\Command;
  */
 class SplitFiscalSyncCommand extends Command
 {
-    protected $signature = 'digibee-board:sync {board=split-fiscal : split-fiscal or svl-erp}';
+    protected $signature = 'digibee-board:sync {board=split-fiscal : split-fiscal, svl-erp or vtex}';
 
     protected $aliases = ['split-fiscal:sync'];
 

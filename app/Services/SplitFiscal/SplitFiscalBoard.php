@@ -96,8 +96,15 @@ class SplitFiscalBoard
         foreach (SplitFiscalFlows::processes($this->digibeeBoard) as $process) {
             foreach ($process['steps'] as $step) {
                 $numbers = $stats[$step['pipeline']];
-                $systems[$step['from']]['sent'] += $numbers['total'];
-                $systems[$step['to']]['received'] += $numbers['total'];
+
+                // A system off the strip (`extra_systems`) has no block to count in.
+                if (isset($systems[$step['from']])) {
+                    $systems[$step['from']]['sent'] += $numbers['total'];
+                }
+
+                if (isset($systems[$step['to']])) {
+                    $systems[$step['to']]['received'] += $numbers['total'];
+                }
 
                 foreach ($numbers['destinations'] as $destination => $count) {
                     $systems[$step['to']]['by'][$destination] = ($systems[$step['to']]['by'][$destination] ?? 0) + $count;

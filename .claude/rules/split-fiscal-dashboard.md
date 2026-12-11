@@ -2,9 +2,11 @@
 paths:
   - "config/split_fiscal.php"
   - "config/svl_erp.php"
+  - "config/vtex.php"
   - "app/Enums/DigibeeBoard.php"
   - "resources/views/components/layouts/rail-group.blade.php"
   - "tests/Feature/SvlErpBoardTest.php"
+  - "tests/Feature/VtexBoardTest.php"
   - "tests/Feature/DigibeeBoardMcpTest.php"
   - "app/Mcp/Tools/Monitoring/**"
   - "app/Support/SplitFiscal/**"
@@ -33,7 +35,9 @@ paths:
 Since 2026-12-10 the module serves more than Split Fiscal. `App\Enums\DigibeeBoard`
 lists the boards — `split-fiscal` and `svl-erp` (SVL ⇄ ERP: the sales-order RFCs
 `zfl-cria-ordem-vendas`, `zcav-cria-ordem-vendas`, `zfl-muda-status-ordem`,
-`zfl-cancela-ordem-vendas`) — and everything below applies to each. The classes,
+`zfl-cancela-ordem-vendas`) and, since 2026-12-11, `vtex` (E-Commerce / VTEX:
+every `vtex-2026` pipeline plus `api-integra-estoque-preco`) — and everything
+below applies to each. The classes,
 tables and the old command names keep "Split Fiscal" because it came first;
 don't rename them for the sake of it (old migrations call
 `split-fiscal:rederive`, which is now an alias).
@@ -65,6 +69,22 @@ don't rename them for the sake of it (old migrations call
   execution (`destination`), it puts the real mark in the feed and the dialog,
   splits the "ERP" block and each card ("Destino"), and is a feed filter. The
   lanes and the systems strip keep the generic "ERP".
+- **The VTEX board reads each pipeline's own answer** (`reader` `vtex`,
+  `VtexReading`): none of them answers a `success` boolean. A batch's counters
+  (`total`/`success`/`failed`, at the top or under `resumo`) decide and become
+  the detail ("15 de 15 itens processados"); VTEX's `updateCount` ≥ 1 is a
+  success; a step's `ok_codes` are answers, not failures (the BigQuery lookup's
+  404 "Cliente não localizado"); a step's `accepted_when` matches a webhook's
+  acknowledgement on `message`/`mensagem`. Anything else falls back to
+  `ExecutionOutcome`, and an answer nothing reads stays `Unknown`.
+- **A system off the strip** (`extra_systems`, the VTEX board's BigQuery) is
+  named and drawn, but has no block on the systems strip and is not counted
+  there. A lane joins its step's OWN two systems: the strip's left one on the
+  left, and a step sending from the right (or to the left) runs backwards —
+  VTEX → BigQuery is drawn BigQuery ← Digibee ← VTEX.
+- **VTEX volume:** stock and price run ~4 thousand times an hour each (~200
+  thousand a day together), so the board keeps 3 days, first looks back 1 h and
+  may page 60 times a run. Its "Últimos 7 dias" shows those 3 days.
 - **What SVL ⇄ ERP never stores:** the delivery address (`omit_xml_elements`,
   `I_ZFLTB010` → `[omitido]`), the HTTP `headers`, and the order tables the
   answer echoes (`drop_response_xml_elements`). XML is stored without the

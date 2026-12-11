@@ -122,8 +122,8 @@ Schedule::command('model:prune', ['--model' => [
 |--------------------------------------------------------------------------
 |
 | Copies each board's pipelines' executions from Digibee with the server's
-| session (Split Fiscal, SVL ⇄ ERP — App\Enums\DigibeeBoard), so the
-| dashboards (`/split-fiscal` and its magic link, `/svl-erp`) read a local
+| session (Split Fiscal, SVL ⇄ ERP, VTEX — App\Enums\DigibeeBoard), so the
+| dashboards (`/split-fiscal` and its magic link, `/svl-erp`, `/vtex`) read a local
 | table and never spend that session on a page view. A dashboard's "Atualizar
 | agora" runs the same action, behind the same per-board lock. Without a
 | session the run is recorded as failed and the admins are told

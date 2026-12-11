@@ -15,7 +15,7 @@ use Illuminate\Console\Command;
  */
 class SplitFiscalRederiveCommand extends Command
 {
-    protected $signature = 'digibee-board:rederive {board=split-fiscal : split-fiscal or svl-erp}';
+    protected $signature = 'digibee-board:rederive {board=split-fiscal : split-fiscal, svl-erp or vtex}';
 
     protected $aliases = ['split-fiscal:rederive'];
 

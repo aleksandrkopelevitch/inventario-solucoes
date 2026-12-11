@@ -15,7 +15,7 @@ use Carbon\CarbonInterface;
  * They read the boards' LOCAL copy (`split_fiscal_executions`), never Digibee:
  * the same rows, outcomes, messages and redaction the screens show, at no cost
  * to the server's Digibee session. So `module()` is null — the boards open to
- * every Leo account in the browser (`/split-fiscal`, `/svl-erp`), and a tool
+ * every Leo account in the browser (`/split-fiscal`, `/svl-erp`, `/vtex`), and a tool
  * must not ask for more than its screen does. The live log tools stay the
  * Integrations module's; these point to them for what the copy does not hold.
  */

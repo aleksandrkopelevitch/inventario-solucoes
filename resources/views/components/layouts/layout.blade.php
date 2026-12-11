@@ -39,6 +39,7 @@
             ['label' => 'Monitoramento Digibee', 'icon' => 'signal', 'children' => [
                 ['route' => 'split-fiscal.index', 'label' => 'Split Fiscal', 'icon' => 'arrows-right-left', 'active' => 'split-fiscal.*'],
                 ['route' => 'svl-erp.index', 'label' => 'SVL ⇄ ERP', 'icon' => 'shopping-cart', 'active' => 'svl-erp.*'],
+                ['route' => 'vtex.index', 'label' => 'E-Commerce / VTEX', 'icon' => 'shopping-bag', 'active' => 'vtex.*'],
             ]],
             // Two entries, because they are two audiences. Connecting a chat
             // client is ungated — any account does it for itself

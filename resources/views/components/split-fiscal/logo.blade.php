@@ -2,7 +2,8 @@
      Fiscal's from the marks the user supplied (2026-12-02), SVL ⇄ ERP's as
      plain wordmarks (the SVL is Leo's own, in Leo's green; "ERP" stands for
      both ERPs, and each execution shows the SAP or Viasoft mark of the one
-     its store is served by) — simplified, so they stay
+     its store is served by), the VTEX board's VTEX and BigQuery as plain
+     wordmarks in their own colours — simplified, so they stay
      crisp at 24px and cost no request. `mark` is the symbol alone (lanes,
      feed rows); `full` adds the wordmark (the systems strip). --}}
 @props(['system', 'variant' => 'mark'])
@@ -107,6 +108,33 @@
             <svg viewBox="0 0 60 60" role="img" aria-label="Viasoft" {{ $attributes->merge(['class' => 'h-7 w-auto']) }}>
                 <rect x="1" y="1" width="58" height="58" rx="14" fill="#e5731c" />
                 <text x="14" y="44" fill="#fff" font-family="Inter, Arial, Helvetica, sans-serif" font-size="40" font-weight="800">V</text>
+            </svg>
+        @endif
+        @break
+
+    @case('vtex')
+        @if ($variant === 'full')
+            <svg viewBox="0 0 220 84" role="img" aria-label="VTEX — loja virtual" {{ $attributes->merge(['class' => 'h-10 w-auto']) }}>
+                <text x="2" y="54" fill="#f71963" font-family="Inter, Arial, Helvetica, sans-serif" font-size="56" font-weight="800" letter-spacing="-2">VTEX</text>
+                <text x="4" y="78" fill="#3d4146" font-family="Inter, Arial, Helvetica, sans-serif" font-size="17" font-weight="600">loja virtual</text>
+            </svg>
+        @else
+            <svg viewBox="0 0 60 60" role="img" aria-label="VTEX" {{ $attributes->merge(['class' => 'h-7 w-auto']) }}>
+                <rect x="1" y="1" width="58" height="58" rx="14" fill="#f71963" />
+                <text x="15" y="44" fill="#fff" font-family="Inter, Arial, Helvetica, sans-serif" font-size="40" font-weight="800">V</text>
+            </svg>
+        @endif
+        @break
+
+    @case('bigquery')
+        @if ($variant === 'full')
+            <svg viewBox="0 0 260 84" role="img" aria-label="Google BigQuery" {{ $attributes->merge(['class' => 'h-10 w-auto']) }}>
+                <text x="2" y="54" fill="#4285f4" font-family="Inter, Arial, Helvetica, sans-serif" font-size="46" font-weight="700" letter-spacing="-1.5">BigQuery</text>
+            </svg>
+        @else
+            <svg viewBox="0 0 60 60" role="img" aria-label="BigQuery" {{ $attributes->merge(['class' => 'h-7 w-auto']) }}>
+                <rect x="1" y="1" width="58" height="58" rx="14" fill="#4285f4" />
+                <text x="12" y="43" fill="#fff" font-family="Inter, Arial, Helvetica, sans-serif" font-size="34" font-weight="800">BQ</text>
             </svg>
         @endif
         @break

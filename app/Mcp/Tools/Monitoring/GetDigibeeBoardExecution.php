@@ -35,14 +35,15 @@ class GetDigibeeBoardExecution extends BoardTool
     public function description(): string
     {
         return <<<'TXT'
-        Abre uma execução de um painel "Monitoramento Digibee" (split-fiscal ou svl-erp)
+        Abre uma execução de um painel "Monitoramento Digibee" (split-fiscal, svl-erp ou vtex)
         pelo "execution_key" que get_digibee_board lista: a leitura do painel (resultado, mensagem,
         referência, destino) e o que foi enviado ("request") e o que voltou ("response"),
         como estão guardados.
 
         Os payloads já estão mascarados (credenciais, CPF/CNPJ, e-mails, telefones) e não
         trazem o que o painel nunca guarda: no SVL ⇄ ERP o endereço de entrega, os
-        cabeçalhos HTTP e as tabelas que a resposta repete; no Split Fiscal o XML da nota.
+        cabeçalhos HTTP e as tabelas que a resposta repete; no vtex os cabeçalhos HTTP;
+        no Split Fiscal o XML da nota.
         "[omitido]" marca o que foi retirado. Para o log completo da execução na
         Digibee, use get_digibee_execution com o "execution_key", quando disponível.
         TXT;

@@ -24,7 +24,9 @@ their own browser ("Sessão Digibee"; Integrations module), the
 SAP ⇄ Digibee ⇄ PromobERP pipelines drawn for non-technical readers, from a
 local copy synced every five minutes; any Leo account, and a magic link for
 people outside Leo) and **SVL ⇄ ERP** (`/svl-erp`, the sales-order RFCs between
-the SVL and the ERP, the same board; any Leo account; both read through the MCP too), a **proactive watch**
+the SVL and the ERP, the same board; any Leo account) and **E-Commerce / VTEX**
+(`/vtex`, the VTEX store's orders, customers, stock and price with the SAP; any
+Leo account; all three read through the MCP too), a **proactive watch**
 ("Acompanhamento", `/watch` — iSol reads the cadernos every night and keeps a board
 of open tasks, missing owners, expirations and routines, each with the page's own
 words, and mails what is due), and an **MCP server**
@@ -98,7 +100,7 @@ if a rule you expect is not here, it is in one of these:
 | `solutions-spreadsheet.md` | the read-only catalog spreadsheet, its export and its magic link |
 | `ecosystem-map.md` | the `/map` canvas: solution level only, one arrow per pair, the hosting view |
 | `solution-relationships.md` | who talks to whom: `"solution"` bindings in `{% uml %}`, `uml_solution_links`, platform ("via") inference, manual interconnections and their override, the "Relacionamentos" card, the MCP's `set/remove_solution_relationship` |
-| `split-fiscal-dashboard.md` | the "Monitoramento Digibee" boards (`App\Enums\DigibeeBoard`) — Split Fiscal (`/split-fiscal` + magic link) and SVL ⇄ ERP (`/svl-erp`): a local copy synced every 5 min, redacted at rest, the global 10 s refresh cooldown, one config file per board, the `promob`/`sap-rfc` readers |
+| `split-fiscal-dashboard.md` | the "Monitoramento Digibee" boards (`App\Enums\DigibeeBoard`) — Split Fiscal (`/split-fiscal` + magic link), SVL ⇄ ERP (`/svl-erp`) and E-Commerce / VTEX (`/vtex`): a local copy synced every 5 min, redacted at rest, the global 10 s refresh cooldown, one config file per board, the `promob`/`sap-rfc`/`vtex` readers |
 | `proactive-watch.md` | the proactive watch: `watch:scan` reads the cadernos for open tasks, missing owners and expirations and keeps the "Acompanhamento" board (`/watch`); `watch:notify` mails what is due; lines as evidence, the validator, how a card is found again |
 
 When a rule changes, edit it where it lives. When adding one, give it a
