@@ -1432,6 +1432,37 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   recebe em cada uma, ficam em `config/split_fiscal.php`. Spec:
   `docs-and-specs/split-fiscal-dashboard.md`.
 
+- **E-Commerce / VTEX** (`/vtex`, em "Monitoramento Digibee"): o mesmo painel
+  para a loja virtual — pedidos, clientes, estoque e preço entre a VTEX e o SAP
+  (todas as pipelines `vtex-2026` mais a `api-integra-estoque-preco`). Qualquer
+  conta da Leo; sem link mágico. Guarda só **3 dias** (estoque e preço rodam
+  ~4 mil vezes por hora cada), então "Últimos 7 dias" mostra esses 3. A consulta
+  de cliente no BigQuery que responde 404 "Cliente não localizado" conta como
+  sucesso: a consulta funcionou. Configuração em `config/vtex.php`.
+
+  **Tabela "Atualizações de preço"** (`/vtex/tables/precos`): cada preço que a
+  `api-integra-estoque-preco` enviou à VTEX, uma linha por SKU e loja. Quem
+  recebe cada item é a `evt-send-preco-vtex` (a `api-integra-estoque-preco` só
+  recebe o lote do SAP e o reparte), então a tabela lê as execuções dela. As
+  colunas são os campos da chamada, como chegam: `SKU`, `partnerId`, `price`,
+  `totalCost`, `_delta.key`, `_delta.valor.price`, `_delta.valor.totalCost`,
+  com Data/hora e Situação antes delas e "Ver envio e resposta" no fim.
+  - Abre pelo botão "Atualizações de preço" no form de "Últimas execuções",
+    que leva junto o que está preenchido (período, processo, status, busca —
+    "SKU 5118528", "loja 1001"); a página da tabela tem o mesmo form e "Ver
+    execuções" para voltar. 100 linhas por página.
+  - O filtro de **processo** vale aqui também: com "Pedidos" escolhido, a
+    tabela fica vazia (a tela explica por quê).
+  - **"Exportar CSV"** traz **todas** as linhas que os filtros selecionam, não só
+    a página na tela — 3 dias sem filtro passam de 200 mil linhas. Separado por
+    ponto e vírgula, com BOM, para o Excel em português abrir em colunas.
+  - **Preços com vírgula, na tela e no CSV:** o SAP envia "5.900" (5,90), e o
+    Excel em português leria o ponto como milhar (5.900). Para ver o valor
+    exatamente como o SAP envia, tire `decimal` da coluna em `config/vtex.php`.
+  - Espaços no fim de um valor são removidos (`totalCost` chega como "0.000 ").
+  - Outra tabela (o estoque da `evt-send-estoque-vtex`, por exemplo) é mais uma
+    entrada em `tables` no `config/vtex.php`, sem código novo.
+
 ## Notas técnicas não óbvias
 
 - **Erros de validação não seguem o shape padrão do Laravel.** `bootstrap/app.php`
