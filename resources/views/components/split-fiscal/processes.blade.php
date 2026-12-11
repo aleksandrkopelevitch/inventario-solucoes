@@ -35,7 +35,13 @@
                         @php
                             $stats = $process['stats'][$i];
                             $tone = $stats['total'] === 0 ? 'idle' : ($stats['last_outcome']?->tone() ?? 'idle');
-                            $back = $step['from'] === $right;
+                            // The lane joins the step's own two systems, the strip's
+                            // left one on the left: a step that sends from the right
+                            // (or to the left) runs backwards. A system off the strip
+                            // (the VTEX board's BigQuery) takes the other end.
+                            $back = $step['from'] === $right || $step['to'] === $left;
+                            $laneLeft = $back ? $step['to'] : $step['from'];
+                            $laneRight = $back ? $step['from'] : $step['to'];
                             $from = SplitFiscalFlows::system($board->digibeeBoard, $step['from'])['name'];
                             $to = SplitFiscalFlows::system($board->digibeeBoard, $step['to'])['name'];
                         @endphp
@@ -57,7 +63,7 @@
                             {{-- The lane: left system → Digibee → right system, dots running the way the data goes. --}}
                             <div class="mt-3.5 flex items-center gap-1.5 {{ $tones[$tone]['lane'] }}"
                                 aria-label="{{ $from }} envia para {{ $to }}, passando pela Digibee">
-                                <x-split-fiscal.logo :system="$left" class="h-6 w-auto shrink-0" />
+                                <x-split-fiscal.logo :system="$laneLeft" class="h-6 w-auto shrink-0" />
                                 @foreach ([0, 1] as $segment)
                                     <div class="flex min-w-6 flex-1 items-center">
                                         @if ($back)<x-heroicon-s-chevron-left class="-mr-1 size-3 shrink-0" />@endif
@@ -71,7 +77,7 @@
                                         <x-split-fiscal.logo system="digibee" class="h-6 w-auto shrink-0" />
                                     @endif
                                 @endforeach
-                                <x-split-fiscal.logo :system="$right" class="h-6 w-auto shrink-0" />
+                                <x-split-fiscal.logo :system="$laneRight" class="h-6 w-auto shrink-0" />
                             </div>
                             <p class="mt-1.5 text-center text-[11px] text-muted"><strong class="font-semibold text-body">{{ $from }}</strong> envia → <strong class="font-semibold text-body">{{ $to }}</strong> recebe</p>
                             @if ($step['kind'] === 'ida' && count($process['steps']) > 1)

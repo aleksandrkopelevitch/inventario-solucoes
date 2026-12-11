@@ -34,7 +34,7 @@ class ToolRegistry
         Tools\SearchCompanies::class,
         Tools\GetCompany::class,
         // The "Monitoramento Digibee" boards, from the local copy: every
-        // account, like the screens (/split-fiscal, /svl-erp).
+        // account, like the screens (/split-fiscal, /svl-erp, /vtex).
         Tools\Monitoring\GetDigibeeBoard::class,
         Tools\Monitoring\GetDigibeeBoardExecution::class,
         // Writes come after every reader: the useful shape of a change is

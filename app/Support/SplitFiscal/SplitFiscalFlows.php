@@ -6,7 +6,7 @@ use App\Enums\DigibeeBoard;
 
 /**
  * A board's process map, read from its configuration file
- * (`config/split_fiscal.php`, `config/svl_erp.php`): which pipeline is which
+ * (`config/split_fiscal.php`, `config/svl_erp.php`, `config/vtex.php`): which pipeline is which
  * step of which process, and which system sends and which receives. Nothing
  * else in the code assumes a direction — correcting one is an edit to that
  * file.
@@ -20,7 +20,7 @@ final class SplitFiscalFlows
     public const KINDS = ['ida', 'retorno', 'sincrona'];
 
     /**
-     * @return array<string, array{key: string, name: string, description: string, steps: list<array{pipeline: string, kind: string, label: string, from: string, to: string, reference: list<string>, process: string}>}>
+     * @return array<string, array{key: string, name: string, description: string, steps: list<array{pipeline: string, kind: string, label: string, from: string, to: string, reference: list<string>, process: string, ok_codes: list<int>, accepted_when: ?string}>}>
      */
     public static function processes(DigibeeBoard $board): array
     {
@@ -39,6 +39,10 @@ final class SplitFiscalFlows
                     'to'        => (string) $step['to'],
                     'reference' => array_values(array_map('strval', (array) ($step['reference'] ?? []))),
                     'process'   => $key,
+                    // The VTEX board's reader (VtexReading): codes that are an
+                    // answer, and the pattern of a webhook's acknowledgement.
+                    'ok_codes'      => array_values(array_map('intval', (array) ($step['ok_codes'] ?? []))),
+                    'accepted_when' => isset($step['accepted_when']) ? (string) $step['accepted_when'] : null,
                 ], array_values((array) $process['steps'])),
             ];
         }
@@ -55,7 +59,7 @@ final class SplitFiscalFlows
         )));
     }
 
-    /** @return array{pipeline: string, kind: string, label: string, from: string, to: string, reference: list<string>, process: string}|null */
+    /** @return array{pipeline: string, kind: string, label: string, from: string, to: string, reference: list<string>, process: string, ok_codes: list<int>, accepted_when: ?string}|null */
     public static function step(DigibeeBoard $board, string $pipeline): ?array
     {
         foreach (self::processes($board) as $process) {
@@ -93,10 +97,16 @@ final class SplitFiscalFlows
         return array_keys((array) $board->config('systems'));
     }
 
-    /** @return array{name: string, phrase: string, logo: string} */
+    /**
+     * A system by key: one on the strip, one a routed call reaches
+     * (`destinations`), or one a single step reaches off the strip
+     * (`extra_systems`: the VTEX board's BigQuery).
+     *
+     * @return array{name: string, phrase: string, logo: string}
+     */
     public static function system(DigibeeBoard $board, string $key): array
     {
-        $system = $board->config("systems.{$key}") ?? $board->config("destinations.systems.{$key}");
+        $system = $board->config("systems.{$key}") ?? $board->config("destinations.systems.{$key}") ?? $board->config("extra_systems.{$key}");
 
         return is_array($system)
             ? ['name' => (string) $system['name'], 'phrase' => (string) ($system['phrase'] ?? $system['name']), 'logo' => (string) $system['logo']]

@@ -164,8 +164,8 @@ class McpServer
      * said to all: a question about "o painel do Split Fiscal" or "o SVL ⇄
      * ERP" is answered from the board, not by spending the Digibee session.
      */
-    private const MONITORING = "\n\nOs painéis \"Monitoramento Digibee\" do iSol (Split Fiscal, em /split-fiscal, e SVL ⇄ ERP, "
-        . 'em /svl-erp) são lidos com get_digibee_board e get_digibee_board_execution: os mesmos números, erros e '
+    private const MONITORING = "\n\nOs painéis \"Monitoramento Digibee\" do iSol (Split Fiscal, em /split-fiscal, SVL ⇄ ERP, "
+        . 'em /svl-erp, e E-Commerce / VTEX, em /vtex) são lidos com get_digibee_board e get_digibee_board_execution: os mesmos números, erros e '
         . 'execuções que a tela mostra, já interpretados. Prefira-os às ferramentas de log da Digibee para perguntas sobre esses painéis.';
 
     /**

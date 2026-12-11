@@ -19,8 +19,8 @@ use App\Support\Digibee\Monitor\LogRedactor;
  * NF-e XML (2026-12-02); re-deriving is what fixes rows like those.
  *
  * The board's `reader` says how the payloads speak: `promob` (Split Fiscal's
- * JSON contract, `ExecutionOutcome`) or `sap-rfc` (SOAP envelopes,
- * `SapRfcReading`).
+ * JSON contract, `ExecutionOutcome`), `sap-rfc` (SOAP envelopes,
+ * `SapRfcReading`) or `vtex` (each VTEX pipeline's own answer, `VtexReading`).
  */
 final class ExecutionReading
 {
@@ -48,6 +48,11 @@ final class ExecutionReading
             $reference = ExecutionOutcome::reference($fields, null, $step['reference'] ?? []);
             // The store says which ERP answered; the answer does not.
             $destination = SplitFiscalFlows::destinationOf($board, SapRfcReading::fields($request));
+        } elseif ($board->config('reader') === 'vtex') {
+            $outcome = VtexReading::outcome($code, $response, $request, $step);
+            $detail = VtexReading::detail($outcome, $response, $request);
+            $reference = ExecutionOutcome::reference($request, $response, $step['reference'] ?? []);
+            $destination = null;
         } else {
             $outcome = ExecutionOutcome::outcome($code, $response, $request, $kind);
             $detail = ExecutionOutcome::detail($outcome, $response, $request, $kind);

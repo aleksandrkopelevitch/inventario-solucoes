@@ -12,7 +12,7 @@ use App\Models\PublicLink;
  * Split Fiscal came first, which is why the module's classes, tables and
  * commands carry its name (`SplitFiscal*`, `split_fiscal_*`); they serve every
  * case here. What differs between boards is configuration, one file per board
- * (`config/split_fiscal.php`, `config/svl_erp.php`): the systems, the process
+ * (`config/split_fiscal.php`, `config/svl_erp.php`, `config/vtex.php`): the systems, the process
  * map, how a payload is read (`reader`), what is never stored, the texts.
  *
  * The value is the board's URL segment and route-name prefix (`/svl-erp`,
@@ -22,6 +22,7 @@ enum DigibeeBoard: string
 {
     case SplitFiscal = 'split-fiscal';
     case SvlErp = 'svl-erp';
+    case Vtex = 'vtex';
 
     /**
      * The board the current route serves: its `board` default
@@ -41,6 +42,7 @@ enum DigibeeBoard: string
         return match ($this) {
             self::SplitFiscal => 'split_fiscal',
             self::SvlErp      => 'svl_erp',
+            self::Vtex        => 'vtex',
         };
     }
 
@@ -62,13 +64,14 @@ enum DigibeeBoard: string
 
     /**
      * The magic link's subject, or null for a board that has none. SVL ⇄ ERP
-     * has none: its payloads carry customers' orders, which stay inside Leo.
+     * and VTEX have none: their payloads carry customers' orders and
+     * registrations, which stay inside Leo.
      */
     public function publicLinkSubject(): ?string
     {
         return match ($this) {
-            self::SplitFiscal => PublicLink::SPLIT_FISCAL,
-            self::SvlErp      => null,
+            self::SplitFiscal        => PublicLink::SPLIT_FISCAL,
+            self::SvlErp, self::Vtex => null,
         };
     }
 
