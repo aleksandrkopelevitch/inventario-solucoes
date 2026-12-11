@@ -126,6 +126,30 @@ return [
         ],
     ],
 
+    // A pipeline's request fields as a table, one execution per row, under the
+    // feed's filters, with a CSV export (App\Support\SplitFiscal\BoardTable).
+    // Columns are dot paths into the stored request; `decimal` writes the
+    // SAP's "5.900" as "5,900". The price event's shape, as `api-integra-
+    // estoque-preco` sends it one SKU and store at a time (production,
+    // 2026-12-11): {"SKU", "partnerId", "price", "totalCost", "_delta": {"key",
+    // "valor": {"price", "totalCost"}}}.
+    'tables' => [
+        'precos' => [
+            'title'       => 'Atualizações de preço',
+            'description' => 'Cada preço que a api-integra-estoque-preco enviou à VTEX (evt-send-preco-vtex), um SKU e uma loja por linha, com os filtros de “Últimas execuções”.',
+            'pipeline'    => 'evt-send-preco-vtex',
+            'columns'     => [
+                'SKU'                    => 'SKU',
+                'partnerId'              => 'partnerId',
+                'price'                  => ['label' => 'price', 'decimal' => true],
+                'totalCost'              => ['label' => 'totalCost', 'decimal' => true],
+                '_delta.key'             => '_delta.key',
+                '_delta.valor.price'     => ['label' => '_delta.valor.price', 'decimal' => true],
+                '_delta.valor.totalCost' => ['label' => '_delta.valor.totalCost', 'decimal' => true],
+            ],
+        ],
+    ],
+
     // The trigger's HTTP headers: SAP passports, tracing ids, client IPs —
     // noise to this reader, and most of a small call.
     'omit_payload_keys' => ['headers'],

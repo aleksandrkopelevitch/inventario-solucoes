@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Actions\SplitFiscal\RefreshSplitFiscalBoard;
 use App\Enums\DigibeeBoard;
+use App\Http\Requests\BoardTableRequest;
 use App\Http\Requests\SplitFiscalBoardRequest;
 use App\Models\PublicLink;
 use App\Models\SplitFiscalExecution;
 use App\Services\SplitFiscal\SplitFiscalBoard;
+use App\Support\SplitFiscal\BoardTable;
 use App\Support\SplitFiscal\SplitFiscalFlows;
 use App\Support\SplitFiscal\SplitFiscalUrls;
 use App\View\Components\SplitFiscal\Board;
@@ -16,6 +18,7 @@ use App\View\Components\SplitFiscal\Processes;
 use App\View\Components\SplitFiscal\SharePanel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * The "Monitoramento Digibee" boards for Leo staff — `/split-fiscal` and
@@ -57,6 +60,49 @@ class SplitFiscalController extends Controller
     public function execution(SplitFiscalExecution $execution): JsonResponse
     {
         return self::payloads($execution, SplitFiscalUrls::internal(DigibeeBoard::current()));
+    }
+
+    /**
+     * A pipeline's request fields as a table, under the feed's filters
+     * (App\Support\SplitFiscal\BoardTable): the VTEX price updates.
+     */
+    public function table(BoardTableRequest $request): View
+    {
+        $board = $request->board();
+        $table = $request->table();
+
+        return view('split-fiscal.table', [
+            'board' => $board,
+            'table' => $table,
+            'urls'  => SplitFiscalUrls::internal($board->digibeeBoard),
+            'rows'  => $table->query($board)
+                ->simplePaginate(BoardTable::PER_PAGE)
+                ->appends($board->filters())
+                ->fragment('ultimas-execucoes'),
+            'total' => $table->query($board)->reorder()->count(),
+        ]);
+    }
+
+    /**
+     * The same rows as CSV, all of them: semicolon-separated with a UTF-8 BOM,
+     * like the catalog's export, so Excel in PT-BR opens it into columns.
+     */
+    public function exportTable(BoardTableRequest $request): StreamedResponse
+    {
+        $board = $request->board();
+        $table = $request->table();
+
+        return response()->streamDownload(function () use ($board, $table): void {
+            $out = fopen('php://output', 'wb');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, $table->header(), ';', '"', '');
+
+            foreach ($table->each($board) as $execution) {
+                fputcsv($out, $table->line($execution), ';', '"', '');
+            }
+
+            fclose($out);
+        }, $table->filename($board), ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function share(): JsonResponse

@@ -117,6 +117,10 @@ Route::middleware(['entra.silent', 'auth'])->group(function () {
             Route::get('board', [SplitFiscalController::class, 'board'])->defaults('board', $digibeeBoard->value)->name('board');
             Route::post('refresh', [SplitFiscalController::class, 'refresh'])->defaults('board', $digibeeBoard->value)->middleware('throttle:split-fiscal-refresh')->name('refresh');
             Route::get('executions/{execution}', [SplitFiscalController::class, 'execution'])->defaults('board', $digibeeBoard->value)->name('executions.show');
+            // A pipeline's request fields as a table (the board's `tables`;
+            // 404 for a key it does not declare), and the same rows as CSV.
+            Route::get('tables/{table}', [SplitFiscalController::class, 'table'])->defaults('board', $digibeeBoard->value)->name('tables.show');
+            Route::get('tables/{table}/csv', [SplitFiscalController::class, 'exportTable'])->defaults('board', $digibeeBoard->value)->name('tables.export');
         });
     }
     // Sharing a board outside Leo is an admin's call, and only Split Fiscal

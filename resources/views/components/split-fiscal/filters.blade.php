@@ -5,20 +5,27 @@
      Every way out of it — the form's action, "Limpar filtros", the feed's
      pages — ends in `#ultimas-execucoes`, so the reloaded page lands on the
      filters instead of back at the top. A GET form keeps its action's
-     fragment while replacing its query. --}}
-@props(['board', 'urls'])
+     fragment while replacing its query.
+
+     The same form sits above a board's table (`$table`, split-fiscal/table):
+     there it filters the table, and its other button goes back to the feed.
+     On the board, each table's button SUBMITS the form to the table
+     (`formaction`), so what is typed in the form is what the table shows. --}}
+@props(['board', 'urls', 'table' => null])
 @php
     $destinations = \App\Support\SplitFiscal\SplitFiscalFlows::destinations($board->digibeeBoard);
+    $tables = \App\Support\SplitFiscal\BoardTable::all($board->digibeeBoard);
+    $action = $table ? route($board->digibeeBoard->route('tables.show'), $table->key) : $urls->page();
 @endphp
 
-<form method="GET" action="{{ $urls->page() }}#ultimas-execucoes" id="ultimas-execucoes" {{ $attributes->merge(['class' => 'scroll-mt-6 space-y-3']) }}>
+<form method="GET" action="{{ $action }}#ultimas-execucoes" id="ultimas-execucoes" {{ $attributes->merge(['class' => 'scroll-mt-6 space-y-3']) }}>
     {{-- The heading has a row of its own: beside four selects it pushed the
          search box onto a half-empty second line. Below it the controls wrap,
          and the search box takes whatever width the line has left. --}}
     <div class="flex items-center justify-between gap-3">
-        <h2 class="font-display text-lg font-semibold text-ink">Últimas execuções</h2>
+        <h2 class="font-display text-lg font-semibold text-ink">{{ $table ? 'Filtros' : 'Últimas execuções' }}</h2>
         @if ($board->filters() !== [])
-            <a href="{{ $urls->page() }}#ultimas-execucoes" class="text-xs font-medium text-accent hover:underline">Limpar filtros</a>
+            <a href="{{ $action }}#ultimas-execucoes" class="text-xs font-medium text-accent hover:underline">Limpar filtros</a>
         @endif
     </div>
 
@@ -59,5 +66,17 @@
         <x-forms.button class="!h-[38px] !text-sm">
             <x-heroicon-o-funnel class="size-4" /> Filtrar
         </x-forms.button>
+
+        @if ($table)
+            <x-forms.button variant="glass" class="!h-[38px] !text-sm" formaction="{{ $urls->page() }}#ultimas-execucoes">
+                <x-heroicon-o-queue-list class="size-4" /> Ver execuções
+            </x-forms.button>
+        @else
+            @foreach ($tables as $boardTable)
+                <x-forms.button variant="glass" class="!h-[38px] !text-sm" formaction="{{ route($board->digibeeBoard->route('tables.show'), $boardTable->key) }}#ultimas-execucoes" title="{{ $boardTable->description }}">
+                    <x-heroicon-o-table-cells class="size-4" /> {{ $boardTable->title }}
+                </x-forms.button>
+            @endforeach
+        @endif
     </div>
 </form>
