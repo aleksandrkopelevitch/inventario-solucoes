@@ -92,7 +92,28 @@ don't rename them for the sake of it (old migrations call
   row those filters select, walked by id (`lazyByIdDesc`, up to ~300 thousand),
   semicolon-separated with a BOM like the catalog's export; a `decimal` column
   turns the SAP's "5.900" into "5,900" on screen and in the file, since Excel in
-  PT-BR reads the point as thousands.
+  PT-BR reads the point as thousands. Decisions behind it (2026-12-11), each
+  easy to undo by accident:
+  - **The user asked for "api-integra-estoque-preco", but the shape they gave
+    (`SKU`, `partnerId`, `price`, `totalCost`, `_delta`) is
+    `evt-send-preco-vtex`'s request.** The batch's own request is a
+    `stockList` of SKU, store, quantity, price, warehouse — checked in
+    production. Don't "fix" the table's pipeline back to the batch.
+  - **Column labels are the field names verbatim** ("each field as a
+    column"), with Data/hora and Situação added before them; on screen the
+    payload button closes each row.
+  - **Values are trimmed** (`totalCost` arrives as "0.000 "), and only a
+    `decimal` column whose value is exactly `-?\d+\.\d+` is rewritten — an id
+    with a point stays as sent.
+  - **The process filter is NOT ignored**: a process without the table's
+    pipeline gives an empty table, and the empty state says why. The table is
+    "the feed's filters", not a filter set of its own.
+  - **The CSV is unpaged on purpose**: it is the export of the filtered set,
+    not of the screen. It walks by id, newest first, which is near enough to
+    `executed_at` and never repeats a row the sync inserts meanwhile.
+  - **A new table is configuration**: another `tables` entry (pipeline, title,
+    description, columns). The routes exist on every board and 404 a key its
+    config does not declare.
 - **A system off the strip** (`extra_systems`, the VTEX board's BigQuery) is
   named and drawn, but has no block on the systems strip and is not counted
   there. A lane joins its step's OWN two systems: the strip's left one on the
