@@ -7,6 +7,8 @@ paths:
   - "resources/views/components/layouts/rail-group.blade.php"
   - "tests/Feature/SvlErpBoardTest.php"
   - "tests/Feature/VtexBoardTest.php"
+  - "app/Support/SplitFiscal/BoardTable.php"
+  - "resources/views/split-fiscal/table.blade.php"
   - "tests/Feature/DigibeeBoardMcpTest.php"
   - "app/Mcp/Tools/Monitoring/**"
   - "app/Support/SplitFiscal/**"
@@ -77,6 +79,20 @@ don't rename them for the sake of it (old migrations call
   404 "Cliente não localizado"); a step's `accepted_when` matches a webhook's
   acknowledgement on `message`/`mensagem`. Anything else falls back to
   `ExecutionOutcome`, and an answer nothing reads stays `Unknown`.
+- **A board may declare TABLES** (`tables` in its config,
+  `App\Support\SplitFiscal\BoardTable`): one pipeline's REQUEST fields as
+  columns (dot paths into the stored, already redacted request, read at the top
+  or under a REST trigger's `body`), one execution per row, at
+  `/{board}/tables/{key}` and its CSV at `…/csv`. Since 2026-12-11 the VTEX
+  board has one, "Atualizações de preço" (`evt-send-preco-vtex`, the per-SKU
+  call `api-integra-estoque-preco` fans out). The rows are the FEED's query
+  (`SplitFiscalBoard::executions()`, every filter) narrowed to the pipeline: on
+  the board the table's button submits the feed's form to the table
+  (`formaction`), and the table page carries the same form. The CSV is every
+  row those filters select, walked by id (`lazyByIdDesc`, up to ~300 thousand),
+  semicolon-separated with a BOM like the catalog's export; a `decimal` column
+  turns the SAP's "5.900" into "5,900" on screen and in the file, since Excel in
+  PT-BR reads the point as thousands.
 - **A system off the strip** (`extra_systems`, the VTEX board's BigQuery) is
   named and drawn, but has no block on the systems strip and is not counted
   there. A lane joins its step's OWN two systems: the strip's left one on the

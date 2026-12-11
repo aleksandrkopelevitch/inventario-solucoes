@@ -44,7 +44,8 @@ const OPEN_ROUTES = [
     // The monitoring boards belong to no module: any Leo account, by decision.
     'split-fiscal.index', 'split-fiscal.board', 'split-fiscal.executions.show',
     'svl-erp.index', 'svl-erp.board', 'svl-erp.executions.show',
-    'vtex.index', 'vtex.board', 'vtex.executions.show',
+    'vtex.index', 'vtex.board', 'vtex.executions.show', 'vtex.tables.show', 'vtex.tables.export',
+    'split-fiscal.tables.show', 'split-fiscal.tables.export', 'svl-erp.tables.show', 'svl-erp.tables.export',
     // Admin screens: closed to every member by their own policies.
     'mcp-tokens.index', 'mcp-writes.index', 'people.accounts', 'attribute-options.index', 'attribute-options.options',
     'digibee-session.index', 'digibee-session.import',

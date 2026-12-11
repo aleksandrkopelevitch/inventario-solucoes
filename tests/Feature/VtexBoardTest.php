@@ -77,7 +77,10 @@ function vtexSampleSync(): SplitFiscalSync
             vtexRecord('v-stock', 'evt-send-estoque-vtex', ['SKU' => '5059525', 'warehouseId' => '1006', 'quantity' => '3.000'], ['data' => [], 'updateCount' => 1]),
         ],
         'evt-send-preco-vtex' => [
-            vtexRecord('v-price', 'evt-send-preco-vtex', ['SKU' => '5118528', 'partnerId' => '1001', 'price' => '439.900'], ['data' => [], 'updateCount' => 1]),
+            vtexRecord('v-price', 'evt-send-preco-vtex', [
+                'SKU'    => '5118528', 'partnerId' => '1001', 'price' => '439.900', 'totalCost' => '439.900 ',
+                '_delta' => ['key' => '5118528|1001', 'valor' => ['price' => '439.900', 'totalCost' => '439.900 ']],
+            ], ['data' => [], 'updateCount' => 1]),
             // An answer none of the shapes recognises: never painted green.
             vtexRecord('v-price-mute', 'evt-send-preco-vtex', ['SKU' => '5118529', 'partnerId' => '1001', 'price' => '9.900'], ['data' => []]),
         ],
@@ -205,4 +208,61 @@ it('shows the board to any account, the BigQuery lookup on its own lane', functi
     expect($content)->toContain('Cliente não localizado');
 
     $this->getJson(route('svl-erp.executions.show', vtexRow('v-bq')))->assertNotFound();
+});
+
+it('lists the price updates as a table, one field per column, under the feed\'s filters', function () {
+    $this->travelTo('2026-12-11 12:00:00');
+    vtexSampleSync();
+
+    // On the board, the table's button submits the feed's form to the table.
+    $this->actingAs(vtexMember())->get(route('vtex.index'))
+        ->assertOk()
+        ->assertSee('Atualizações de preço')
+        ->assertSee('formaction="' . route('vtex.tables.show', 'precos') . '#ultimas-execucoes"', false);
+
+    $page = $this->actingAs(vtexMember())->get(route('vtex.tables.show', 'precos'))->assertOk();
+
+    $page->assertSeeInOrder(['Data/hora', 'Situação', 'SKU', 'partnerId', 'price', 'totalCost', '_delta.key', '_delta.valor.price', '_delta.valor.totalCost'])
+        ->assertSeeInOrder(['5118528', '1001', '439,900', '439,900', '5118528|1001', '439,900', '439,900'])
+        ->assertSee('5118529')
+        // Only the price pipeline: no stock event, no batch.
+        ->assertDontSee('5059525')
+        ->assertSee('Exportar CSV')
+        ->assertSee('Ver execuções');
+
+    // The status filter narrows it like the feed: the unconfirmed one only.
+    $this->actingAs(vtexMember())->get(route('vtex.tables.show', ['table' => 'precos', 'status' => 'unknown']))
+        ->assertOk()
+        ->assertSee('5118529')
+        ->assertDontSee('5118528');
+
+    // So does the search box, on the reference.
+    $this->actingAs(vtexMember())->get(route('vtex.tables.show', ['table' => 'precos', 'reference' => 'SKU 5118528']))
+        ->assertOk()
+        ->assertSee('5118528|1001')
+        ->assertDontSee('5118529');
+});
+
+it('exports every row the filters select as CSV, for Excel in PT-BR', function () {
+    $this->travelTo('2026-12-11 12:00:00');
+    vtexSampleSync();
+
+    $response = $this->actingAs(vtexMember())->get(route('vtex.tables.export', ['table' => 'precos', 'status' => 'success']))->assertOk();
+
+    expect($response->headers->get('Content-Type'))->toContain('text/csv')
+        ->and($response->headers->get('Content-Disposition'))->toContain('precos-2026-12-11-');
+
+    $csv = $response->streamedContent();
+    $lines = explode("\n", trim(substr($csv, 3)));
+
+    expect(substr($csv, 0, 3))->toBe("\xEF\xBB\xBF")
+        ->and($lines)->toHaveCount(2)
+        ->and($lines[0])->toBe('Data/hora;Situação;SKU;partnerId;price;totalCost;_delta.key;_delta.valor.price;_delta.valor.totalCost')
+        ->and($lines[1])->toBe('"11/12/2026 08:00:00";Sucesso;5118528;1001;439,900;439,900;5118528|1001;439,900;439,900');
+});
+
+it('answers 404 for a table the board does not declare', function () {
+    $this->actingAs(vtexMember())->get(route('vtex.tables.show', 'estoque'))->assertNotFound();
+    $this->actingAs(vtexMember())->get(route('svl-erp.tables.show', 'precos'))->assertNotFound();
+    $this->actingAs(vtexMember())->get(route('split-fiscal.tables.export', 'precos'))->assertNotFound();
 });
