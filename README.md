@@ -1405,7 +1405,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   mesmas quatro ferramentas por stdio ao Claude Desktop. Os três se recusam a
   rodar em produção. Ver "Comandos".
 
-- **Split Fiscal** (`/split-fiscal`, no menu Governança): um painel visual das
+- **Split Fiscal** (`/split-fiscal`, em Governança › "Monitoramento Digibee"): um painel visual das
   cinco pipelines do Split Fiscal (`promoberp-nota-entrada`, `-retorno`,
   `promoberp-nota-servico-status`, `-retorno` e `promoberp-baixa-titulo`),
   feito para quem não sabe o que é uma pipeline: os logos do SAP, da Digibee e
@@ -1423,7 +1423,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   admin em "Compartilhar"), quem é de fora — o time do PromobERP, por exemplo.
 
   **De onde vêm os dados:** de uma cópia local (`split_fiscal_executions`), que
-  o `split-fiscal:sync` preenche **a cada 5 minutos** com a sessão Digibee do
+  o `digibee-board:sync split-fiscal` (antes `split-fiscal:sync`, que ainda funciona) preenche **a cada 5 minutos** com a sessão Digibee do
   servidor (a mesma das ferramentas de log do MCP). Uma visita ao painel nunca gasta essa
   sessão. **"Atualizar agora"** roda a mesma leitura na hora, no máximo **uma
   vez a cada 10 segundos para todo mundo** (o botão volta desabilitado com
@@ -1431,6 +1431,34 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   nova termina. Quais pipelines formam cada processo, e quem envia e quem
   recebe em cada uma, ficam em `config/split_fiscal.php`. Spec:
   `docs-and-specs/split-fiscal-dashboard.md`.
+
+- **SVL ⇄ ERP** (`/svl-erp`, em "Monitoramento Digibee"): o mesmo painel para
+  as ordens de venda que o SVL cria, altera e cancela no ERP — a chamada RFC
+  (envelope SOAP) que o SAP.Api do SVL faz pela Digibee. Quatro pipelines em
+  três processos: **Criação da ordem de venda** (`zfl-cria-ordem-vendas` e
+  `zcav-cria-ordem-vendas`, a ordem já numerada), **Status da ordem**
+  (`zfl-muda-status-ordem`) e **Cancelamento da ordem**
+  (`zfl-cancela-ordem-vendas`). Qualquer conta da Leo; sem link mágico — os
+  payloads são pedidos de clientes.
+  - **A resposta é o resultado**: não há pipeline de retorno nem "aceita,
+    confirmada depois" como no Split Fiscal. Uma recusa do ERP chega com HTTP
+    **200** e `E_RESULTADO` `NOK`, `E_ERROR` e os materiais com erro
+    (`E_T_MATNR_ERRO`) — o painel lê o envelope, então ela aparece vermelha
+    com o motivo do ERP (material sem estoque, por exemplo), não verde.
+  - **Qual ERP atendeu** sai da loja da chamada (`PARTNER_ID`): até 1999 é loja
+    Leo, no SAP; de 2000 em diante, loja parceira, na Viasoft Construshow. A
+    resposta não diz, porque a da Viasoft é convertida para o mesmo envelope.
+    Cada execução mostra o logo de quem atendeu, os cards separam os números
+    por destino e o feed ganha o filtro "Destino"; as trilhas e o bloco do topo
+    continuam "ERP".
+  - **O que não é guardado:** o endereço de entrega (`I_ZFLTB010`, aparece
+    como `[omitido]`), os cabeçalhos HTTP e as tabelas da ordem que a resposta
+    repete. O XML aparece indentado em "Ver envio e resposta".
+  - **Volume:** ~40 mil execuções por dia (`zfl-muda-status-ordem` sozinha,
+    ~30 mil), por isso guarda **7 dias** e a primeira leitura olha só as
+    últimas 24 h.
+  - A busca encontra pedido do SVL (`PURCH_NO_C`), ordem do ERP (`E_VBELN`/
+    `I_VBELN`), loja ou trecho do erro. Configuração em `config/svl_erp.php`.
 
 - **E-Commerce / VTEX** (`/vtex`, em "Monitoramento Digibee"): o mesmo painel
   para a loja virtual — pedidos, clientes, estoque e preço entre a VTEX e o SAP
