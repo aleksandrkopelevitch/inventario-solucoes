@@ -147,7 +147,7 @@ don't rename them for the sake of it (old migrations call
 `/public-split-fiscal/{token}` show the five Split Fiscal pipelines as SAP ⇄
 Digibee ⇄ PromobERP lanes, totals, an activity chart and a feed whose rows open
 the stored request and response. The spec is
-`ppr/progress/split-fiscal-dashboard.md`; what follows is what the code
+`ppr/progress/done/split-fiscal-dashboard.md`; what follows is what the code
 assumes and is easy to undo.
 
 - **Nothing on the screen reads Digibee.** Every view, poll and payload dialog

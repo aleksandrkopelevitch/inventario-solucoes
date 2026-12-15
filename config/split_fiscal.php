@@ -7,7 +7,7 @@
 |
 | The five Digibee pipelines of the Split Fiscal integration, grouped into the
 | business processes a non-technical reader recognises, and which system SENDS
-| and which RECEIVES in each. See ppr/progress/split-fiscal-dashboard.md.
+| and which RECEIVES in each. See ppr/progress/done/split-fiscal-dashboard.md.
 |
 | Confirmed against the project's own API document ("Projeto Split • APIs de
 | Integração Fiscal", 2026-12-02): the way out is SAP (CPI) → Digibee →
