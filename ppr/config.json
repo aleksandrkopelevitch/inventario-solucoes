@@ -1,5 +1,5 @@
 {
-    "command": "npx --yes github:ale-kop/ppr#v0.1.0",
+    "command": "npx --yes @alekop/ppr@0.3.0",
     "rule_targets": [
         "antigravity"
     ],
