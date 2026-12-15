@@ -1,13 +1,14 @@
 ---
 name: digibee-logs
 description: Search Digibee production (or test) execution logs for a keyword — an order id, a SKU, a CNPJ, an error text — optionally narrowed to a pipeline and a time window, collect EVERY matching execution with its whole log, and organise it into a report. Use when the user asks what happened to something in Digibee, why an integration failed, to find something in the pipeline logs, or for a report over a pipeline's executions.
-argument-hint: "<termo> [pipeline] [janela: 30m|6h|2d] [test]"
 allowed-tools: Bash(php artisan digibee:logs:*), Bash(jq:*)
 ---
 
 # Collect Digibee logs and report on them
 
-Arguments: `$ARGUMENTS`
+The request is what the user asked for: the text after the skill's name when
+they invoked it by name, otherwise their message. It usually reads like
+`<termo> [pipeline] [janela: 30m|6h|2d] [test]`.
 
 Everything here goes through `php artisan digibee:logs`, which replays the
 user's own Monitor session from this workstation and writes **already
@@ -20,9 +21,9 @@ The goal is **everything that matches**, not a sample: the user builds reports
 from it and looks for things in it. Do not pick "the interesting ones"; collect
 all of them and let the analysis decide what matters.
 
-## 1. Read the arguments
+## 1. Read the request
 
-The arguments are free text. Pull out:
+The request is free text. Pull out:
 
 - **term** — what to look for. Quoted text is one term.
 - **pipeline** — a token shaped like a pipeline name (`evt-…`, `zfl-…`, `api-…`,
@@ -66,13 +67,14 @@ Without a term, one run with neither `--message` nor `--search` (it lists the
 pipeline's executions).
 
 Files land in `storage/app/private/digibee-monitor/reports/` (git-ignored,
-owner-only). Use a Bash timeout of 10 minutes: 500 executions take ~2 minutes,
-and one run opens at most 1000.
+owner-only). Give each command up to 10 minutes before timing out: 500
+executions take ~2 minutes, and one run opens at most 1000.
 
 - **Whenever a `digibee:logs` call cannot reach Digibee** — a missing or
   expired session, a 401 or 403, a connection error, a timeout; the command
-  then ends with "sign in again first" — **stop** and ask the user to sign in:
-  `! php artisan digibee:monitor:login`. It opens a browser for their IdP
+  then ends with "sign in again first" — **stop** and ask the user to sign in
+  by running `php artisan digibee:monitor:login` themselves (in Claude Code,
+  typing `! php artisan digibee:monitor:login`). It opens a browser for their IdP
   sign-in, which only a person may do. Do not retry in a loop, do not try to
   diagnose the network first, and do not run the login yourself; once they
   say it is done, repeat the call that failed.
@@ -99,7 +101,7 @@ The file shape:
                   matched_lines[] } ] }
 ```
 
-Executions are chronological; times are local (`query.timezone`). Do not `Read`
+Executions are chronological; times are local (`query.timezone`). Do not open
 a big file whole — query it. Useful starting points:
 
 ```
