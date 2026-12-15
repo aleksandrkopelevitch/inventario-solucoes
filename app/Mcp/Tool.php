@@ -15,7 +15,7 @@ use App\Enums\AccessModule;
  * So a writing tool is shown only to an OAuth connection whose person is an
  * Editor of its module and authorized `mcp:write` (`Actor::canWrite()`), and
  * every write it makes is logged and revertible (`App\Models\McpWrite`). See
- * docs-and-specs/mcp-write-tools.md.
+ * ppr/progress/mcp-write-tools.md.
  */
 interface Tool
 {

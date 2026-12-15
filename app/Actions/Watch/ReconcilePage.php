@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Brings the board up to date with a fresh reading of one page.
- * Spec: docs-and-specs/proactive-watch.md §4.5.
+ * Spec: ppr/progress/proactive-watch.md §4.5.
  *
  * The page's facts are refreshed; the column, the owners, the labels and the
  * title stay as the board has them. A card is only said to be gone when its line

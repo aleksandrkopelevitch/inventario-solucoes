@@ -12,7 +12,7 @@ namespace App\Mcp\Support;
  * say whether these numbers refuse legitimate ones. A calibration that
  * re-implemented the arithmetic would be measuring a guard nobody runs.
  *
- * Both thresholds are starting values (docs-and-specs/mcp-write-tools.md §14):
+ * Both thresholds are starting values (ppr/progress/mcp-write-tools.md §14):
  * change them only with the calibration's output in hand.
  */
 final class ShrinkGuard

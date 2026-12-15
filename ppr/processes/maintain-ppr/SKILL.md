@@ -1,0 +1,44 @@
+---
+name: maintain-ppr
+description: "Keeping the PPR structure right: where a new rule, process or spec goes, and regenerating the map and every agent's files. Use when adding, renaming or changing anything under ppr/ or in AGENTS.md, or when php ppr/sync.php --check (PprStructureTest) fails."
+---
+
+# Maintain PPR
+
+## Which kind is it?
+
+- It describes how the code IS, and touching certain files should bring it up
+  → a rule, `ppr/rules/<name>.md`, with a `description` (one line, the
+  trigger) and `paths` (globs that resolve today). A rule with no `paths` is
+  refused: Claude Code would load it into every session.
+- It describes how we DO something that repeats → a process,
+  `ppr/processes/<name>/SKILL.md`, with `name` (equal to the folder) and a
+  `description` that says what it does AND when to use it.
+- It is one piece of work with an end → a spec, `ppr/progress/<name>.md`,
+  whose first lines carry a `Status:` line. Finished specs follow `finish-spec`.
+- It applies everywhere, always → a short line in `AGENTS.md`. Every byte
+  there is paid by every session of every agent, and Codex reads only the
+  first 32 KiB of it.
+
+## After any change
+
+Run `php ppr/sync.php`. It rewrites the map in `AGENTS.md`, the Antigravity
+copies in `.agents/rules/`, and repairs the links (`.claude/rules`,
+`.claude/skills`, `.agents/skills`). Then `php ppr/sync.php --check` must pass;
+`tests/Unit/PprStructureTest.php` runs it in the suite. Never edit a generated
+file: it says so at the top, and the next sync overwrites it.
+
+A rule longer than Antigravity loads (12,000 characters) is generated for it
+as a pointer to the canonical file instead of a copy: Antigravity truncates a
+longer file silently.
+
+## Which agent reads what
+
+| agent | entry | rules | processes |
+|---|---|---|---|
+| Claude Code | `CLAUDE.md` → `@AGENTS.md` | `.claude/rules` → `ppr/rules`, by `paths` | `.claude/skills` → `ppr/processes` |
+| Codex | `AGENTS.md` | the map in `AGENTS.md` | `.agents/skills` → `ppr/processes` |
+| Antigravity | `AGENTS.md` | `.agents/rules/` (generated, `trigger: glob`) | `.agents/skills` → `ppr/processes` |
+
+To add an agent, add its rule target to `ppr/config.json` (`rule_targets`) or
+its skills folder to `links`, run the sync, and commit what it generated.

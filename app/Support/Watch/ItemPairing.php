@@ -5,7 +5,7 @@ namespace App\Support\Watch;
 use App\Models\WatchItem;
 
 /**
- * Which card each item of a fresh reading is. Spec: docs-and-specs/proactive-watch.md §4.5.
+ * Which card each item of a fresh reading is. Spec: ppr/progress/proactive-watch.md §4.5.
  *
  * By the page's lines, never by the title, which the model words anew each time:
  * between two readings of the same text only a third of the titles were equal.

@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Something somebody has to do, on the "Acompanhamento" board.
- * Spec: docs-and-specs/proactive-watch.md §5.
+ * Spec: ppr/progress/proactive-watch.md §5.
  *
  * The page owns the facts and the board owns the work, so two writers touch a
  * row: ReconcilePage (evidence, `source_*`) and WatchBoard (column, owners,

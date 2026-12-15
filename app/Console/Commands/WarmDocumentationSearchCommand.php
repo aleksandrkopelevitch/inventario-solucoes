@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 /**
  * `documentation:search-warm` — builds every documentation search index a
  * reader can reach, so no reader pays for one (see
- * .claude/rules/docs-search-index.md).
+ * ppr/rules/docs-search-index.md).
  *
  * A cold index is built on the first search that needs it. For one caderno
  * that costs up to ~6 s (the largest measured), hidden behind the palette's

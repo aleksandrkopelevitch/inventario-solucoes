@@ -19,7 +19,7 @@ uses(LazilyRefreshDatabase::class);
 
 /*
  * What belongs on the board: work that can harm a system, not the inner work of each
- * application. Spec: docs-and-specs/proactive-watch.md §3.5. The call is the model's, so
+ * application. Spec: ppr/progress/proactive-watch.md §3.5. The call is the model's, so
  * these are about what it may not do: hide in silence, or take away what is on the board.
  */
 

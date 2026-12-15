@@ -5,7 +5,7 @@ namespace App\Enums;
 /**
  * What happens if nobody does a task, by the model's reading of the page. It decides
  * what belongs on the board: iSol follows what can harm a system, and not the inner
- * work of each application. Spec: docs-and-specs/proactive-watch.md §3.5.
+ * work of each application. Spec: ppr/progress/proactive-watch.md §3.5.
  */
 enum WatchRisk: string
 {

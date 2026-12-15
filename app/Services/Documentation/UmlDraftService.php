@@ -14,7 +14,7 @@ use Laravel\Ai\Responses\AgentResponse;
 /**
  * Proposes the JSON body of a "Diagrama UML" block — from the page, from what
  * the author asked, or as a change to the diagram already in the block.
- * Spec: docs-and-specs/done/uml-ai-generation.md.
+ * Spec: ppr/progress/done/uml-ai-generation.md.
  *
  * One call, at most one repair round, answered inside the request because one
  * person is watching one button, and nothing written: the block takes the

@@ -449,7 +449,7 @@ it('stays linear on the long blobs production payloads carry', function () {
     // character turns quadratic on (base64 would not do: its `/` breaks the
     // run every ~64 characters). Not a wall-clock bound: a 4 ms redaction
     // under a 1 s ceiling still failed once in the whole suite — this box's
-    // clock steps (`.claude/rules/testing-time.md`) and `microtime()` follows
+    // clock steps (`ppr/rules/testing-time.md`) and `microtime()` follows
     // it, where `hrtime()` is monotonic. What is asserted is GROWTH — four
     // times the text may cost at most eight times, the fastest of five
     // interleaved rounds, so a stall in one round is discarded. Measured:

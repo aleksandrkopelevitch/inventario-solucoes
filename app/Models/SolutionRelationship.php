@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * `set_solution_relationship`). One per pair, stored normalized — A is the
  * lower id, `direction` is read from A — and it wins over whatever the
  * documentation's UML diagrams say about the same pair. See the migration and
- * `.claude/rules/solution-relationships.md`.
+ * `ppr/rules/solution-relationships.md`.
  *
  * Who recorded it and who changed it last are written by `booted()`, never
  * from a payload — the same rule a documentation page follows.

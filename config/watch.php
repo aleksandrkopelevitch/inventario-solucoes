@@ -6,7 +6,7 @@
 |--------------------------------------------------------------------------
 |
 | What iSol looks for in its own cadernos: open tasks, missing owners and
-| things that expire. Spec: docs-and-specs/proactive-watch.md.
+| things that expire. Spec: ppr/progress/proactive-watch.md.
 |
 */
 

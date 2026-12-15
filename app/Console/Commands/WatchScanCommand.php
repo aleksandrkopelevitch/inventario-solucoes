@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Storage;
 /**
  * `watch:scan` reads the cadernos that changed since their last reading and
  * brings the board up to date: open tasks, missing owners, expirations
- * (docs-and-specs/proactive-watch.md §7.3). It runs daily, one page after the
+ * (ppr/progress/proactive-watch.md §7.3). It runs daily, one page after the
  * other: nobody waits for it, and the provider is asked one thing at a time.
  *
  * `--dry-run` reads every page, stores nothing and writes a Markdown report on

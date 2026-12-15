@@ -7,7 +7,7 @@ use App\Support\Fold;
 use App\Support\Watch\WatchOwners;
 
 /**
- * Reads a "Responsável" cell. Spec: docs-and-specs/proactive-watch.md §4.4.
+ * Reads a "Responsável" cell. Spec: ppr/progress/proactive-watch.md §4.4.
  *
  * People are assigned only when the cell is NOTHING BUT full names the catalog
  * knows. "X, com Y" mixes who answers with who helps, a first name may be two

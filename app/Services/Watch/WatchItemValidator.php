@@ -18,7 +18,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
 /**
- * The anti-invention guard. Spec: docs-and-specs/proactive-watch.md §4.4.
+ * The anti-invention guard. Spec: ppr/progress/proactive-watch.md §4.4.
  *
  * The evidence is the page's own lines, taken by number, so it cannot be a
  * paraphrase. Every literal must be inside that evidence and is parsed here.

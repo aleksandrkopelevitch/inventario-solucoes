@@ -16,7 +16,7 @@ use App\Support\Digibee\TenantVocabulary;
  * used to pair in its prompt: the platform docs' card (what a parameter MEANS)
  * and the tenant's own pipelines (what it is CALLED in JSON), plus the global
  * variables and account labels that exist in the tenant. See
- * `.claude/rules/digibee-knowledge-base.md` for why neither half alone is
+ * `ppr/rules/digibee-knowledge-base.md` for why neither half alone is
  * enough.
  */
 class GetDigibeeConnectorReference implements Tool

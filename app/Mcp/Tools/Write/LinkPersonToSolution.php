@@ -14,7 +14,7 @@ use App\Models\Solution;
 /**
  * Makes a person responsible for a solution in a role — or changes the role
  * when they already are. ONE link per (person, solution) is what the whole app
- * assumes (`.claude/rules/inline-edit-pattern.md`, the pivot's unique index is
+ * assumes (`ppr/rules/inline-edit-pattern.md`, the pivot's unique index is
  * wider than that on purpose), so this never adds a second row.
  *
  * Logged on the SOLUTION, as its whole `people` set: a revert re-syncs the set.
