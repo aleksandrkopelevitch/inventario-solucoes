@@ -1,5 +1,8 @@
 {
-    "rule_targets": ["antigravity"],
+    "command": "npx --yes github:ale-kop/ppr#v0.1.0",
+    "rule_targets": [
+        "antigravity"
+    ],
     "links": {
         ".claude/rules": "ppr/rules",
         ".claude/skills": "ppr/processes",
