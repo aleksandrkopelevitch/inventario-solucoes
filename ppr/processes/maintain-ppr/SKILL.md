@@ -7,8 +7,12 @@ description: "Keeping the PPR structure right: where a new rule, process or spec
 
 ## Which kind is it?
 
-- It describes how the code IS, and touching certain files should bring it up
-  → a rule, `ppr/rules/<name>.md`, with a `description` (one line, the
+- It is already said by the code, or could be said in a comment beside it
+  (what a function does, which hooks a module reads) → not a rule: a comment
+  in that file. A rule pays for every read and can drift from the code it copies.
+- It describes how the code IS in a way the code cannot say — the why, a trap,
+  a decision, which of two ways is the house's — and touching certain files
+  should bring it up → a rule, `ppr/rules/<name>.md`, with a `description` (one line, the
   trigger) and `paths` (globs that resolve today). A rule with no `paths` is
   refused: Claude Code would load it into every session. Give a glob a "/"
   (`**/*.php`, `app/*.php`) unless it names one file at the root: agents
