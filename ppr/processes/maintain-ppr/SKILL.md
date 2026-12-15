@@ -30,8 +30,10 @@ description: "Keeping the PPR structure right: where a new rule, process or spec
   or in a plugin, which is where every personal skill already lives.
 - It is one piece of work with an end → a spec, `ppr/progress/<name>.md`,
   whose first lines carry a `Status:` line starting with `draft`,
-  `in progress`, `implemented` or `done`; what follows the word says what is
-  left (`**implemented (phases 0–3); open: …**`). Finished specs follow
+  `in progress`, `on hold`, `implemented` or `done`; what follows the word
+  says what is left (`**implemented (phases 0–3); open: …**`). A spec the
+  owner paused is `on hold`: it stays in `ppr/progress/` and in the map, so
+  nobody takes it for work under way. Finished specs follow
   `finish-spec`, and the check refuses a `done` spec left outside `done/`.
 - It applies everywhere, always → a short line in `AGENTS.md`. Every byte
   there is paid by every session of every agent, and Codex reads only the
