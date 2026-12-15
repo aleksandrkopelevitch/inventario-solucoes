@@ -155,7 +155,7 @@ it('lets an admin save a page documentation', function () {
     $page = notebookPage($notebook);
 
     $this->actingAs(docsAdmin())
-        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => "# Título\n\nCorpo."])
+        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => "# Título\n\nCorpo.", 'base_version' => $page->fresh()->version()])
         ->assertOk()
         ->assertJson(['type' => 'success']);
 
@@ -171,7 +171,7 @@ it('answers a save with the page authorship alone, not cards that live on other 
     $notebook->solutions()->attach(Solution::factory()->count(2)->create());
 
     $response = $this->actingAs(docsAdmin())
-        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => 'Oi'])
+        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => 'Oi', 'base_version' => $page->fresh()->version()])
         ->assertOk();
 
     expect(collect($response->json('updatableSlots'))->pluck('id')->all())->toBe(['page-authorship-slot']);
@@ -182,7 +182,7 @@ it('forbids a viewer from saving page documentation', function () {
     $page = notebookPage($notebook);
 
     $this->actingAs(User::factory()->create()) // viewer
-        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => 'x'])
+        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => 'x', 'base_version' => $page->fresh()->version()])
         ->assertForbidden();
 
     expect($page->fresh()->documentation)->toBeNull();
@@ -686,7 +686,7 @@ it('renders a link inside a hint, and keeps it through a save', function () {
         . "{% endhint %}\n";
 
     $this->actingAs(docsAdmin())
-        ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), ['documentation' => $markdown])
+        ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), ['documentation' => $markdown, 'base_version' => $page->fresh()->version()])
         ->assertOk();
 
     expect($page->fresh()->documentation)->toContain('[runbook](https://x.leomadeiras.com.br/r)');

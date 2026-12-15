@@ -316,3 +316,11 @@ touching any of it:
   (`App\Mcp\Support\ReadableNotebooks`, which replaced `PublishedNotebooks`),
   each marked `"published": false`. Everybody else keeps the published-only
   rule above, and the not-found sentence stays one sentence for all.
+- **Known limits, to watch rather than build.** Only Claude.ai has been seen
+  requesting both scopes (`mcp` and `mcp:write`) on its own; ChatGPT and
+  Gemini are untested. If one of them asks for `mcp` alone, its people cannot
+  write, and the fallback is the per-person switch "Permitir edição pelo MCP"
+  on `/mcp/connect` (`ppr/progress/mcp-write-tools.md` §3). And a page body is
+  written whole: if the loss guards often refuse legitimate edits, the answer
+  is partial edits (`old_text`/`new_text`, left out of v1), not looser
+  guards.

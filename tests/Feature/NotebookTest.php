@@ -328,7 +328,7 @@ it('saves a page documentation and shows the read-only render to a viewer', func
     $page = DocumentationPage::factory()->for($notebook)->create();
 
     $this->actingAs(notebookAdmin())
-        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => '# Doc do caderno'])
+        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => '# Doc do caderno', 'base_version' => $page->fresh()->version()])
         ->assertOk()
         ->assertJson(['type' => 'success']);
 
@@ -577,7 +577,7 @@ it('records who created a page and who saved it last', function () {
         ->and($page->updated_by_id)->toBe($author->id);
 
     $this->actingAs($reviewer)
-        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => '# Revisado'])
+        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => '# Revisado', 'base_version' => $page->fresh()->version()])
         ->assertOk();
 
     $page->refresh();
@@ -593,7 +593,7 @@ it('does not name somebody whose save changed nothing', function () {
     $page = DocumentationPage::factory()->for($notebook)->create(['documentation' => '# Igual']);
 
     $this->actingAs(notebookEditor())
-        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => '# Igual'])
+        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => '# Igual', 'base_version' => $page->fresh()->version()])
         ->assertOk();
 
     expect($page->fresh()->updated_by_id)->toBe($author->id);
@@ -619,7 +619,7 @@ it('answers a save with the rail\'s authorship naming who just saved', function 
     $editor = User::factory()->editor()->create(['name' => 'Joana Revisora']);
 
     $response = $this->actingAs($editor)
-        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => '# Novo'])
+        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => '# Novo', 'base_version' => $page->fresh()->version()])
         ->assertOk();
 
     $slot = collect($response->json('updatableSlots'))->firstWhere('id', 'page-authorship-slot');

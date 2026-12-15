@@ -78,9 +78,9 @@ own saves (two saves based on one version would conflict with each other), and
 on a 409 stops autosaving with "Conflito — recarregue a página", leaving the
 person's text on screen to copy. The TITLE is not part of the version, on
 purpose: the rail renames the page from the same tab, and a version that moved
-with it would make that tab conflict with itself. `base_version` is nullable
-only for tabs opened before this shipped; making it required is a pending
-follow-up.
+with it would make that tab conflict with itself. `base_version` is required
+(since 2026-12-15): a save without it is a 422 and changes nothing, because a
+writer that does not say what it read could overwrite what was written since.
 
 ### Cadernos — a Notebook is the one container, and it documents 0..N Solutions
 
