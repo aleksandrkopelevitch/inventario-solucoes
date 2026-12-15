@@ -84,8 +84,9 @@ that code cannot say about itself (the why, the traps, the decisions), never a
 second description of it. Claude Code loads a rule by itself when a file it
 covers is read or edited (`.claude/rules` links to `ppr/rules`), and Antigravity
 from the copies in `.agents/rules/` — so in those, do not open rules ahead of
-time. Codex does not: open a rule from the map below for a file you are about
-to change. Read a process when you are about to do it, and a spec when someone
+time; creating a file loads none, so read one beside it first. Codex does not
+load rules: open one from the map below for a file you are about to change or
+create. Read a process when you are about to do it, and a spec when someone
 asks about that work. The map is generated from each file's own frontmatter.
 
 <!-- ppr:map:start -->
@@ -213,30 +214,8 @@ public function proposals(): HasMany
 }
 ```
 
-- Use local scopes for reusable query constraints:
-
-```php
-public function scopeActive(Builder $query): void
-{
-    $query->where('status', 'active');
-}
-```
-
-- Avoid N+1: always eager load with `with()`, constrain to needed columns only:
-
-```php
-Proposal::with(['user:id,name', 'analysis:id,proposal_id,score'])->get();
-```
-
-- Use subquery selects and dynamic relationships for advanced queries instead of loading extra models
-- Prefer `cursor()` for memory-efficient iteration over large datasets; use `lazyById()` for chunked processing; `lazy()` only for non-keyed sets
-
-## DB Performance
-
-- Eager load relationships — never lazy load in loops
-- Constrain eager loads to only the columns actually needed
-- Use `cursor()` / `lazyById()` for large result sets instead of `get()`
-- Index foreign keys; use `constrained()` on migrations
+- Avoid N+1: always eager load with `with()`, constrained to the columns needed
+  (`with(['user:id,name'])`) — never lazy load in a loop
 
 ## Migrations
 
@@ -244,16 +223,6 @@ Proposal::with(['user:id,name', 'analysis:id,proposal_id,score'])->get();
 - Use `$table->foreignId('user_id')->constrained()` — never raw integer + separate index
 - Never modify a migration that has already been deployed/run in production
 - One migration = one concern
-
-## Routing
-
-- Implicit route model binding always preferred over manual `findOrFail()`
-- Use scoped bindings for nested resources:
-
-```php
-Route::get('/proposals/{proposal}/analyses/{analysis}', ...)
-    ->scopeBindings();
-```
 
 ## Security
 
@@ -284,13 +253,6 @@ class StoreProposalRequest extends FormRequest
 'email' => 'required|email|unique:users'
 ```
 
-## Caching
-
-- Use `Cache::remember()` for standard TTL caching
-- Use `Cache::flexible()` for stale-while-revalidate patterns (serve stale, refresh in background)
-- Use `Cache::memo()` for per-request in-memory caching of repeated identical calls
-- Never cache inside a loop — cache the full result set, then iterate
-
 ## Queue & Jobs
 
 - `retry_after` in `config/queue.php` must always be greater than the job's `$timeout`
@@ -309,8 +271,6 @@ public function backoff(): array
 
 ## Events & Notifications
 
-- Use event discovery (auto-discovery via `EventServiceProvider`) instead of manually mapping listeners
-- Run `php artisan event:cache` in production
 - Implement `ShouldDispatchAfterCommit` on events dispatched inside transactions
 - Queue notifications — never send synchronously in a request cycle
 
@@ -323,16 +283,13 @@ public function backoff(): array
 ## HTTP Client
 
 - Always set explicit timeouts, and call an external API through its own
-  macro client registered in `AppServiceProvider::boot()` — the precedent and
-  the traps are in `ppr/rules/http-clients.md`. LLM calls never go through
-  `Http::`: they use the `laravel/ai` package (`DocumentationAgent::ask()`).
+  macro client registered in `AppServiceProvider::boot()`; LLM calls use
+  `laravel/ai`, never `Http::` — the precedent and the traps are in
+  `ppr/rules/http-clients.md`.
 
 ## Scheduling
 
 - Always use `withoutOverlapping()` on commands that may run longer than the interval
-- Use `onOneServer()` for multi-server deployments
-- Use `runInBackground()` for non-blocking tasks
-- Group related scheduled tasks with Schedule Groups
 - In production a scheduled command runs as `www-data`, never root:
   `ppr/rules/deploy-and-scheduling.md`.
 
@@ -345,12 +302,6 @@ public function backoff(): array
 - Custom error PAGES live in `resources/views/errors/{status}.blade.php` (403, 404). They are deliberately self-contained (own `<html>`, no `x-layouts.layout`): the app shell renders a sidebar with `auth()->user()`, and a 404 also serves the one unauthenticated surface in the app — an expired public-documentation magic link
 - Flash messages (`->with('error'|'status', …)` on a redirect) surface as a Toast, rendered by `x-layouts.toast` — the one Toast shell every layout includes (main, auth, both public ones), with `x-layouts.alert-modal` beside it in the main and auth layouts. Nothing read them at all before that existed, so `back()->with('error', …)` used to be written and silently dropped
 
-## Collections
-
-- Use higher-order messages where readable: `$proposals->each->analyze()`
-- Prefer `cursor()` over `get()` for large Eloquent collections
-- Use `->toQuery()` to convert a collection back to a query builder when needed
-
 ## Blade Views
 
 - Use `$attributes->merge()` on all custom components to pass through HTML attributes
@@ -360,26 +311,10 @@ public function backoff(): array
 ## Testing
 
 - Use `LazilyRefreshDatabase` instead of `RefreshDatabase` (faster)
-- Use model assertions:
-
-```php
-$this->assertModelExists($proposal);
-$this->assertModelMissing($deletedProposal);
-```
-
-- Use factory states for readable test setup:
-
-```php
-Proposal::factory()->analyzed()->forUser($user)->create();
-```
-
-- Use `Exceptions::fake()` to assert exceptions were thrown without crashing the test
 
 ## Style
 
 - Use Laravel helpers over facades where shorter: `auth()`, `request()`, `now()`, `rescue()`
-- Follow Laravel naming conventions: `StoreProposalRequest`, `ProposalPolicy`, `AnalysisSeeder`
-- Prefer readable, expressive syntax over clever one-liners
 
 ---
 

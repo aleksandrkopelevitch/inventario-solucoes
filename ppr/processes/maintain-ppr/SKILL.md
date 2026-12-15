@@ -17,6 +17,10 @@ description: "Keeping the PPR structure right: where a new rule, process or spec
   refused: Claude Code would load it into every session. Give a glob a "/"
   (`**/*.php`, `app/*.php`) unless it names one file at the root: agents
   disagree on what a glob without one matches, and the check says when.
+  Claude Code loads a rule when a covered file is READ, never when one is
+  created (tested 2026-12-15 with a canary rule): a rule about making a new
+  file of a kind reaches a session that looked at the folder first, which
+  sessions usually do, but not one that writes blind.
 - It describes how we DO something that repeats → a process,
   `ppr/processes/<name>/SKILL.md`, with `name` (equal to the folder) and a
   `description` that says what it does AND when to use it. Every agent

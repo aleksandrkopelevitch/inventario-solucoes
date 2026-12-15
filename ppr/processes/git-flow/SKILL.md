@@ -10,8 +10,9 @@ description: "How a finished change ships here: a branch from main, the rules an
 2. Before committing, look at what the change taught or broke, so the guidance
    ships in the same commit as the code it describes:
    - a rule whose `paths` cover a file you changed, and that the change now
-     contradicts → correct the rule. Claude Code and Antigravity already have
-     it in context from reading the file; Codex finds it in the map;
+     contradicts → correct the rule. Claude Code and Antigravity have it in
+     context if they read the file; a file you CREATED loads no rule, so look
+     its folder up in the map, as Codex always does;
    - a trap, an incident or a decision of the owner that came up during the
      work and that the code cannot say → add it to the rule covering those
      files (or a new rule, per `maintain-ppr`), dated, and for a decision in
