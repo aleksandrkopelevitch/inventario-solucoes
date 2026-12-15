@@ -93,7 +93,7 @@ it('lets an editor create a caderno and write a page', function () {
     $page = $notebook->pages()->sole();
 
     $this->actingAs(writer())
-        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => '# Conteúdo'])
+        ->patchJson(route('notebooks.pages.update', [$notebook, $page]), ['documentation' => '# Conteúdo', 'base_version' => $page->fresh()->version()])
         ->assertOk();
 
     expect($page->fresh()->documentation)->toContain('# Conteúdo');

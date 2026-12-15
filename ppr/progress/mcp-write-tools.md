@@ -1,6 +1,6 @@
 # MCP — write tools (catalog and cadernos)
 
-Status: **implemented (phases 0–3; phase 0 run on Claude.ai only)** · revision 3 · 2026-11-17 · history in §15, implementation notes in §16
+Status: **implemented (phases 0–3); open: the shrink calibration, in production** · revision 3 · 2026-11-17 · history in §15, implementation notes in §16
 
 Today `POST /mcp` only reads. This spec adds tools that create and edit:
 
@@ -536,8 +536,6 @@ public function query(Actor $actor): Builder
 
 ## 14. Open questions
 
-- **Phase 0 results.** Answered for Claude.ai (§16). ChatGPT and Gemini are
-  still untested.
 - **The shrink threshold has NOT been calibrated yet.** §12 asked for it
   before phase 2 shipped; it shipped with the starting values (60%, 2,000
   characters) because the development database holds no corpus. The tool to
@@ -547,10 +545,12 @@ public function query(Actor $actor): Builder
   rewrite and `applied_at` says whether a person accepted it. An applied draft
   the guard would refuse is a false positive. Run it in production and set the
   numbers from its output.
-- **Whether `old_text`/`new_text` returns**, if the guards trip often on
-  legitimate edits.
-- **Making `base_version` required**, once no tab opened before 2026-11-17 can
-  still be saving.
+
+Settled on 2026-12-15: `base_version` is required (§17). ChatGPT and Gemini
+being untested, and whether `old_text`/`new_text` returns, are not work this
+spec can finish: both moved to `ppr/rules/mcp-server.md` ("Known limits").
+What still keeps the spec open is the calibration above, which runs in
+production.
 
 ## 15. Revision history
 
@@ -641,6 +641,7 @@ What the code does where it differs from, or adds to, the sections above.
 | 2026-11-17 | `1861403` (`fix/mcp-writes-filters`) | the write log's filters laid out in a row; phase 0's Claude.ai result recorded here |
 | 2026-11-24 | `feat/uml-diagrams-mcp` | `{% uml %}` (eight UML types drawn by `docs-uml.js`, fullscreen, the editor's "Diagrama UML" block), scenes and diagrams validated on `create_page`/`update_page`, `uml:{title}` as a confirmable loss, and `get_code_documentation_guide` — the playbook for documenting a code base into a caderno |
 | 2026-11-17 | `feat/shrink-guard-calibration` | `mcp:calibrate-shrink-guard` (read-only) and `ShrinkGuard`, the shrink rule extracted so the tool and the calibration run the same arithmetic. The thresholds are unchanged until its production output is read |
+| 2026-12-15 | `feat/require-base-version` | `base_version` required on the editor's save (`SaveDocumentationRequest`): a save without it is a 422 and changes nothing. ChatGPT/Gemini and `old_text`/`new_text` moved to `ppr/rules/mcp-server.md` as known limits |
 
 The first deploy of `7f54b3f` shipped the previous commit: the merge had not
 been pushed, and Envoy deploys `origin/main`. Pushing `main` is part of the
@@ -650,8 +651,7 @@ Two independent reviews ran, one after phase 1 and one after phase 2; every
 finding they confirmed was fixed before the merge and is covered by a test
 (listed in §16).
 
-**Still open** (§14): ChatGPT and Gemini, the shrink calibration,
-`base_version` required. **Out of scope** (§10): deleting, moving a page to
+**Still open** (§14): the shrink calibration, in production. **Out of scope** (§10): deleting, moving a page to
 another caderno, publishing, uploads (except a record's picture), a person's contacts, topology
 diagrams (inline UML diagrams ARE writable, in the body; scenes were until their retirement on 2026-12-03), partial body edits.
 

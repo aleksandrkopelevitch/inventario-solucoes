@@ -115,7 +115,7 @@ trait EditsDocumentation
         ['secretIds' => $secretIds, 'version' => $version] = app(SavePageContent::class)->handle(
             $page,
             $request->validated()['documentation'] ?? null,
-            $request->validated()['base_version'] ?? null,
+            $request->validated()['base_version'],
         );
 
         return response()->json([

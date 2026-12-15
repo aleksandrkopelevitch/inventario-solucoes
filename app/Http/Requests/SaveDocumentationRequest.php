@@ -22,10 +22,10 @@ class SaveDocumentationRequest extends FormRequest
             'documentation' => ['nullable', 'string', 'max:500000'],
             // The page version the editor's text is based on
             // (DocumentationPage::version()); a stale one is a 409
-            // (SavePageContent). Nullable because a tab opened before this
-            // shipped has none — making it required is a follow-up once those
-            // tabs are gone (ppr/progress/mcp-write-tools.md §14).
-            'base_version' => ['nullable', 'string', 'size:32'],
+            // (SavePageContent). Required since 2026-12-15: a save that does
+            // not say what it read could overwrite what the MCP or another
+            // tab wrote since, which is the one thing the version prevents.
+            'base_version' => ['required', 'string', 'size:32'],
         ];
     }
 }

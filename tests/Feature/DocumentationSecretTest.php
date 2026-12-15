@@ -186,6 +186,7 @@ it('keeps a protected value protected across a save from inside inline code', fu
     $this->actingAs(secretUser(UserRole::Admin))
         ->patchJson(route('notebooks.pages.update', [$notebook, $page]), [
             'documentation' => "Header: `[[SECRET-{$id}]]`\n",
+            'base_version'  => $page->fresh()->version(),
         ])
         ->assertOk();
 
@@ -345,6 +346,7 @@ it('reveals the value a reader clicked even after somebody added one above it', 
     $this->actingAs(secretUser(UserRole::Admin))
         ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), [
             'documentation' => "Topo: {% secret %}valor-novo{% endsecret %}\n\n" . SecretText::mask($page->documentation),
+            'base_version'  => $page->fresh()->version(),
         ])
         ->assertOk();
 
@@ -526,6 +528,7 @@ it('puts the real values back when an editor saves the masked text', function ()
         ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), [
             // What the editor round-trips: markers, plus a real edit around them.
             'documentation' => str_replace('para QAS', 'para o ambiente QAS', $masked),
+            'base_version'  => $page->fresh()->version(),
         ])
         ->assertOk();
 
@@ -544,6 +547,7 @@ it('lets whoever is editing replace a protected value by typing over its marker'
     $this->actingAs(secretUser(UserRole::Admin))
         ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), [
             'documentation' => "x {% secret %}novo-valor{% endsecret %} y {% secret %}[[SECRET-{$second}]]{% endsecret %}",
+            'base_version'  => $page->fresh()->version(),
         ])
         ->assertOk();
 
@@ -601,6 +605,7 @@ it('keeps every value in place across the saves of one editing session', functio
         $this->actingAs($admin)
             ->patchJson(route('notebooks.pages.update', [$notebook, $page]), [
                 'documentation' => $editor . "\n\nedição {$save}",
+                'base_version'  => $page->fresh()->version(),
             ])
             ->assertOk();
 
@@ -618,7 +623,7 @@ it('answers a save with the id each value went under, so the editor can hold mar
     $editor = "Novo: {% secret %}tok-novo{% endsecret %}\n\n" . SecretText::mask($page->documentation);
 
     $ids = $this->actingAs($admin)
-        ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), ['documentation' => $editor])
+        ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), ['documentation' => $editor, 'base_version' => $page->fresh()->version()])
         ->assertOk()
         ->json('secretIds');
 
@@ -634,7 +639,7 @@ it('answers a save with the id each value went under, so the editor can hold mar
     $adopted = str_replace('{% secret %}tok-novo{% endsecret %}', "{% secret %}[[SECRET-{$ids[0]}]]{% endsecret %}", $editor);
 
     $this->actingAs($admin)
-        ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), ['documentation' => $adopted])
+        ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), ['documentation' => $adopted, 'base_version' => $page->fresh()->version()])
         ->assertOk()
         ->assertJson(['secretIds' => $ids]);
 
@@ -651,6 +656,7 @@ it('never derives an id from the value — a typed guess says nothing about a st
     $ids = $this->actingAs(User::factory()->editor()->create())
         ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), [
             'documentation' => SecretText::mask($page->documentation) . "\n\n{$guess} {$guess}",
+            'base_version'  => $page->fresh()->version(),
         ])
         ->assertOk()
         ->json('secretIds');
@@ -668,6 +674,7 @@ it('ignores an id the client posts', function () {
     $this->actingAs(User::factory()->editor()->create())
         ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), [
             'documentation' => "{% secret id=\"{$first}\" %}outro-valor{% endsecret %} {% secret %}[[SECRET-{$second}]]{% endsecret %}",
+            'base_version'  => $page->fresh()->version(),
         ])
         ->assertOk();
 

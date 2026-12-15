@@ -316,10 +316,13 @@ it('refuses an editor save based on an older version with a 409, and answers the
 
     expect($page->refresh()->documentation)->toBe('Texto do chat');
 
-    // A tab opened before this shipped sends no version, and still saves.
+    // A save that does not say what it read is refused, and changes nothing:
+    // without a version it could overwrite what the MCP wrote since.
     $this->actingAs($editor, 'web')
-        ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), ['documentation' => 'Aba antiga'])
-        ->assertOk();
+        ->patchJson(route('notebooks.pages.update', [$page->notebook, $page]), ['documentation' => 'Sem versão'])
+        ->assertUnprocessable();
+
+    expect($page->refresh()->documentation)->toBe('Texto do chat');
 });
 
 it('renders the version into the editor', function () {
