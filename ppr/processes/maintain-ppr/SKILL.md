@@ -29,7 +29,10 @@ description: "Keeping the PPR structure right: where a new rule, process or spec
   goes in that agent's own user folder (for Claude Code, `~/.claude/skills`)
   or in a plugin, which is where every personal skill already lives.
 - It is one piece of work with an end → a spec, `ppr/progress/<name>.md`,
-  whose first lines carry a `Status:` line. Finished specs follow `finish-spec`.
+  whose first lines carry a `Status:` line starting with `draft`,
+  `in progress`, `implemented` or `done`; what follows the word says what is
+  left (`**implemented (phases 0–3); open: …**`). Finished specs follow
+  `finish-spec`, and the check refuses a `done` spec left outside `done/`.
 - It applies everywhere, always → a short line in `AGENTS.md`. Every byte
   there is paid by every session of every agent, and Codex reads only the
   first 32 KiB of it.
@@ -37,14 +40,15 @@ description: "Keeping the PPR structure right: where a new rule, process or spec
 ## After any change
 
 Run the sync: the `command` in `ppr/config.json` followed by `sync` — the
-[ppr](https://github.com/ale-kop/ppr) tool, pinned to a tag. With `PPR_BIN`
+[ppr](https://github.com/ale-kop/ppr) tool (`@alekop/ppr` on npm), pinned to a
+version. With `PPR_BIN`
 set to a clone's `bin/ppr.js`, `node "$PPR_BIN" sync` does the same without
 the network. It rewrites the map in `AGENTS.md`, the Antigravity copies in
 `.agents/rules/`, and repairs the links (`.claude/rules`, `.claude/skills`,
 `.agents/skills`). Then the same command with `check` must pass;
 `tests/Unit/PprStructureTest.php` runs it in the suite. Never edit a generated
 file: it says so at the top, and the next sync overwrites it. To move to a new
-version of the tool, change the tag in `command`, sync, and commit what
+version of the tool, change the version in `command`, sync, and commit what
 changed.
 
 A rule longer than Antigravity loads (12,000 characters) is generated for it

@@ -7,7 +7,7 @@
 | resolves to no file, a generated copy older than its rule, a broken link, a
 | skill whose name is not its folder. See ppr/processes/maintain-ppr.
 |
-| The tool is the `command` in ppr/config.json (npx, pinned to a tag), or a
+| The tool is the `command` in ppr/config.json (npx, pinned to a version), or a
 | local clone when PPR_BIN points at its bin/ppr.js — same check, no network.
 */
 
