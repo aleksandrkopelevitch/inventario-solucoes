@@ -1,6 +1,6 @@
 ---
 name: maintain-ppr
-description: "Keeping the PPR structure right: where a new rule, process or spec goes, and regenerating the map and every agent's files. Use when adding, renaming or changing anything under ppr/ or in AGENTS.md, or when php ppr/sync.php --check (PprStructureTest) fails."
+description: "Keeping the PPR structure right: where a new rule, process or spec goes, and regenerating the map and every agent's files. Use when adding, renaming or changing anything under ppr/ or in AGENTS.md, or when the PPR check (PprStructureTest) fails."
 ---
 
 # Maintain PPR
