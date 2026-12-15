@@ -20,7 +20,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * What the watch has to say by mail. Spec: docs-and-specs/proactive-watch.md §7.2.
+ * What the watch has to say by mail. Spec: ppr/progress/proactive-watch.md §7.2.
  *
  * Daily: only what is new, or nothing at all. Weekly: the numbers, the dates, what
  * has no owner and what stopped. No list is longer than LIMIT; the board has the rest.

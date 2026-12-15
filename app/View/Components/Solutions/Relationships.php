@@ -23,7 +23,7 @@ use Illuminate\View\Component;
  * record then overrides the documentation ("ajustado manualmente"). A pair
  * known only through an integration platform carries it ("via SAP CPI").
  *
- * Edited inline (`.claude/rules/inline-edit-pattern.md`) by a catalog Editor:
+ * Edited inline (`ppr/rules/inline-edit-pattern.md`) by a catalog Editor:
  * "+ Adicionar interconexão" records one; the pencil on a manual row corrects
  * its counterpart and direction; the pencil on a documented row records the
  * override (direction only — the counterpart is what the diagram says); the ✕

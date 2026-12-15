@@ -35,7 +35,7 @@ use Illuminate\Http\RedirectResponse;
 
 /**
  * "Acompanhamento": what the cadernos leave to be done, and who does it.
- * Spec: docs-and-specs/proactive-watch.md §8. Every change goes through
+ * Spec: ppr/progress/proactive-watch.md §8. Every change goes through
  * WatchBoard, which writes the item's history.
  */
 class WatchController extends Controller

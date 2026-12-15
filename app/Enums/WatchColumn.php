@@ -4,7 +4,7 @@ namespace App\Enums;
 
 /**
  * Where the work on an item is. Fixed: the schedule and the reconciliation move
- * items between these. Spec: docs-and-specs/proactive-watch.md §8.1.
+ * items between these. Spec: ppr/progress/proactive-watch.md §8.1.
  */
 enum WatchColumn: string
 {

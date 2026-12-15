@@ -13,7 +13,7 @@ use App\Models\DocumentationPage;
  *
  * Only `"solution": "<old>"` inside a `{% uml %}` block is touched, by regex.
  * The JSON is never decoded and re-encoded: the author's JSON is stored
- * verbatim (.claude/rules/doc-uml.md), and a re-encode would reformat every
+ * verbatim (ppr/rules/doc-uml.md), and a re-encode would reformat every
  * diagram it touched. Saved through the model, so the links re-sync and the
  * page records who renamed it.
  */

@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use App\Actions\Watch\SendWatchDigest;
 use Illuminate\Console\Command;
 
-/** `watch:notify` mails what the watch has to say (docs-and-specs/proactive-watch.md §7.2). */
+/** `watch:notify` mails what the watch has to say (ppr/progress/proactive-watch.md §7.2). */
 class WatchNotifyCommand extends Command
 {
     protected $signature = 'watch:notify {--weekly : Send the weekly summary now, even if this week already had one}';

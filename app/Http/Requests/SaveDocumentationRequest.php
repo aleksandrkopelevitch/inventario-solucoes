@@ -24,7 +24,7 @@ class SaveDocumentationRequest extends FormRequest
             // (DocumentationPage::version()); a stale one is a 409
             // (SavePageContent). Nullable because a tab opened before this
             // shipped has none — making it required is a follow-up once those
-            // tabs are gone (docs-and-specs/mcp-write-tools.md §14).
+            // tabs are gone (ppr/progress/mcp-write-tools.md §14).
             'base_version' => ['nullable', 'string', 'size:32'],
         ];
     }

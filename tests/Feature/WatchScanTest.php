@@ -24,7 +24,7 @@ uses(LazilyRefreshDatabase::class);
 
 /*
  * How the proactive watch READS a page, and `watch:scan --dry-run`, which reports
- * it and stores nothing. What it does to the board: WatchBoardTest. Spec: docs-and-specs/proactive-watch.md.
+ * it and stores nothing. What it does to the board: WatchBoardTest. Spec: ppr/progress/proactive-watch.md.
  *
  * The model is a double here, so these tests say what happens to an answer,
  * never that the model gives the right one. That is what the dry run is for.

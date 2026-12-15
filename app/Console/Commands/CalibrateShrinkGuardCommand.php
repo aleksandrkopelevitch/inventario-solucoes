@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
 /**
  * Replays `update_page`'s shrink guard (App\Mcp\Support\ShrinkGuard) over
  * rewrites that really happened, to say whether its thresholds refuse
- * legitimate ones — the calibration docs-and-specs/mcp-write-tools.md §12 asks
+ * legitimate ones — the calibration ppr/progress/mcp-write-tools.md §12 asks
  * for before the numbers are trusted.
  *
  * The evidence is the Assiste IA's history: every assistant reply with a

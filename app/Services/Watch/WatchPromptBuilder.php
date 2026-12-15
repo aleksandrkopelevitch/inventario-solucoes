@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
 /**
- * The extraction prompt. Spec: docs-and-specs/proactive-watch.md §4.3.
+ * The extraction prompt. Spec: ppr/progress/proactive-watch.md §4.3.
  *
  * The model CITES, it does not write: evidence, impact and instructions are
  * line numbers, and PHP takes the text from the page. The few literals it does

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * "Isso não é tarefa", taught by a person. Spec: docs-and-specs/proactive-watch.md §4.6.
+ * "Isso não é tarefa", taught by a person. Spec: ppr/progress/proactive-watch.md §4.6.
  *
  * It covers one kind only, so what was taught about tasks never hides an expiration.
  */

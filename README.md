@@ -27,7 +27,7 @@ vira um relacionamento, com o sentido da chamada e a página onde está
 documentado. Até 2026-11-27 isso vinha de um editor gráfico de topologia
 (`/diagrams`); os 11 desenhos que existiam foram convertidos em blocos UML nos
 cadernos correspondentes e o editor foi removido. Detalhes em
-`docs-and-specs/done/solution-relationships-from-uml.md`.
+`ppr/progress/done/solution-relationships-from-uml.md`.
 
 A documentação em si mora em **Cadernos** (`Notebook`, à la *Space* do GitBook),
 e cada caderno se relaciona com **0..N soluções**: uma solução não tem páginas
@@ -259,7 +259,7 @@ novidade. Os destinatários ficam em `WATCH_MAIL_TO`, separados por vírgula; va
 envia nada. Os cadernos lidos são escolhidos na aba "Cadernos acompanhados". O relatório da
 simulação fica em `storage/app/private/watch/`. Se parar no meio, rode de novo: o que o
 modelo já respondeu fica guardado por 7 dias (`--fresh` ignora isso). Em produção, com
-`sudo -u www-data`. Spec: `docs-and-specs/proactive-watch.md`.
+`sudo -u www-data`. Spec: `ppr/progress/proactive-watch.md`.
 
 **Logs da Digibee na máquina do dev.** Com a sessão Digibee da própria pessoa,
 nunca no servidor (os três recusam rodar em produção; lá a leitura é pelas
@@ -374,7 +374,7 @@ todas as contas, qualquer que seja o nível.
 Os níveis são editados por um administrador em **Pessoas → Quem tem acesso** e
 no card **Acesso** de cada pessoa. As policies decidem por
 `$user->canEdit(AccessModule::…)` e `$user->isAdmin()` — nunca comparando o
-enum ou o JSON diretamente. Detalhes em `.claude/rules/roles-and-policies.md`.
+enum ou o JSON diretamente. Detalhes em `ppr/rules/roles-and-policies.md`.
 
 Não existe self-registration: toda conta é criada por um admin, que envia um
 convite por e-mail (`UserController::store`); a pessoa convidada define a
@@ -1349,7 +1349,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   409 —, nada é sobrescrito; e um texto que perderia um valor protegido, um
   diagrama UML, um arquivo ou boa parte da página é recusado até a chamada
   repetir exatamente o que se perde. Especificação e as três rodadas de revisão
-  em `docs-and-specs/mcp-write-tools.md`.
+  em `ppr/progress/mcp-write-tools.md`.
 
   Um PROGRAMA sem navegador — um script, um job de CI, um agente — continua com
   o **bearer token**, que um admin cria e apaga em `/mcp-tokens`. O token aparece
@@ -1430,7 +1430,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   contagem regressiva). A tela aberta se atualiza sozinha quando uma leitura
   nova termina. Quais pipelines formam cada processo, e quem envia e quem
   recebe em cada uma, ficam em `config/split_fiscal.php`. Spec:
-  `docs-and-specs/split-fiscal-dashboard.md`.
+  `ppr/progress/split-fiscal-dashboard.md`.
 
 - **SVL ⇄ ERP** (`/svl-erp`, em "Monitoramento Digibee"): o mesmo painel para
   as ordens de venda que o SVL cria, altera e cancela no ERP — a chamada RFC
@@ -1507,7 +1507,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   por um rótulo igual ao nome dela, e o índice `uml_solution_links` é
   reconstruído a cada gravação da página. A inferência "via" plataforma roda na
   LEITURA, dentro de um diagrama só, então mudar a categoria de uma solução muda
-  a resposta na hora. Ver `.claude/rules/solution-relationships.md`.
+  a resposta na hora. Ver `ppr/rules/solution-relationships.md`.
 - **Um valor protegido tem UMA porta.** O `GitbookRenderer` não tem flag de
   "mostra mesmo assim": o texto puro sai por `RevealPageSecret` e por mais nada,
   o que dá a essa feature um comportamento só para auditar em vez de um público

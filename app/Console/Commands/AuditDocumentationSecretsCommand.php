@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 /**
  * `documentation:secrets-audit` — lists the pages whose protected values show
  * the marks of the ORDINAL bug (fixed 2026-10-16, see
- * .claude/rules/docs-secrets.md). Read-only, and it never prints a value.
+ * ppr/rules/docs-secrets.md). Read-only, and it never prints a value.
  *
  * From the feature's first deploy (shipped 2026-08-31) until that fix, a value
  * was addressed by its position. An editing session that added, deleted or

@@ -11,7 +11,7 @@ use Spatie\Image\Image;
  * The plain uploads on the `public` disk — a solution's or company's logo, a
  * person's photo, a hosting group's picture — and the THUMBNAIL each one gets.
  *
- * These are not MediaLibrary (see `.claude/rules/media-and-uploads.md`): a
+ * These are not MediaLibrary (see `ppr/rules/media-and-uploads.md`): a
  * path in a column, a file nginx serves straight from `public/storage`. What
  * they lacked was a size: a logo is uploaded at whatever the vendor's site
  * had — 1356×665 and 178 KB was a real one — and drawn at 32 px in a list of

@@ -18,7 +18,7 @@
 // block holds a diagram of its own and something was typed — as a CHANGE to
 // it. The answer REPLACES the JSON, so the previous one is kept for
 // "Desfazer" (a tool's data has no Editor.js undo). Spec:
-// docs-and-specs/done/uml-ai-generation.md. The JSON is the source of truth on purpose: it is what a
+// ppr/progress/done/uml-ai-generation.md. The JSON is the source of truth on purpose: it is what a
 // model writes through the MCP server, and one notation edited by both is the
 // only way the two never drift. The SERVER is the judge of a valid diagram
 // (App\Support\Documentation\UmlDiagram), and the block ASKS it
@@ -31,7 +31,7 @@
 // would never notice it — each field calls `dispatchChange()`. The preview,
 // the status line, the "Gerar com IA" row and its note repaint for reasons
 // that are not edits (a check answering, "Gerando…"), so each is
-// `data-mutation-free` (see .claude/rules/css-and-docs-rendering.md): a
+// `data-mutation-free` (see ppr/rules/css-and-docs-rendering.md): a
 // generation that failed must not leave the page "Não salvo".
 
 import {mountUml} from '../docs-uml'

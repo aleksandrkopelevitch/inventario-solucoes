@@ -23,7 +23,7 @@ use Laravel\Ai\Responses\Data\Usage;
 uses(LazilyRefreshDatabase::class);
 
 /*
- * "Ensinar o iSol". Spec: docs-and-specs/proactive-watch.md §4.6. The fear is a rule
+ * "Ensinar o iSol". Spec: ppr/progress/proactive-watch.md §4.6. The fear is a rule
  * that hides real work, so most of this is about what a rule may NOT do.
  */
 

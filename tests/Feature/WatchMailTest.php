@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Mail;
 uses(LazilyRefreshDatabase::class);
 
 /*
- * The mails of the proactive watch. Spec: docs-and-specs/proactive-watch.md §7.
+ * The mails of the proactive watch. Spec: ppr/progress/proactive-watch.md §7.
  * Each thing is said once, and a Monday always has a mail.
  */
 

@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-/** What an extracted item is about. Spec: docs-and-specs/proactive-watch.md §3.1. */
+/** What an extracted item is about. Spec: ppr/progress/proactive-watch.md §3.1. */
 enum WatchKind: string
 {
     case Task = 'task';

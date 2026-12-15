@@ -16,7 +16,7 @@ uses(LazilyRefreshDatabase::class);
 
 /*
  * What a reading does to the board, and what people do to it.
- * Spec: docs-and-specs/proactive-watch.md §4.5 and §8.1.
+ * Spec: ppr/progress/proactive-watch.md §4.5 and §8.1.
  *
  * Two failures matter more than the rest: a task that disappears and a card that
  * comes back twice.

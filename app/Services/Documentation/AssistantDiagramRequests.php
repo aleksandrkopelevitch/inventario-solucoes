@@ -28,7 +28,7 @@ use Throwable;
  * Each request is handed to UmlDraftService — the "Gerar com IA" of the block,
  * with its validator, its one repair round and its catalog of slugs — grounded
  * on the DRAFT the assistant just wrote, and replaced by the `{% uml %}` block
- * it answers. Spec: docs-and-specs/done/uml-ai-generation.md §6, which asked
+ * it answers. Spec: ppr/progress/done/uml-ai-generation.md §6, which asked
  * for exactly this ("it should call UmlDraftService rather than learn the
  * syntax itself").
  *

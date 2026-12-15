@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Validator;
  *
  * The body arrives WHOLE — the model read it with `get_documentation_page`,
  * changed it, and sends all of it back — so this tool carries the two
- * protections a whole-body write needs (docs-and-specs/mcp-write-tools.md §6.3):
+ * protections a whole-body write needs (ppr/progress/mcp-write-tools.md §6.3):
  *
  * - **`version`, required.** The page must still be the one the model read.
  *   Otherwise somebody saved in between — in the app, typing — and this write

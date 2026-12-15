@@ -10,7 +10,7 @@ use App\Models\WatchItem;
 use App\Support\Fold;
 use Carbon\CarbonImmutable;
 
-/** The column an item enters by. Spec: docs-and-specs/proactive-watch.md §8.1. */
+/** The column an item enters by. Spec: ppr/progress/proactive-watch.md §8.1. */
 final class Placement
 {
     private const IN_PROGRESS = '/\bem (andamento|analise|execucao|homologacao|validacao|construcao|desenvolvimento|progresso|teste)/';
