@@ -79,11 +79,14 @@ This file holds only what applies everywhere, always. One fact, one home:
 never copy a rule into this file or into a generated one — edit the canonical
 file under `ppr/` and run the sync (`ppr/processes/maintain-ppr/`).
 
-Claude Code loads a rule by itself when a file it covers is read or edited
-(`.claude/rules` links to `ppr/rules`), and Antigravity from the copies in
-`.agents/rules/`; Codex does not. **Whatever agent you are: before touching
-files or doing a task, find the matching lines below and read those files
-first.** The map is generated from each file's own frontmatter.
+**Code first.** Read the code a task touches before any rule: a rule holds what
+that code cannot say about itself (the why, the traps, the decisions), never a
+second description of it. Claude Code loads a rule by itself when a file it
+covers is read or edited (`.claude/rules` links to `ppr/rules`), and Antigravity
+from the copies in `.agents/rules/` — so in those, do not open rules ahead of
+time. Codex does not: open a rule from the map below for a file you are about
+to change. Read a process when you are about to do it, and a spec when someone
+asks about that work. The map is generated from each file's own frontmatter.
 
 <!-- ppr:map:start -->
 ### Rules — read before touching these files
@@ -93,7 +96,7 @@ first.** The map is generated from each file's own frontmatter.
 - `ppr/rules/blade-components.md` — Blade views: the x-forms components, never a raw button/input/select/textarea/label, and the standing exceptions. Files: `resources/views/**/*.blade.php`
 - `ppr/rules/cadernos-notebooks.md` — Cadernos: Notebook as the one container, the page tree, page: links, card grids. Files: `app/Models/Notebook.php`, `app/Models/DocumentationPage.php`, …
 - `ppr/rules/css-and-docs-rendering.md` — Tailwind-first CSS, the two Markdown renderers, the reading screen, code blocks. Files: `resources/css/**`, `resources/views/**`, …
-- `ppr/rules/data-ak-attribute-reference.md` — The data-ak-* hook table: every attribute, its module and what it does. Files: `resources/js/modules/**`, `resources/views/**`
+- `ppr/rules/data-ak-attribute-reference.md` — data-ak-* hooks: the prefix, THE module for each behaviour, and where a hook is documented (its own module). Files: `resources/js/modules/**`, `resources/views/**`
 - `ppr/rules/deploy-and-scheduling.md` — Deploy and production: root stays out of the app's folder, scheduled commands run as www-data, the server's crontab. Files: `Envoy.blade.php`, `artisan`, …
 - `ppr/rules/digibee-knowledge-base.md` — Digibee: the two corpora, the flowSpec context the MCP serves, redaction, digibeectl, reading logs. Files: `app/Support/Digibee/**`, `app/Actions/Digibee/**`, …
 - `ppr/rules/doc-uml.md` — UML diagrams in a page ({% uml %}): placement, drawing, animation, the validator, fullscreen. Files: `app/Support/Documentation/UmlDiagram.php`, `resources/js/modules/docs-uml.js`, …

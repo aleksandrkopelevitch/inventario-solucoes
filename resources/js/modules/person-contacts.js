@@ -2,6 +2,7 @@
 // type (select) + value, in addition to the form's single email/phone.
 // New rows are added via a button (not Enter, unlike chips.js — here each
 // row has 2 fields, not a single value), removed via the delete button.
+// The server syncs the submitted rows in `PersonController::syncContacts()`.
 // Pure delegation on `document`, no `init()` (same spirit as chips.js) —
 // works both on first render (rows coming from Blade) and after reopening
 // the panel via AJAX.
