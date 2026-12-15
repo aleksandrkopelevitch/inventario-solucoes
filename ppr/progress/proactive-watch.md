@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress — on hold** · revision 18 · 2026-12-15 · paused by the user's call; phase 1 is coded: reading (1a), the board (1b, 1c), rules (1d) and mails (1e); phases 2 and 3 not started · history in §15
+Status: **on hold** · revision 18 · 2026-12-15 · paused by the user's call; phase 1 is coded: reading (1a), the board (1b, 1c), rules (1d) and mails (1e); phases 2 and 3 not started · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
