@@ -7,7 +7,8 @@ description: "Closing a spec whose every phase has shipped: move it to ppr/progr
 
 A spec in `ppr/progress/` is done when every phase has shipped AND nothing in
 its open-questions section is still open (`mcp-write-tools.md` §14 kept that
-one out of `done/` with its phases all shipped). Propose the move as part of
+one out of `done/` for a month after its phases shipped, until its shrink
+calibration ran in production). Propose the move as part of
 the wrap-up of the last phase; it ships with the `git-flow` process.
 
 1. `git mv` the file to `ppr/progress/done/` — a folder, never a `-done`

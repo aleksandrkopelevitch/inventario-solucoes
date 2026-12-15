@@ -12,8 +12,10 @@ namespace App\Mcp\Support;
  * say whether these numbers refuse legitimate ones. A calibration that
  * re-implemented the arithmetic would be measuring a guard nobody runs.
  *
- * Both thresholds are starting values (ppr/progress/mcp-write-tools.md §14):
- * change them only with the calibration's output in hand.
+ * Both thresholds were calibrated in production on 2026-12-15 and kept
+ * (ppr/progress/done/mcp-write-tools.md §14): they refused 1 of 100 rewrites a
+ * person applied, and any ratio from 40% to 60% or minimum from 1,000 to
+ * 4,000 refused the same ones. Change them only with a new run in hand.
  */
 final class ShrinkGuard
 {

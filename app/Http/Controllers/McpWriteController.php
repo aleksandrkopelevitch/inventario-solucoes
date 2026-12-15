@@ -15,7 +15,7 @@ use Laravel\Passport\Client;
 
 /**
  * "Alterações via MCP" — what chats changed in somebody's name, and the way
- * back. Admin only (`McpWritePolicy`). See ppr/progress/mcp-write-tools.md §4.
+ * back. Admin only (`McpWritePolicy`). See ppr/progress/done/mcp-write-tools.md §4.
  */
 class McpWriteController extends Controller
 {

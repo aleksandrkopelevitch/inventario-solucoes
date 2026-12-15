@@ -15,7 +15,7 @@ namespace App\Mcp;
  * - `ToolRegistry::describe()` drops `readOnlyHint` for it. That annotation is
  *   what makes a client ask the person before each call, and the human reading
  *   that request is this feature's first safety net
- *   (ppr/progress/mcp-write-tools.md §2.3).
+ *   (ppr/progress/done/mcp-write-tools.md §2.3).
  *
  * A writing tool's `module()` is never null: the published knowledge base is
  * the one surface every account reads, and there is nothing in it to write.

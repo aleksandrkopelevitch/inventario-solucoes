@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Validator;
  * argument-to-column mapping, validation through the app's own rules, the
  * write log, and the retry-safe create.
  *
- * Read ppr/progress/mcp-write-tools.md before changing any of it; the short
+ * Read ppr/progress/done/mcp-write-tools.md before changing any of it; the short
  * version of the rules this class holds:
  *
  * - **`null` means "not sent".** Models send `null` for "I am not setting

@@ -195,7 +195,7 @@ class McpServer
      * and to show them what a refused write would lose: the confirmation
      * arguments of the write tools are designed to be read by a HUMAN in the
      * client's approval prompt, and a model that retries them on its own
-     * defeats the point (ppr/progress/mcp-write-tools.md §2.3). An Editor
+     * defeats the point (ppr/progress/done/mcp-write-tools.md §2.3). An Editor
      * whose connection was approved read-only is told how to change that,
      * because otherwise it answers "não consigo editar" with no way forward.
      * Everybody else is read-only, and says so.
