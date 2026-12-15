@@ -23,7 +23,7 @@ the wrap-up of the last phase; it ships with the `git-flow` process.
 3. Rewrite every reference to the old path (docblocks, rules, other specs,
    README) — 30+ files cite specs by section. Leave references inside
    migrations that already ran in production alone.
-4. Run `php ppr/sync.php`, so the map's "Open work" list drops the spec.
+4. Run the sync (`maintain-ppr`), so the map's "Open work" list drops the spec.
 
 Deleting a finished spec instead was considered and rejected on 2026-11-29:
 it would break every citation, and the banner already covers the one real cost

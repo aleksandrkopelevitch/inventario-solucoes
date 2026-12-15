@@ -77,7 +77,7 @@ how long they live and in what makes an agent read them:
 
 This file holds only what applies everywhere, always. One fact, one home:
 never copy a rule into this file or into a generated one — edit the canonical
-file under `ppr/` and run `php ppr/sync.php` (`ppr/processes/maintain-ppr/`).
+file under `ppr/` and run the sync (`ppr/processes/maintain-ppr/`).
 
 Claude Code loads a rule by itself when a file it covers is read or edited
 (`.claude/rules` links to `ppr/rules`), and Antigravity from the copies in
