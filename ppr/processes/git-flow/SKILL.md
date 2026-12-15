@@ -1,21 +1,36 @@
 ---
 name: git-flow
-description: "How a finished change ships here: a branch from main, one commit, a local --no-ff merge, a push of main; a human runs the deploy. Use when a change is done (tests green, build clean), or when asked to commit, merge, push or open a pull request."
+description: "How a finished change ships here: a branch from main, the rules and specs it touched brought up to date, one commit, a local --no-ff merge, a push of main; a human runs the deploy. Use when a change is done (tests green, build clean), or when asked to commit, merge, push or open a pull request."
 ---
 
 # Git flow
 
 1. Start from an up-to-date `main` and create a branch: `feat/…`, `fix/…`,
    `perf/…`, `docs/…`, `chore/…`.
-2. Make ONE commit on it. Subject in English, imperative, under 72
+2. Before committing, look at what the change taught or broke, so the guidance
+   ships in the same commit as the code it describes:
+   - a rule whose `paths` cover a file you changed, and that the change now
+     contradicts → correct the rule. Claude Code and Antigravity already have
+     it in context from reading the file; Codex finds it in the map;
+   - a trap, an incident or a decision of the owner that came up during the
+     work and that the code cannot say → add it to the rule covering those
+     files (or a new rule, per `maintain-ppr`), dated, and for a decision in
+     the owner's own words;
+   - something the code, or a comment beside it, can say → that comment, not
+     a rule;
+   - a spec in `ppr/progress/` that this change advances → its Status line.
+
+   If anything under `ppr/` or `AGENTS.md` changed, run the PPR sync and
+   check (`maintain-ppr`). Nothing to update is a fine outcome; say so.
+3. Make ONE commit on it. Subject in English, imperative, under 72
    characters; the body says why.
-3. Merge it into `main` locally: `git merge --no-ff <branch>`. Subject:
+4. Merge it into `main` locally: `git merge --no-ff <branch>`. Subject:
    `Merge <branch>: <summary>`; the body repeats the commit's body.
-4. `git push origin main`. This is standing authorization — on 2026-12-09,
+5. `git push origin main`. This is standing authorization — on 2026-12-09,
    asked "quer que eu faça branch, merge e push?", the owner answered "Sim,
    Sempre". Do it as the last step of every finished change, without asking,
    and report it.
-5. Do NOT deploy. The owner runs `envoy run deploy`, which deploys whatever
+6. Do NOT deploy. The owner runs `envoy run deploy`, which deploys whatever
    `origin/main` holds (`git pull`) — an unpushed merge deploys nothing, which
    is how an old commit once shipped.
 
