@@ -131,7 +131,6 @@ first.** The map is generated from each file's own frontmatter.
 
 - `ppr/progress/mcp-write-tools.md` — **implemented (phases 0–3; phase 0 run on Claude.ai only)**
 - `ppr/progress/proactive-watch.md` — **in progress**
-- `ppr/progress/split-fiscal-dashboard.md` — **implemented; flows validated against the project's API document**
 <!-- ppr:map:end -->
 
 ## Conventions

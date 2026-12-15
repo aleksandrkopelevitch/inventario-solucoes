@@ -1,5 +1,10 @@
 # Split Fiscal — a visual dashboard of the SAP ⇄ Digibee ⇄ PromobERP flows
 
+> **Shipped 2026-12-02. Historical document.** It records the intent and the
+> decisions, and is not kept in sync with the code. What the app does today is
+> in `ppr/rules/split-fiscal-dashboard.md` and the README section
+> "Funcionalidades" ("Split Fiscal").
+
 Status: **implemented; flows validated against the project's API document** · revision 4 · 2026-12-02 · history in §10
 
 iSol already reads Digibee execution logs ("Logs Digibee", `/digibee-logs`),
@@ -254,9 +259,9 @@ assumptions. The project's API document (§10) settled them:
 3. **Outcome** — the ACK (`success`/`details`), the business-rule list and RF05
    are read as described in §3.
 
-Still open: the real wrapper the Executions route puts around
-`payload.response` (with or without `code`). Both are handled; the first
-production sync shows which one it is.
+The one question left open here — the real wrapper the Executions route puts
+around `payload.response` — was settled in production by revision 4 (§10):
+the message, the verdict and the status code are searched under any wrapper.
 
 ## 10. History
 

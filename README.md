@@ -1430,7 +1430,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   contagem regressiva). A tela aberta se atualiza sozinha quando uma leitura
   nova termina. Quais pipelines formam cada processo, e quem envia e quem
   recebe em cada uma, ficam em `config/split_fiscal.php`. Spec:
-  `ppr/progress/split-fiscal-dashboard.md`.
+  `ppr/progress/done/split-fiscal-dashboard.md`.
 
 - **SVL ⇄ ERP** (`/svl-erp`, em "Monitoramento Digibee"): o mesmo painel para
   as ordens de venda que o SVL cria, altera e cancela no ERP — a chamada RFC
