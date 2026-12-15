@@ -1,6 +1,6 @@
 ---
 name: git-flow
-description: "How a finished change ships here: a branch from main, the rules and specs it touched brought up to date, one commit, a local --no-ff merge, a push of main; a human runs the deploy. Use when a change is done (tests green, build clean), or when asked to commit, merge, push or open a pull request."
+description: "How a finished change ships here: a branch from main, the rules and specs it touched brought up to date, the whole test suite green, one commit, a local --no-ff merge, a push of main; a human runs the deploy. Use when a change is done (build clean), or when asked to commit, merge, push or open a pull request."
 ---
 
 # Git flow
@@ -23,15 +23,20 @@ description: "How a finished change ships here: a branch from main, the rules an
 
    If anything under `ppr/` or `AGENTS.md` changed, run the PPR sync and
    check (`maintain-ppr`). Nothing to update is a fine outcome; say so.
-3. Make ONE commit on it. Subject in English, imperative, under 72
+3. Run the whole suite, `composer test` — not a filtered run. Nothing else
+   runs it: there is no CI and the deploy runs no tests, so this is the only
+   place `PprStructureTest` catches a forgotten PPR sync, and the only place
+   a change meets the tests of the code it did not mean to touch. Commit
+   only when it is green; if a failure predates the change, say which.
+4. Make ONE commit on it. Subject in English, imperative, under 72
    characters; the body says why.
-4. Merge it into `main` locally: `git merge --no-ff <branch>`. Subject:
+5. Merge it into `main` locally: `git merge --no-ff <branch>`. Subject:
    `Merge <branch>: <summary>`; the body repeats the commit's body.
-5. `git push origin main`. This is standing authorization — on 2026-12-09,
+6. `git push origin main`. This is standing authorization — on 2026-12-09,
    asked "quer que eu faça branch, merge e push?", the owner answered "Sim,
    Sempre". Do it as the last step of every finished change, without asking,
    and report it.
-6. Do NOT deploy. The owner runs `envoy run deploy`, which deploys whatever
+7. Do NOT deploy. The owner runs `envoy run deploy`, which deploys whatever
    `origin/main` holds (`git pull`) — an unpushed merge deploys nothing, which
    is how an old commit once shipped.
 
