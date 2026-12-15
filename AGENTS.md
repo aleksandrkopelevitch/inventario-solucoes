@@ -129,7 +129,7 @@ first.** The map is generated from each file's own frontmatter.
 
 ### Progress — open work
 
-- `ppr/progress/proactive-watch.md` — **in progress**
+- `ppr/progress/proactive-watch.md` — **in progress — on hold**
 <!-- ppr:map:end -->
 
 ## Conventions
