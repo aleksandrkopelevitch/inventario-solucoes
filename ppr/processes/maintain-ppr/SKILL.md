@@ -13,7 +13,20 @@ description: "Keeping the PPR structure right: where a new rule, process or spec
   refused: Claude Code would load it into every session.
 - It describes how we DO something that repeats → a process,
   `ppr/processes/<name>/SKILL.md`, with `name` (equal to the folder) and a
-  `description` that says what it does AND when to use it.
+  `description` that says what it does AND when to use it. Every agent
+  reads it, so it stays agnostic: only the Agent Skills frontmatter keys
+  (`name`, `description`, `license`, `compatibility`, `metadata`,
+  `allowed-tools`), and none of the syntax one harness expands and the others
+  read literally — Claude Code's argument placeholder, its `CLAUDE_` variables
+  and its inline shell commands; the list is `HARNESS_ONLY_SYNTAX` in
+  `ppr/sync.php`, not here, because Claude Code would expand it in this very
+  file. Describe the request in words instead: when a skill is invoked by name
+  with text after it, Claude Code appends that text by itself. The check
+  refuses both.
+- It only makes sense in one agent (it needs that harness's subagents, hooks
+  or argument syntax) or only to one person → not in this repository. It
+  goes in that agent's own user folder (for Claude Code, `~/.claude/skills`)
+  or in a plugin, which is where every personal skill already lives.
 - It is one piece of work with an end → a spec, `ppr/progress/<name>.md`,
   whose first lines carry a `Status:` line. Finished specs follow `finish-spec`.
 - It applies everywhere, always → a short line in `AGENTS.md`. Every byte

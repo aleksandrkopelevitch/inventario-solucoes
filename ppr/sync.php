@@ -21,6 +21,16 @@ const MAP_END = '<!-- ppr:map:end -->';
 const RULE_DESCRIPTION_MAX = 300;
 const SKILL_DESCRIPTION_MAX = 1024; // the Agent Skills format's own limit
 
+// A process is read by every agent, so it holds only what every agent reads:
+// the frontmatter keys of the Agent Skills format (agentskills.io), and a body
+// free of the syntax one harness expands and the others show as literal text.
+const SKILL_KEYS = ['name', 'description', 'license', 'compatibility', 'metadata', 'allowed-tools'];
+const HARNESS_ONLY_SYNTAX = [
+    '/\$ARGUMENTS\b/'        => '$ARGUMENTS (Claude Code substitutes it; other agents read the literal word — describe the request in words instead)',
+    '/\$\{CLAUDE_[A-Z_]+\}/' => '${CLAUDE_…} (a Claude Code variable; other agents read it literally)',
+    '/!`[^`\n]+`/'           => '!`command` (Claude Code runs it before the skill loads; other agents read it literally)',
+];
+
 $root = dirname(__DIR__);
 $check = in_array('--check', $argv, true);
 $problems = [];
@@ -239,10 +249,20 @@ function loadProcesses(string $root, array &$problems): array
             continue;
         }
 
-        [$front] = parseFrontmatter((string) file_get_contents("$root/$file"));
+        [$front, $body] = parseFrontmatter((string) file_get_contents("$root/$file"));
 
         if (($front['name'] ?? null) !== $folder) {
             $problems[] = "$file: name must equal the folder name ($folder) — several agents refuse it otherwise";
+        }
+
+        foreach (array_diff(array_keys($front), SKILL_KEYS) as $key) {
+            $problems[] = "$file: frontmatter key \"$key\" is not in the Agent Skills format — only one agent reads it; keep processes agnostic";
+        }
+
+        foreach (HARNESS_ONLY_SYNTAX as $pattern => $why) {
+            if (preg_match($pattern, $body)) {
+                $problems[] = "$file: uses $why";
+            }
         }
 
         requireDescription($file, $front, $problems, SKILL_DESCRIPTION_MAX);
