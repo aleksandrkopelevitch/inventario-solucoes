@@ -1,6 +1,6 @@
 # Proactive iSol — what expires, what has no owner, what is still open
 
-Status: **in progress** · revision 17 · 2026-12-07 · phase 1 is coded: reading (1a), the board (1b, 1c), rules (1d) and mails (1e) · history in §15
+Status: **in progress — on hold** · revision 18 · 2026-12-15 · paused by the user's call; phase 1 is coded: reading (1a), the board (1b, 1c), rules (1d) and mails (1e); phases 2 and 3 not started · history in §15
 
 Today iSol only answers when it is asked. This spec has it read its own
 documentation and catalog, and speak first about:
@@ -868,6 +868,10 @@ Also settled on 2026-12-07, before 1b:
 
 ## 15. Revision history
 
+- **r18, 2026-12-15.** On hold, by the user's call. Nothing in this spec is being
+  worked on; phase 1's code stays as it is, and phases 2 and 3 (§12) wait for the spec
+  to be picked up again. The next step is still the one r17 left: `watch:evaluate`,
+  then `watch:scan --all`.
 - **r17, 2026-12-07.** The criterion (§3.5): only what can harm a system is followed.
   "Não é tarefa" became "Não é para o iSol acompanhar". The new prompt has not run on the
   real cadernos yet: `watch:evaluate` first, then `watch:scan --all`, which judges the
