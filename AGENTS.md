@@ -129,7 +129,6 @@ first.** The map is generated from each file's own frontmatter.
 
 ### Progress — open work
 
-- `ppr/progress/mcp-write-tools.md` — **implemented (phases 0–3); open: the shrink calibration, in production**
 - `ppr/progress/proactive-watch.md` — **in progress**
 <!-- ppr:map:end -->
 

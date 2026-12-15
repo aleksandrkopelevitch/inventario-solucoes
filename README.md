@@ -1349,7 +1349,7 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   409 —, nada é sobrescrito; e um texto que perderia um valor protegido, um
   diagrama UML, um arquivo ou boa parte da página é recusado até a chamada
   repetir exatamente o que se perde. Especificação e as três rodadas de revisão
-  em `ppr/progress/mcp-write-tools.md`.
+  em `ppr/progress/done/mcp-write-tools.md`.
 
   Um PROGRAMA sem navegador — um script, um job de CI, um agente — continua com
   o **bearer token**, que um admin cria e apaga em `/mcp-tokens`. O token aparece

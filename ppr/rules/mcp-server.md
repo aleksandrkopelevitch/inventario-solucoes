@@ -26,7 +26,7 @@ paths:
   - "app/Actions/Catalog/**"
   - "app/Support/Catalog/**"
   - "app/Actions/Documentation/SavePageContent.php"
-  - "ppr/progress/mcp-write-tools.md"
+  - "ppr/progress/done/mcp-write-tools.md"
   - "app/Console/Commands/CalibrateShrinkGuardCommand.php"
 ---
 
@@ -247,7 +247,7 @@ drawer. It is computed once now, and an item names its own model with
 The fifteen write tools (`App\Mcp\Tools\Write\*`: create/update solution,
 person, company, notebook and page, link/unlink a person to a solution,
 `place_page`, and — since 2026-11-26 — set/remove an interconnection between
-two solutions, `ppr/rules/solution-relationships.md`) are specified in `ppr/progress/mcp-write-tools.md`, which also
+two solutions, `ppr/rules/solution-relationships.md`) are specified in `ppr/progress/done/mcp-write-tools.md`, which also
 carries the three review rounds that shaped them. What to keep in mind before
 touching any of it:
 
@@ -311,7 +311,8 @@ touching any of it:
   `App\Mcp\Support\ShrinkGuard`, because `mcp:calibrate-shrink-guard` replays
   that very rule over the Assiste IA's real rewrites (an APPLIED draft the
   guard would refuse is a false positive) — change the numbers only with its
-  output in hand.
+  output in hand. Its first production run (2026-12-15) kept 60% / 2,000:
+  1 of 100 applied rewrites refused, the same at any ratio from 40% to 60%.
 - **A writing connection reads the unpublished cadernos too**
   (`App\Mcp\Support\ReadableNotebooks`, which replaced `PublishedNotebooks`),
   each marked `"published": false`. Everybody else keeps the published-only
@@ -320,7 +321,8 @@ touching any of it:
   requesting both scopes (`mcp` and `mcp:write`) on its own; ChatGPT and
   Gemini are untested. If one of them asks for `mcp` alone, its people cannot
   write, and the fallback is the per-person switch "Permitir edição pelo MCP"
-  on `/mcp/connect` (`ppr/progress/mcp-write-tools.md` §3). And a page body is
+  on `/mcp/connect` (`ppr/progress/done/mcp-write-tools.md` §3). And a page body is
   written whole: if the loss guards often refuse legitimate edits, the answer
   is partial edits (`old_text`/`new_text`, left out of v1), not looser
-  guards.
+  guards. Whether the shrink guard is too LOOSE rests on 10 discarded
+  Assiste IA drafts only: run the calibration again once there are more.

@@ -1,6 +1,11 @@
 # MCP — write tools (catalog and cadernos)
 
-Status: **implemented (phases 0–3); open: the shrink calibration, in production** · revision 3 · 2026-11-17 · history in §15, implementation notes in §16
+> **Shipped 2026-11-17, closed 2026-12-15. Historical document.** It records
+> the intent and the decisions, and is not kept in sync with the code. What the
+> app does today is in `ppr/rules/mcp-server.md` and the README section
+> "Funcionalidades" ("Servidor MCP").
+
+Status: **done (phases 0–3; the shrink guard calibrated in production, thresholds kept)** · revision 3 · 2026-11-17 · history in §15, implementation notes in §16
 
 Today `POST /mcp` only reads. This spec adds tools that create and edit:
 
@@ -536,21 +541,35 @@ public function query(Actor $actor): Builder
 
 ## 14. Open questions
 
-- **The shrink threshold has NOT been calibrated yet.** §12 asked for it
-  before phase 2 shipped; it shipped with the starting values (60%, 2,000
-  characters) because the development database holds no corpus. The tool to
-  do it shipped after (§17): `mcp:calibrate-shrink-guard` replays the guard
+Nothing is open. What was, and how it closed (all on 2026-12-15):
+
+- **The shrink threshold is calibrated, and kept at 60% / 2,000 characters.**
+  §12 asked for it before phase 2 shipped; it shipped with those starting
+  values because the development database holds no corpus. The tool came
+  after (§17): `mcp:calibrate-shrink-guard` replays the guard
   (`App\Mcp\Support\ShrinkGuard`, the one place its numbers live) over the
   Assiste IA's history, where every assistant draft is a model's whole-page
   rewrite and `applied_at` says whether a person accepted it. An applied draft
-  the guard would refuse is a false positive. Run it in production and set the
-  numbers from its output.
+  the guard would refuse is a false positive. In production:
+  - the corpus: 1,409 pages, median 4,169 characters, 995 over 2,000;
+  - 100 applied drafts and 10 discarded. The current guard refuses 1 applied
+    (1%, well under the ~5% that would make it too tight) and 2 discarded
+    (20%, so it does catch rewrites nobody wanted);
+  - the grid is flat: every ratio from 40% to 60% and every minimum from
+    1,000 to 4,000 refuses the same drafts; 70% adds a false positive and
+    catches nothing more;
+  - on pages over 2,000 characters an applied draft keeps 94% of the text at
+    p5, 97% at p10, 99% at p25 and 104% at the median: a legitimate rewrite
+    hardly ever shrinks, so 60% sits far from real use;
+  - of 281 `update_page` writes with a body, 2 shrank past the guard and went
+    through on confirmation.
 
-Settled on 2026-12-15: `base_version` is required (§17). ChatGPT and Gemini
-being untested, and whether `old_text`/`new_text` returns, are not work this
-spec can finish: both moved to `ppr/rules/mcp-server.md` ("Known limits").
-What still keeps the spec open is the calibration above, which runs in
-production.
+  The "too loose" side rests on 10 discarded drafts only; that caveat is in
+  `ppr/rules/mcp-server.md` ("Known limits").
+- **`base_version` is required** (§17).
+- **ChatGPT and Gemini being untested, and whether `old_text`/`new_text`
+  returns**, were never work this spec could finish: both are in
+  `ppr/rules/mcp-server.md` ("Known limits").
 
 ## 15. Revision history
 
@@ -642,6 +661,7 @@ What the code does where it differs from, or adds to, the sections above.
 | 2026-11-24 | `feat/uml-diagrams-mcp` | `{% uml %}` (eight UML types drawn by `docs-uml.js`, fullscreen, the editor's "Diagrama UML" block), scenes and diagrams validated on `create_page`/`update_page`, `uml:{title}` as a confirmable loss, and `get_code_documentation_guide` — the playbook for documenting a code base into a caderno |
 | 2026-11-17 | `feat/shrink-guard-calibration` | `mcp:calibrate-shrink-guard` (read-only) and `ShrinkGuard`, the shrink rule extracted so the tool and the calibration run the same arithmetic. The thresholds are unchanged until its production output is read |
 | 2026-12-15 | `feat/require-base-version` | `base_version` required on the editor's save (`SaveDocumentationRequest`): a save without it is a 422 and changes nothing. ChatGPT/Gemini and `old_text`/`new_text` moved to `ppr/rules/mcp-server.md` as known limits |
+| 2026-12-15 | `chore/finish-mcp-write-tools` | `mcp:calibrate-shrink-guard` run in production; the thresholds stay (§14). The spec moved to `ppr/progress/done/` |
 
 The first deploy of `7f54b3f` shipped the previous commit: the merge had not
 been pushed, and Envoy deploys `origin/main`. Pushing `main` is part of the
@@ -651,7 +671,8 @@ Two independent reviews ran, one after phase 1 and one after phase 2; every
 finding they confirmed was fixed before the merge and is covered by a test
 (listed in §16).
 
-**Still open** (§14): the shrink calibration, in production. **Out of scope** (§10): deleting, moving a page to
+**Still open**: nothing. The shrink calibration ran in production on
+2026-12-15 and kept the thresholds (§14). **Out of scope** (§10): deleting, moving a page to
 another caderno, publishing, uploads (except a record's picture), a person's contacts, topology
 diagrams (inline UML diagrams ARE writable, in the body; scenes were until their retirement on 2026-12-03), partial body edits.
 
