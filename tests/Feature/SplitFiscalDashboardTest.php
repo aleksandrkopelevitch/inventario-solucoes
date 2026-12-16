@@ -13,6 +13,7 @@ use App\Models\PublicLink;
 use App\Models\SplitFiscalExecution;
 use App\Models\SplitFiscalSync;
 use App\Models\User;
+use App\Services\SplitFiscal\SplitFiscalBoard;
 use App\Support\SplitFiscal\ExecutionOutcome;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -319,6 +320,76 @@ it('filters the feed by status and reference', function () {
         ->assertSee('NF-2')->assertDontSee('NF-1');
 });
 
+it('pages the feed by cursor, a page link swapping only the feed', function () {
+    // REF-01 is the newest; 30 rows are two pages of 25.
+    foreach (range(1, 30) as $i) {
+        SplitFiscalExecution::create(['execution_key' => "k-{$i}", 'pipeline' => 'promoberp-nota-entrada', 'executed_at' => now()->subMinutes($i), 'outcome' => 'success', 'reference' => sprintf('REF-%02d', $i)]);
+    }
+    $user = splitFiscalMember();
+
+    // A JSON request of the board's own URL answers the feed alone: the cards
+    // and the chart are not drawn again for a page.
+    $first = $this->actingAs($user)->getJson(route('split-fiscal.index', ['status' => 'success']))->assertOk()
+        ->assertJsonCount(1, 'updatableSlots')
+        ->assertJsonPath('updatableSlots.0.id', 'split-fiscal-feed')
+        ->json('updatableSlots.0.content');
+
+    expect($first)->toContain('REF-01')->toContain('REF-25')->not->toContain('REF-26')
+        ->toContain('data-ak-slot-link')
+        ->not->toContain('Página');
+
+    preg_match('/href="([^"]*cursor=[^"]*)"[^>]*data-ak-slot-link/', $first, $next);
+    $next = html_entity_decode($next[1]);
+    // The filters and the way back to them travel with the page.
+    expect($next)->toContain('status=success')->toEndWith('#ultimas-execucoes');
+
+    // A row the sync inserts meanwhile does not push one back onto the next page.
+    SplitFiscalExecution::create(['execution_key' => 'k-new', 'pipeline' => 'promoberp-nota-entrada', 'executed_at' => now(), 'outcome' => 'success', 'reference' => 'REF-NEW']);
+
+    $second = $this->actingAs($user)->getJson($next)->assertOk()->json('updatableSlots.0.content');
+
+    expect($second)->toContain('REF-26')->toContain('REF-30')
+        ->not->toContain('REF-25')->not->toContain('REF-NEW')
+        ->toContain('Mais recentes')->not->toContain('Mais antigas');
+
+    // And back: the 25 rows before it, the new one still waiting above them.
+    preg_match('/href="([^"]*cursor=[^"]*)"[^>]*data-ak-slot-link/', $second, $previous);
+    $back = $this->actingAs($user)->getJson(html_entity_decode($previous[1]))->assertOk()->json('updatableSlots.0.content');
+
+    expect($back)->toContain('REF-01')->toContain('REF-25')->not->toContain('REF-26')->not->toContain('REF-NEW')
+        ->toContain('Mais recentes');
+
+    // The same URL opened in a tab is the whole board.
+    $this->actingAs($user)->get($next)->assertOk()->assertSee('REF-26')->assertSee('Atividade');
+});
+
+it('counts the activity chart per bucket, in the display timezone', function () {
+    $this->travelTo('2026-12-02 12:30:00');
+    // 24 h back is 09:30 in São Paulo, so the first hourly bucket opens at
+    // 09:00 local (12:00 UTC) and the last at 09:00 local today.
+    foreach ([
+        ['k-0', '2026-12-01 12:20:00', 'success'], // before the period
+        ['k-1', '2026-12-01 12:45:00', 'success'], // first bucket
+        ['k-2', '2026-12-02 11:10:00', 'success'], // 08:00 local
+        ['k-3', '2026-12-02 11:50:00', 'error'],   // 08:00 local
+        ['k-4', '2026-12-02 12:05:00', 'error'],   // 09:00 local, the last
+    ] as [$key, $at, $outcome]) {
+        SplitFiscalExecution::create(['execution_key' => $key, 'pipeline' => 'promoberp-nota-entrada', 'executed_at' => $at, 'outcome' => $outcome]);
+    }
+
+    $activity = (new SplitFiscalBoard(DigibeeBoard::SplitFiscal))->activity();
+    $buckets = $activity['buckets'];
+
+    expect($buckets)->toHaveCount(25)
+        ->and($buckets[0]['at']->format('d/m H:i'))->toBe('01/12 09:00')
+        ->and($buckets[0]['total'])->toBe(1)
+        ->and($buckets[23]['at']->format('d/m H:i'))->toBe('02/12 08:00')
+        ->and([$buckets[23]['success'], $buckets[23]['error'], $buckets[23]['total']])->toBe([1, 1, 2])
+        ->and([$buckets[24]['error'], $buckets[24]['total']])->toBe([1, 1])
+        ->and(array_sum(array_column($buckets, 'total')))->toBe(4)
+        ->and($activity['max'])->toBe(2);
+});
+
 it('opens the stored payloads without calling Digibee', function () {
     $execution = SplitFiscalExecution::create([
         'execution_key' => 'k-1', 'pipeline' => 'promoberp-baixa-titulo', 'executed_at' => now(), 'outcome' => 'success',
@@ -369,6 +440,10 @@ it('serves the board, the poll and the payloads on the magic link, and stops on 
         ->assertDontSee('Compartilhar painel');
     $this->getJson(route('public.split-fiscal.executions.show', ['token' => $token, 'execution' => $execution]))->assertOk();
     $this->getJson(route('public.split-fiscal.board', ['token' => $token, 'v' => 0]))->assertOk();
+    // A page of the feed on the magic link is the feed alone, too.
+    $this->getJson(route('public.split-fiscal', $token))->assertOk()
+        ->assertJsonCount(1, 'updatableSlots')
+        ->assertJsonPath('updatableSlots.0.id', 'split-fiscal-feed');
     $this->get(route('public.split-fiscal', 'wrong-token'))->assertNotFound();
 
     $this->actingAs($admin)->deleteJson(route('split-fiscal.unshare'))->assertOk();

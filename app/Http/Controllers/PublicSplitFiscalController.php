@@ -20,9 +20,13 @@ use Illuminate\Http\JsonResponse;
  */
 class PublicSplitFiscalController extends Controller
 {
-    public function show(SplitFiscalBoardRequest $request, string $token): View
+    public function show(SplitFiscalBoardRequest $request, string $token): View|JsonResponse
     {
         PublicLink::resolve(PublicLink::SPLIT_FISCAL, $token);
+
+        if ($request->wantsJson()) {
+            return SplitFiscalController::feedPage($request, SplitFiscalUrls::shared($token));
+        }
 
         return view('public.split-fiscal', [
             'board' => $request->board(),

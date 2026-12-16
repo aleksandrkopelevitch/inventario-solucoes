@@ -41,6 +41,7 @@ comment, so a new use or a new hook changes the module, never this file.
 | copy a value to the clipboard | `data-ak-copy` | `copy-field.js` — THE copy button. `docs-share.js` carried a second copy and was removed on 2026-11-02 |
 | popover, menu or dropdown; Esc and outside click | `data-ak-toggle` | `toggle.js` — every popover goes through it; no module opens or closes its own |
 | an AJAX submit from a click | `data-ak-ajax` | `ajax-post.js` |
+| a link whose page swaps its slots in place, history kept | `data-ak-slot-link` | `slot-link.js` |
 | a queued job's screen waiting for the result | `data-ak-poll` | `marker-poll.js` (`ppr/rules/queued-jobs-and-polling.md`) |
 | editing one datum in place | `data-ak-inline-edit` | `inline-edit.js` (`ppr/rules/inline-edit-pattern.md`) |
 | filters and search-as-you-type | `data-ak-filters`, `data-ak-search` | `execute-filters.js`, `execute-search.js` |
