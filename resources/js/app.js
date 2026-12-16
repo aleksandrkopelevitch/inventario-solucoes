@@ -30,6 +30,7 @@ import * as railScroll from './modules/rail-scroll.js'
 import * as digibeeSessionImport from './modules/digibee-session-import.js'
 import * as cooldown from './modules/cooldown.js'
 import * as watchBoard from './modules/watch-board.js'
+import * as slotLink from './modules/slot-link.js'
 import { lazy } from './modules/lazy.js'
 
 // Loaded on demand, by the root hook each one mounts on (see lazy.js), so a
@@ -90,6 +91,7 @@ window.globalModules = {
     "digibeeSessionImport": digibeeSessionImport,
     "cooldown"          : cooldown,
     "watchBoard"        : watchBoard,
+    "slotLink"          : slotLink,
 }
 
 /*------------------------------------------------

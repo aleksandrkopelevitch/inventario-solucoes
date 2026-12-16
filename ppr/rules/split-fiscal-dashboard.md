@@ -30,6 +30,7 @@ paths:
   - "resources/views/components/split-fiscal/**"
   - "resources/css/components/split-fiscal.css"
   - "resources/js/modules/cooldown.js"
+  - "resources/js/modules/slot-link.js"
   - "tests/Feature/SplitFiscalDashboardTest.php"
 ---
 
@@ -192,6 +193,26 @@ assumes and is easy to undo.
   mid-typing keeps the text. The poll URL carries `v` = the newest FINISHED sync
   id; the endpoint answers `[]` (one `max(id)`, no render) until a newer one
   exists, and the swapped marker carries the new `v`, which stops the old loop.
+- **A page of the feed is the feed alone** (2026-12-16, `ppr/progress/done/digibee-board-paging.md`).
+  Paging used to cost ~4 s on VTEX's three days, all of it re-drawing the
+  cards and the chart, which a page never changes. Three things keep it cheap,
+  each easy to undo:
+  - the page links carry `data-ak-slot-link` (`slot-link.js`): the board's own
+    URL fetched as JSON, where `index`/`show` answer only the `Feed` slot
+    (`SplitFiscalController::feedPage`); the same URL in a tab is the whole
+    board. The poll still swaps the feed back to its first page, as it did;
+  - pages are by CURSOR (`SplitFiscalBoard::paged()`, the feed and the
+    tables): constant at any depth, and a row the sync inserts meanwhile does
+    not shift the next page. `paged()` adds the cursor's `executed_at` as a
+    plain bound, because Laravel's own `a < ? or (a = ? and id < ?)` is an OR
+    no index starts from — without it a deep page walked every newer row.
+    There is no "Página N" any more: a cursor has no page number;
+  - the "Atividade" chart is counted in SQL (`activity()`, one row per bucket
+    and outcome; the epoch expression is per driver, Postgres and SQLite), not
+    streamed into PHP row by row, and the cards and the chart read only the
+    index `(pipeline, executed_at, outcome, elapsed_ms, destination)` — never
+    the heap, which is mostly payload. A new aggregate over another column
+    belongs in that index, or it reads the payload pages again.
 - **Every way out of the filters lands back on them** (`#ultimas-execucoes`):
   the form's action (a GET form keeps its action's fragment), "Limpar filtros"
   and the feed's pages (`->fragment()`). Without it a filtered page reloads at

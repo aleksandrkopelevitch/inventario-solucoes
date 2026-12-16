@@ -9,8 +9,9 @@ use App\Models\SplitFiscalSync;
 use App\Support\SplitFiscal\ExecutionOutcome;
 use App\Support\SplitFiscal\SplitFiscalFlows;
 use Carbon\CarbonImmutable;
-use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\CursorPaginator as BaseCursorPaginator;
 
 /**
  * Everything one monitoring board shows (Split Fiscal, SVL ⇄ ERP —
@@ -136,8 +137,9 @@ class SplitFiscalBoard
 
     /**
      * Executions per bucket across the period, by outcome — the "Atividade"
-     * chart. Bucketed here rather than in SQL: date truncation is spelled
-     * differently by every database, and two columns over a week is small.
+     * chart. Counted in SQL, one row per bucket and outcome: VTEX's three days
+     * are ~600 thousand executions, and streaming them into PHP to bucket each
+     * with Carbon took seconds on every render (2026-12-16).
      *
      * @return array{buckets: list<array{at: CarbonImmutable, success: int, error: int, unknown: int, total: int}>, max: int, hours: int}
      */
@@ -151,40 +153,80 @@ class SplitFiscalBoard
         $buckets = [];
 
         for ($at = $start; $at < $this->to; $at = $at->addHours($hours)) {
-            $buckets[$at->getTimestamp()] = ['at' => $at, 'success' => 0, 'error' => 0, 'unknown' => 0, 'total' => 0];
+            $buckets[] = ['at' => $at, 'success' => 0, 'error' => 0, 'unknown' => 0, 'total' => 0];
         }
 
-        $rows = $this->scoped(SplitFiscalExecution::query())
-            ->toBase()
-            ->select(['executed_at', 'outcome'])
-            ->cursor();
+        $query = $this->scoped(SplitFiscalExecution::query())->toBase();
+        $bucket = $this->bucketExpression($query->getConnection()->getDriverName(), $start->getTimestamp(), $hours * 3600);
+
+        $rows = $query
+            ->selectRaw("{$bucket} as bucket, outcome, count(*) as total")
+            ->groupByRaw("{$bucket}, outcome")
+            ->get();
 
         foreach ($rows as $row) {
-            $at = CarbonImmutable::parse($row->executed_at, 'UTC')->setTimezone($tz);
-            $offset = (int) floor(($at->getTimestamp() - $start->getTimestamp()) / ($hours * 3600));
-            $key = $start->addHours($offset * $hours)->getTimestamp();
+            $index = (int) $row->bucket;
 
-            if (! isset($buckets[$key])) {
+            if (! isset($buckets[$index])) {
                 continue;
             }
 
-            $buckets[$key][$row->outcome] = ($buckets[$key][$row->outcome] ?? 0) + 1;
-            $buckets[$key]['total']++;
+            $buckets[$index][$row->outcome] = ($buckets[$index][$row->outcome] ?? 0) + (int) $row->total;
+            $buckets[$index]['total'] += (int) $row->total;
         }
-
-        $buckets = array_values($buckets);
 
         return ['buckets' => $buckets, 'max' => max(1, ...array_column($buckets, 'total')), 'hours' => $hours];
     }
 
-    /** The feed, newest first, filters applied, without the payloads. */
-    public function feed(string $path): Paginator
+    /**
+     * Which bucket an execution falls in: whole bucket lengths since the first
+     * bucket's start — the arithmetic the chart always did, on the epoch, so
+     * the display timezone only places the first bucket. `executed_at` is
+     * stored in UTC without a zone, which both epoch readings assume. Both
+     * numbers are integers this class computed, written into the SQL so the
+     * select and the GROUP BY are the same expression.
+     */
+    private function bucketExpression(string $driver, int $start, int $seconds): string
     {
-        return $this->executions()
-            ->simplePaginate(self::PER_PAGE)
+        return match ($driver) {
+            'pgsql'  => "floor((extract(epoch from executed_at) - {$start}) / {$seconds})",
+            'sqlite' => "((cast(strftime('%s', executed_at) as integer) - {$start}) / {$seconds})",
+            default  => throw new \LogicException("The activity chart has no epoch expression for the {$driver} driver."),
+        };
+    }
+
+    /**
+     * The feed, newest first, filters applied, without the payloads. Paged by
+     * cursor (`executed_at`, `id`): an OFFSET grows with the page, and a row
+     * the sync inserts meanwhile would push the next page's first row back
+     * onto it.
+     */
+    public function feed(string $path): CursorPaginator
+    {
+        return self::paged($this->executions(), self::PER_PAGE)
             ->withPath($path)
             ->appends($this->filters())
             ->fragment('ultimas-execucoes');
+    }
+
+    /**
+     * One page of a query ordered like `executions()` (the feed, a board's
+     * table), by cursor. Laravel writes the cursor as `executed_at < ? or
+     * (executed_at = ? and id < ?)`, an OR no index can start from, so Postgres
+     * walked every newer row to reach a deep page (~270 ms on SVL's seven
+     * days). The same bound alone, inclusive, is redundant for the result and
+     * is where the index scan starts.
+     */
+    public static function paged(Builder $query, int $perPage): CursorPaginator
+    {
+        $cursor = BaseCursorPaginator::resolveCurrentCursor();
+        $at = $cursor?->toArray()['executed_at'] ?? null;
+
+        if (is_string($at)) {
+            $query->where('executed_at', $cursor->pointsToNextItems() ? '<=' : '>=', $at);
+        }
+
+        return $query->cursorPaginate($perPage, cursor: $cursor);
     }
 
     /**

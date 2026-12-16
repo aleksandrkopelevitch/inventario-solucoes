@@ -33,13 +33,17 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class SplitFiscalController extends Controller
 {
-    public function index(SplitFiscalBoardRequest $request): View
+    public function index(SplitFiscalBoardRequest $request): View|JsonResponse
     {
-        $board = $request->digibeeBoard();
+        $urls = SplitFiscalUrls::internal($request->digibeeBoard());
+
+        if ($request->wantsJson()) {
+            return self::feedPage($request, $urls);
+        }
 
         return view('split-fiscal.index', [
             'board' => $request->board(),
-            'urls'  => SplitFiscalUrls::internal($board),
+            'urls'  => $urls,
         ]);
     }
 
@@ -75,8 +79,7 @@ class SplitFiscalController extends Controller
             'board' => $board,
             'table' => $table,
             'urls'  => SplitFiscalUrls::internal($board->digibeeBoard),
-            'rows'  => $table->query($board)
-                ->simplePaginate(BoardTable::PER_PAGE)
+            'rows'  => SplitFiscalBoard::paged($table->query($board), BoardTable::PER_PAGE)
                 ->appends($board->filters())
                 ->fragment('ultimas-execucoes'),
             'total' => $table->query($board)->reorder()->count(),
@@ -145,6 +148,17 @@ class SplitFiscalController extends Controller
         $board = $request->board();
 
         return response()->json(['updatableSlots' => self::slots($board, $urls)]);
+    }
+
+    /**
+     * One page of the feed, alone: its links (`data-ak-slot-link`) fetch the
+     * board's own URL as JSON and swap only this slot. Re-rendering the cards
+     * and the chart for every page was what made paging heavy (2026-12-16);
+     * the same URL opened in a tab is still the whole page.
+     */
+    public static function feedPage(SplitFiscalBoardRequest $request, SplitFiscalUrls $urls): JsonResponse
+    {
+        return response()->json(['updatableSlots' => [Feed::slot($request->board(), $urls)]]);
     }
 
     /** @param  array{type: string, message: string}  $result */

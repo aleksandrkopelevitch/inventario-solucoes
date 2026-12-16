@@ -244,6 +244,21 @@ it('lists the price updates as a table, one field per column, under the feed\'s 
         ->assertDontSee('5118529');
 });
 
+it('pages the table by cursor, a hundred rows a page', function () {
+    foreach (range(1, 101) as $i) {
+        SplitFiscalExecution::create(['execution_key' => "p-{$i}", 'pipeline' => 'evt-send-preco-vtex', 'executed_at' => now()->subSeconds($i), 'outcome' => 'success', 'request' => json_encode(['SKU' => sprintf('SKU-%03d', $i)])]);
+    }
+
+    $first = $this->actingAs(vtexMember())->get(route('vtex.tables.show', 'precos'))->assertOk()
+        ->assertSee('SKU-001')->assertSee('SKU-100')->assertDontSee('SKU-101')
+        ->getContent();
+
+    preg_match('/href="([^"]*cursor=[^"]*)"/', $first, $next);
+
+    $this->actingAs(vtexMember())->get(html_entity_decode($next[1]))->assertOk()
+        ->assertSee('SKU-101')->assertDontSee('SKU-100');
+});
+
 it('exports every row the filters select as CSV, for Excel in PT-BR', function () {
     $this->travelTo('2026-12-11 12:00:00');
     vtexSampleSync();

@@ -1,6 +1,8 @@
 {{-- "Últimas execuções" (App\View\Components\SplitFiscal\Feed): newest first,
      each row with its direction, reference, outcome and the button that opens
-     the stored request and response in the page's own dialog. --}}
+     the stored request and response in the page's own dialog. Paged by cursor;
+     a page link swaps only this slot (data-ak-slot-link), so the cards and the
+     chart are not drawn again for every page. --}}
 @use('App\Support\SplitFiscal\SplitFiscalDisplay', 'D')
 @use('App\Support\SplitFiscal\SplitFiscalFlows')
 @php
@@ -86,15 +88,14 @@
         @if ($executions->hasPages())
             <nav class="flex items-center justify-between border-t border-line px-5 py-3 text-sm" aria-label="Paginação">
                 @if ($executions->previousPageUrl())
-                    <a href="{{ $executions->previousPageUrl() }}" class="inline-flex items-center gap-1 font-medium text-accent hover:underline">
+                    <a href="{{ $executions->previousPageUrl() }}" data-ak-slot-link class="inline-flex items-center gap-1 font-medium text-accent hover:underline">
                         <x-heroicon-o-chevron-left class="size-4" /> Mais recentes
                     </a>
                 @else
                     <span></span>
                 @endif
-                <span class="text-xs text-muted">Página {{ $executions->currentPage() }}</span>
                 @if ($executions->nextPageUrl())
-                    <a href="{{ $executions->nextPageUrl() }}" class="inline-flex items-center gap-1 font-medium text-accent hover:underline">
+                    <a href="{{ $executions->nextPageUrl() }}" data-ak-slot-link class="inline-flex items-center gap-1 font-medium text-accent hover:underline">
                         Mais antigas <x-heroicon-o-chevron-right class="size-4" />
                     </a>
                 @else
