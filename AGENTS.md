@@ -129,7 +129,7 @@ asks about that work. The map is generated from each file's own frontmatter.
 
 ### Processes — read before doing this
 
-`ppr/processes/<name>/SKILL.md`, loaded as skills by every agent here: `digibee-logs`, `finish-spec`, `git-flow`, `maintain-ppr`.
+`ppr/processes/<name>/SKILL.md`, loaded as skills by every agent here: `digibee-logs`, `finish-spec`, `git-flow`, `maintain-ppr`, `write-spec`.
 
 ### Progress — open work
 

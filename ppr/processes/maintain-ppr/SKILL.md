@@ -37,7 +37,7 @@ description: "Keeping the PPR structure right: where a new rule, process or spec
   goes in that agent's own user folder (for Claude Code, `~/.claude/skills`)
   or in a plugin, which is where every personal skill already lives.
 - It is one piece of work with an end → a spec, `ppr/progress/<name>.md`,
-  whose first lines carry a `Status:` line starting with `draft`,
+  opened from `write-spec`'s template, whose first lines carry a `Status:` line starting with `draft`,
   `in progress`, `on hold`, `implemented` or `done`; what follows the word
   says what is left (`**implemented (phases 0–3); open: …**`). A spec the
   owner paused is `on hold`: it stays in `ppr/progress/` and in the map, so
