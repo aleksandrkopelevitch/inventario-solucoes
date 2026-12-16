@@ -21,6 +21,10 @@ description: "Keeping the PPR structure right: where a new rule, process or spec
   created (tested 2026-12-15 with a canary rule): a rule about making a new
   file of a kind reaches a session that looked at the folder first, which
   sessions usually do, but not one that writes blind.
+- A rule lists no uses of what it describes (the screens that call a
+  module, the files that follow a pattern): `grep` finds them, and a list
+  invites every new use to add itself — four of five sessions did, on the
+  first trim of `data-ak-attribute-reference.md` (2026-12-15).
 - It describes how we DO something that repeats → a process,
   `ppr/processes/<name>/SKILL.md`, with `name` (equal to the folder) and a
   `description` that says what it does AND when to use it. Every agent
