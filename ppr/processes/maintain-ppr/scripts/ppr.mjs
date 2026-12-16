@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PPR: Rules, Processes, Progress, for Claude Code, Codex and Gemini/Antigravity.
+// AKOP Core: Rules, Processes, Progress (PPR), for Claude Code, Codex and Gemini/Antigravity.
 //
 //   node ppr/processes/maintain-ppr/scripts/ppr.mjs sync    write the map, the Antigravity rules, the links
 //   node ppr/processes/maintain-ppr/scripts/ppr.mjs check   change nothing; exit 1 on any problem (CI)
