@@ -4,18 +4,22 @@ namespace App\Support\Digibee\Monitor;
 
 /**
  * Masks what a production log line must not carry into a terminal or a model
- * prompt.
+ * prompt: credentials, always; personal data only where the text may leave
+ * Leo.
  *
  * Measured, not hypothetical: on 2026-11-04 the Monitor showed three pipelines
  * (zfl-cli-analise-fin-detalhe, zfl-valida-credito-clie,
  * zfl-cliente-seleciona-penca) logging their whole inbound request — the
- * consumer's `Authorization: Basic` included — and evt-pedido-vtex-sap logging
- * full VTEX orders with the customer's CPF, e-mail and phone. Whatever reads
- * these logs on a person's behalf inherits both.
+ * consumer's `Authorization: Basic` included. Over-redaction is the cheap side
+ * of that trade: a masked credential costs a troubleshooting session nothing,
+ * an unmasked one in a chat transcript costs a rotation.
  *
- * Over-redaction is the cheap side of the trade. A masked phone costs a
- * troubleshooting session nothing; an unmasked Basic credential in a chat
- * transcript costs a rotation. What this deliberately leaves alone is NAMES:
+ * Personal data (CPF/CNPJ, e-mail, phone — evt-pedido-vtex-sap logs whole VTEX
+ * orders) was masked too until 2026-12-16, when the owner lifted it: an order
+ * is looked up by a customer's CPF, and a log that then reads `[cpf]` is
+ * useless to the person or agent reading it. It is masked now only with
+ * `maskPersonalData`, which the one surface served outside Leo turns on — a
+ * board with a magic link (`ExecutionReading`). NAMES were never masked:
  * product names, pipeline names and SAP fields share the shape of a person's
  * name, and masking them would gut the logs this exists to read.
  */
@@ -47,6 +51,8 @@ final class LogRedactor
      * evt-insert-bq went through when only the bare `cpf`/`cnpj` were listed.
      */
     private const PERSONAL_KEYS = '/document|cpf|cnpj|email|e-mail|phone|telefone|celular|mobile/i';
+
+    public function __construct(private readonly bool $maskPersonalData = false) {}
 
     public function redact(string $text): string
     {
@@ -103,6 +109,10 @@ final class LogRedactor
             fn (array $m) => self::isSecretKey($m[1]) ? "{$m[1]}{$m[2]}[redacted]" : $m[0],
             $text,
         );
+
+        if (! $this->maskPersonalData) {
+            return $text;
+        }
 
         $rules = [
             // Possessive and anchored to the START of a run, so a long blob
@@ -174,7 +184,8 @@ final class LogRedactor
 
     /**
      * Masks the value of every `"key": value` pair whose key names a secret
-     * (any value) or a person (a string, or a number of six digits or more).
+     * (any value) or, with `maskPersonalData`, a person (a string, or a number
+     * of six digits or more).
      * The mask stays a JSON string, so a redacted document still parses.
      */
     private function pairs(string $pattern, string $quote, string $text): string
@@ -190,7 +201,7 @@ final class LogRedactor
                 return $isNumber || $string !== '' ? $mask : $whole;
             }
 
-            if (preg_match(self::PERSONAL_KEYS, $key) === 1) {
+            if ($this->maskPersonalData && preg_match(self::PERSONAL_KEYS, $key) === 1) {
                 return ($isNumber ? preg_match('/^\d{6,}$/', $number) === 1 : $string !== '') ? $mask : $whole;
             }
 

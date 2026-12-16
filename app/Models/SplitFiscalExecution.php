@@ -13,8 +13,9 @@ use Illuminate\Database\Eloquent\Model;
  * One execution of a monitored pipeline — any board's (App\Enums\DigibeeBoard;
  * a pipeline belongs to one board, so its name says which) — copied from
  * Digibee by `SyncSplitFiscalExecutions` for the dashboard to read. `request` and
- * `response` are stored already redacted — nothing unredacted reaches the
- * database, so no screen built on it (the magic link included) can leak it.
+ * `response` are stored already redacted (`ExecutionReading`): credentials on
+ * every board, personal data too on a shareable one — so no screen built on
+ * it, the magic link included, can leak what it must not show.
  */
 class SplitFiscalExecution extends Model
 {

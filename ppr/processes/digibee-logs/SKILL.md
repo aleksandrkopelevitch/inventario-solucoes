@@ -11,8 +11,8 @@ they invoked it by name, otherwise their message. It usually reads like
 `<termo> [pipeline] [janela: 30m|6h|2d] [test]`.
 
 Everything here goes through `php artisan digibee:logs`, which replays the
-user's own Monitor session from this workstation and writes **already
-redacted** output (see `ppr/rules/digibee-knowledge-base.md`, section
+user's own Monitor session from this workstation and writes output with its
+**credentials already redacted** (see `ppr/rules/digibee-knowledge-base.md`, section
 "Reading production logs"). It is read-only. Never reach Digibee any other way:
 no curl, no reading `storage/app/private/digibee-monitor/session.json`, never
 print or reuse a token — not even one the user pasted.
@@ -139,18 +139,16 @@ was capped or unreadable.
 
 When the user asks for a file (CSV, Markdown), write it next to the JSON in
 `storage/app/private/digibee-monitor/reports/` and give the path — it is
-redacted production data, so not in the repository, not in `/tmp`.
+production data with customers' CPF/CNPJ, e-mails and phones in it, so not in
+the repository, not in `/tmp`.
 
 ## Rules for the content
 
-- Masked values (`[redacted]`, `[email]`, `[cpf]`, `[cnpj]`, `[phone]`,
-  `[redacted-jwt]`) stay masked. Never try to recover them, and never repeat a
-  credential or personal datum if one slipped through — point it out instead,
-  it is a redaction gap worth fixing in `LogRedactor`.
-- The term the user searched for may itself be personal data (a CPF, a
-  phone); use it in the commands, but don't spread it around the report more
-  than needed. The platform searches the UNREDACTED text, so a line can match
-  and still not show the term: it sat in a masked field. Say so ("o valor está
-  num campo mascarado — CpfCnpj/Telefone"), naming the masked keys in that
-  line, instead of reporting the match as unexplained.
+- Masked credentials (`[redacted]`, `[redacted-jwt]`) stay masked. Never try
+  to recover them, and never repeat a credential if one slipped through —
+  point it out instead, it is a redaction gap worth fixing in `LogRedactor`.
+- CPF/CNPJ, e-mails and phones come through as they are (the owner's call,
+  2026-12-16): use them to correlate and explain, but don't spread them around
+  the report more than the analysis needs — the term the user searched for
+  included.
 - Never run anything that writes to Digibee. This skill only reads.

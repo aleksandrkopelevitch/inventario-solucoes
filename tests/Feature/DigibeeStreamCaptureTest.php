@@ -87,9 +87,10 @@ it('captures a gzipped batch of concatenated events, redacted', function () {
         ->and($batches[0]['values'][0]['event']['pipelineName'])->toBe('evt-pedido-vtex-sap')
         ->and($file)
         ->not->toContain('bGVvOnNlY3JldA==')
-        ->not->toContain('20335613802')
-        ->not->toContain('someone@example.com')
-        ->not->toContain('capture-secret');
+        ->not->toContain('capture-secret')
+        // Credentials only: personal data is not masked since 2026-12-16.
+        ->toContain('20335613802')
+        ->toContain('someone@example.com');
 });
 
 it('keeps a body that is not concatenated JSON as redacted text instead of refusing it', function () {
@@ -101,7 +102,7 @@ it('keeps a body that is not concatenated JSON as redacted text instead of refus
     expect($batch['format'])->toBe('text')
         ->and($batch['auth_scheme'])->toBe('Bearer')
         ->and($batch['text'])->toContain('plain line from pipeline')
-        ->and($batch['text'])->not->toContain('203.356.138-02');
+        ->and($batch['text'])->toContain('203.356.138-02');
 });
 
 it('keeps only the size and first bytes of a body that will not inflate', function () {

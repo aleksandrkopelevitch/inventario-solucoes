@@ -163,7 +163,7 @@ it('refuses to mix a payload search with a log-line search', function () {
     unlink($path);
 });
 
-it('collects every matched execution into one redacted report file', function () {
+it('collects every matched execution into one report file, customer data readable', function () {
     $session = sys_get_temp_dir() . '/monitor-session-' . uniqid() . '.json';
     file_put_contents($session, json_encode(['authorization' => 'Bearer ' . monitorJwt(now()->addDay()->timestamp), 'apikey' => 'k']));
     withMonitorConfig($session);
@@ -193,7 +193,9 @@ it('collects every matched execution into one redacted report file', function ()
     $written = file_get_contents($report);
     $data = json_decode($written, true);
 
-    expect($written)->not->toContain('56212410000150')
+    // Personal data is not masked in log reads (2026-12-16): the document
+    // reads as it was sent, one escape deeper included.
+    expect($written)->toContain('56212410000150')
         ->and(decoct(fileperms($report) & 0777))->toBe('600')
         ->and($data['query'])->toMatchArray(['searched' => 'executions', 'search' => '5000321'])
         ->and($data['unreadable'])->toBe(['older'])
@@ -343,13 +345,33 @@ it('reads the session expiry from the JWT without verifying it', function () {
         ->and(monitorSession(now()->addSeconds(30)->timestamp)->expired())->toBeTrue();
 });
 
-it('masks the credentials and personal data seen in real production logs', function () {
-    $line = 'LogConnector: Entrada pipeline - {"headers":{"Authorization":"Basic bGVvOnNlY3JldA==","X-Consumer-ID":"07f2"},'
+function monitorProductionLogLine(): string
+{
+    return 'LogConnector: Entrada pipeline - {"headers":{"Authorization":"Basic bGVvOnNlY3JldA==","X-Consumer-ID":"07f2"},'
         . '"customer":{"email":"someone@example.com","phone":"+5511999466944","document":"20335613802","name":"Erica"},'
         . '"token":"abc","CustomerRegistrationAddress":{"zipcode":"05707-001"}} Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghij '
         . 'cpf 203.356.138-02 contato outro@empresa.com.br';
+}
 
-    $redacted = (new LogRedactor)->redact($line);
+it('masks the credentials seen in real production logs and leaves the customer readable', function () {
+    // The owner's call, 2026-12-16: masked CPF/CNPJ, e-mail and phone made
+    // the logs useless for analysis. Credentials stay masked.
+    $redacted = (new LogRedactor)->redact(monitorProductionLogLine());
+
+    expect($redacted)
+        ->not->toContain('bGVvOnNlY3JldA==')
+        ->not->toContain('eyJhbGciOiJIUzI1NiJ9')
+        ->toContain('"Authorization":"[redacted]"')
+        ->toContain('"token":"[redacted]"')
+        ->toContain('"email":"someone@example.com"')
+        ->toContain('"phone":"+5511999466944"')
+        ->toContain('"document":"20335613802"')
+        ->toContain('cpf 203.356.138-02 contato outro@empresa.com.br')
+        ->toContain('"X-Consumer-ID":"07f2"');
+});
+
+it('masks the personal data too when asked to, for a surface served outside Leo', function () {
+    $redacted = (new LogRedactor(maskPersonalData: true))->redact(monitorProductionLogLine());
 
     expect($redacted)
         ->not->toContain('bGVvOnNlY3JldA==')
@@ -382,7 +404,7 @@ it('masks a credential carried in a URL query string', function () {
         ->toBe('GET /x?token=[redacted]&access_token=[redacted] HTTP/1.1');
 });
 
-it('masks keys inside JSON held in a JSON string, and numeric values', function () {
+it('masks personal keys inside JSON held in a JSON string, and numeric values, when asked to', function () {
     // The shape of an execution payload: the response body is a JSON string.
     $payload = json_encode(['payload.response' => json_encode([
         'cl'      => ['document' => '56212410000150', 'phone' => '11964101358', 'firstName' => 'CONCEITO CASA'],
@@ -393,7 +415,13 @@ it('masks keys inside JSON held in a JSON string, and numeric values', function 
         'NumeroCelular' => 11987654321,
     ])]);
 
-    $redacted = (new LogRedactor)->redact($payload);
+    $redacted = (new LogRedactor(maskPersonalData: true))->redact($payload);
+
+    expect((new LogRedactor)->redact($payload))
+        ->not->toContain('c2VjcmV0')
+        ->toContain('56212410000150')
+        ->toContain('09007432000107')
+        ->toContain('11987654321');
 
     expect($redacted)
         ->not->toContain('56212410000150')
@@ -428,9 +456,10 @@ it('masks a secret whatever the key\'s spelling', function (string $text) {
 ]);
 
 it('masks a numeric secret and keeps the JSON parseable', function () {
-    $redacted = (new LogRedactor)->redact('{"password":12345678,"cpf":20335613802,"order":5512}');
+    $text = '{"password":12345678,"cpf":20335613802,"order":5512}';
 
-    expect(json_decode($redacted, true))->toBe(['password' => '[redacted]', 'cpf' => '[redacted]', 'order' => 5512]);
+    expect(json_decode((new LogRedactor)->redact($text), true))->toBe(['password' => '[redacted]', 'cpf' => 20335613802, 'order' => 5512])
+        ->and(json_decode((new LogRedactor(maskPersonalData: true))->redact($text), true))->toBe(['password' => '[redacted]', 'cpf' => '[redacted]', 'order' => 5512]);
 });
 
 it('leaves alone what only looks like a secret', function (string $text) {
@@ -454,8 +483,9 @@ it('stays linear on the long blobs production payloads carry', function () {
     // times the text may cost at most eight times, the fastest of five
     // interleaved rounds, so a stall in one round is discarded. Measured:
     // the rules cost 3–5×, and a quadratic e-mail rule 16× (0.5 s → 8.6 s;
-    // these sizes keep a regression at seconds, not minutes).
-    $redactor = new LogRedactor;
+    // these sizes keep a regression at seconds, not minutes). The e-mail rule
+    // runs only where personal data is masked.
+    $redactor = new LogRedactor(maskPersonalData: true);
     $payload = fn (int $kb) => '{"file":"' . str_repeat('0123456789abcdef', $kb * 64) . '","to":"a@b.com"}';
     $texts = [$payload(25), $payload(100)];
     $fastest = [PHP_INT_MAX, PHP_INT_MAX];

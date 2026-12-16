@@ -222,10 +222,20 @@ keeps the `authorization` + `apikey` headers of the first Monitor call;
   workstation session is a 0600 file under `storage/app/private/digibee-monitor/`,
   never `.env`. The server has its OWN session since 2026-11-06, sent from an
   admin's browser — see "The server's session" below.
-- **Everything printed is redacted first** (`LogRedactor`). Production logs and
-  execution payloads carry consumer `Authorization: Basic` headers and customer
-  CPF/CNPJ, e-mail and phone — including as JSON *inside a JSON string*, with
-  escaped quotes, which is what the first version of the key rules missed.
+- **Everything printed is redacted first** (`LogRedactor`), and redacted means
+  CREDENTIALS. Production logs and execution payloads carry consumer
+  `Authorization: Basic` headers — including as JSON *inside a JSON string*,
+  with escaped quotes, which is what the first version of the key rules missed.
+  They also carry customers' CPF/CNPJ, e-mail and phone, which were masked
+  until 2026-12-16 and are no longer, by the owner's decision: "todas as
+  leituras de logs da Digibee escondem dados como CPF, CNPJ e afins. Isso está
+  inviável para análise agentica ou mesmo humana" — an order looked up by a CPF
+  came back reading `[cpf]`. Credentials stay masked ("Continuam mascaradas").
+  The personal-data rules still exist behind `new LogRedactor(maskPersonalData:
+  true)`, for the one surface served outside Leo (the Split Fiscal board's
+  magic link, `ppr/rules/split-fiscal-dashboard.md`); the container builds the
+  default, so every log reader gets credentials-only. Don't turn it back on
+  for a log reader without asking the owner.
   **A key is read as WORDS** (`LogRedactor::isSecretKey()`): an exact list of
   spellings let `accessToken`, `clientSecret`, `api-key`,
   `Ocp-Apim-Subscription-Key`, numeric passwords, a Java map's `apikey=` and a
@@ -249,8 +259,9 @@ with the text under `filters.logMessage` (`--lines`, `--message`). A record is
 one log line: `body`, `severityText`, `attributes.pipeline.key` (the execution
 to open with `--key` — absent on the platform's own lines, e.g. a consumer
 draining on SIGTERM). Its `total` is capped at 10000, so it is printed as
-`10000+`. Personal-data keys are matched anywhere in the key name: a real
-`"CpfCnpj"` went through while only the bare `cpf`/`cnpj` were listed.
+`10000+`. Where personal data IS masked, its keys are matched anywhere in the
+key name: a real `"CpfCnpj"` went through while only the bare `cpf`/`cnpj`
+were listed.
 
 The `/digibee-logs` skill (`ppr/processes/digibee-logs/SKILL.md`) is the
 recipe on top: both searches (`--message` and `--search`), at most 10

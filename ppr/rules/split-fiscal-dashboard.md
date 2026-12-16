@@ -156,9 +156,16 @@ assumes and is easy to undo.
   from "Atualizar agora". A magic-link visitor must never be able to spend the
   server's Digibee session ("Sessão Digibee") by loading a page.
 - **Payloads are redacted BEFORE they are stored** (`LogRedactor::json()` per
-  string, then the whole). The magic link serves them, so an unredacted row
-  would be an unredacted public page. Don't add a column that keeps the raw
-  payload "for debugging".
+  string, then the whole). Credentials on every board; personal data (CPF/CNPJ,
+  e-mail, phone) only on a SHAREABLE board (`DigibeeBoard::shareable()`), since
+  the magic link serves what is stored and an unredacted row would be an
+  unredacted public page. SVL ⇄ ERP and VTEX, Leo accounts only, keep personal
+  data since 2026-12-16 — the owner chose "Logs + SVL/VTEX" when log reads
+  stopped masking it (`ppr/rules/digibee-knowledge-base.md`). Giving a board a
+  magic link therefore turns its masking on for NEW rows only: run
+  `digibee-board:rederive {board}` over the stored ones before the link goes
+  out. Don't
+  add a column that keeps the raw payload "for debugging".
 - **The window moves only on success.** A run starts at the last SUCCESSFUL
   run's `window_to` minus `overlap_minutes`, and the upsert on `execution_key`
   makes the overlap free. A failed run (no session, a 5xx) records its error and

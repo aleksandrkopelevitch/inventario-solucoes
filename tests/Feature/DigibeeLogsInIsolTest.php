@@ -140,7 +140,8 @@ it('searches through /mcp into a report, and queries it by its id', function () 
     $data = json_decode($answer['text'], true);
 
     expect($answer['isError'])->toBeFalse()
-        ->and($answer['text'])->not->toContain('123.456.789-09')
+        // Personal data reaches the client as it is (2026-12-16).
+        ->and($answer['text'])->toContain('123.456.789-09')
         ->and($data['coverage']['executions_found'])->toBe(2);
 
     $report = DigibeeLogReport::query()->where('uuid', $data['report'])->sole();

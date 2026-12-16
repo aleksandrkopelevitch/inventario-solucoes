@@ -274,7 +274,8 @@ php artisan digibee:logs --search=<pedido> --collect=r.json # abre todas e grava
 php artisan digibee:mcp                                    # as mesmas leituras por stdio, para o Claude Desktop
 ```
 
-Tudo o que eles imprimem ou gravam passa antes por `LogRedactor`. Quando a
+Tudo o que eles imprimem ou gravam passa antes por `LogRedactor`, que mascara
+credenciais (CPF/CNPJ, e-mail e telefone aparecem como estão). Quando a
 sessão vence, a resposta é a mesma instrução: rodar o login de novo.
 
 **O agendador, em produção.** O `schedule:run` roda a cada minuto pelo crontab do
@@ -1392,9 +1393,11 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   execuções por no máximo ~30 s e lista o resto como não abertas, pedindo um
   período menor; o relatório que ela gera fica guardado no iSol por 10 dias.
 
-  O que vale para as duas: tudo passa por `LogRedactor` antes de aparecer
-  (cabeçalhos `Authorization`, CPF/CNPJ, e-mail e telefone — inclusive dentro
-  de JSON escapado dentro de string); como toda leitura chega à Digibee como
+  O que vale para as duas: tudo passa por `LogRedactor` antes de aparecer,
+  que mascara credenciais (cabeçalhos `Authorization`, tokens, apikeys, senhas
+  — inclusive dentro de JSON escapado dentro de string). CPF/CNPJ, e-mail e
+  telefone aparecem como estão desde 2026-12-16: mascarados, os logs não
+  serviam para a análise; como toda leitura chega à Digibee como
   uma conta só, cada consulta é registrada com quem perguntou
   (`DigibeeLogLookup`) e limitada a 20 por minuto por pessoa; relatórios e
   registros somem depois de 10 dias, o mesmo prazo dos logs na Digibee.
