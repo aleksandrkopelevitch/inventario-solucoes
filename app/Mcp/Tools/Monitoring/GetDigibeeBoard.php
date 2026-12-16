@@ -51,7 +51,8 @@ class GetDigibeeBoard extends BoardTool
         já interpretados: no SVL ⇄ ERP uma recusa do ERP chega como HTTP 200 com
         E_RESULTADO NOK e aqui já aparece como "error", com a mensagem em "detail"; cada
         execução diz o ERP que a atendeu ("destination": "sap" para lojas até 1999,
-        "viasoft" para 2000+). Os payloads ficam guardados mascarados; abra um com
+        "viasoft" para 2000+). Os payloads ficam guardados com as credenciais mascaradas
+        (no Split Fiscal, também CPF/CNPJ, e-mails e telefones); abra um com
         get_digibee_board_execution pelo "execution_key".
 
         Filtros (os mesmos da tela): period (24h, 3d, 7d), process, status (error,

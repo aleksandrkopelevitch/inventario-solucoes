@@ -28,7 +28,7 @@ return [
     'title'              => 'SVL ⇄ ERP',
     'description'        => 'Acompanhe, quase em tempo real, as ordens de venda que o SVL cria, altera e cancela no ERP pela Digibee: o que foi enviado, o que o ERP respondeu e o que deu erro.',
     'search_placeholder' => 'Pedido, ordem, loja ou erro…',
-    'privacy_note'       => 'Credenciais, CPF/CNPJ, e-mails e telefones aparecem mascarados; o endereço de entrega e os cabeçalhos HTTP não são guardados.',
+    'privacy_note'       => 'Credenciais aparecem mascaradas; o endereço de entrega e os cabeçalhos HTTP não são guardados.',
 
     // `sap-rfc`: a SOAP envelope in, the RFC's envelope out
     // (App\Support\SplitFiscal\SapRfcReading).

@@ -34,7 +34,7 @@ return [
     'title'              => 'E-Commerce / VTEX',
     'description'        => 'Acompanhe, quase em tempo real, o que a loja virtual (VTEX) troca com o SAP pela Digibee: pedidos, clientes, estoque e preço — o que foi enviado, o que voltou e o que deu erro.',
     'search_placeholder' => 'Pedido, SKU, loja ou erro…',
-    'privacy_note'       => 'Credenciais, CPF/CNPJ, e-mails e telefones aparecem mascarados; os cabeçalhos HTTP não são guardados.',
+    'privacy_note'       => 'Credenciais aparecem mascaradas; os cabeçalhos HTTP não são guardados.',
 
     // `vtex`: each pipeline's own answer shape (VtexReading, above).
     'reader' => 'vtex',

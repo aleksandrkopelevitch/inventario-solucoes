@@ -25,9 +25,10 @@ use Illuminate\Http\Client\ConnectionException;
  * `DigibeeMonitorClient`, whose closed route list is reads; the one thing they
  * write is a report.
  *
- * Every byte they answer passes through `LogRedactor::json()`. The answer goes
- * into a chat transcript — the same reason the terminal output is redacted,
- * with a wider audience.
+ * Every byte they answer passes through `LogRedactor::json()`, which masks
+ * credentials: the answer goes into a chat transcript — the same reason the
+ * terminal output is redacted, with a wider audience. Personal data is not
+ * masked (the owner's call, 2026-12-16 — see LogRedactor).
  *
  * Descriptions and messages are in Portuguese: they are read by the model in
  * a PT-BR conversation and shown in the client's tool list, like the iSol

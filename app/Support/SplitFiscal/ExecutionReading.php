@@ -24,8 +24,6 @@ use App\Support\Digibee\Monitor\LogRedactor;
  */
 final class ExecutionReading
 {
-    public function __construct(private readonly LogRedactor $redactor) {}
-
     /**
      * @return array{status_code: ?int, outcome: string, destination: ?string, reference: ?string, detail: ?string, request: ?string, response: ?string}
      */
@@ -80,6 +78,12 @@ final class ExecutionReading
      * own level, then the whole. Running it over a payload it already produced
      * changes nothing.
      *
+     * Credentials are masked on every board; personal data (CPF/CNPJ, e-mail,
+     * phone) only on a shareable one, since its magic link serves what is
+     * stored to people outside Leo. SVL ⇄ ERP and VTEX open to Leo accounts
+     * only and keep it — the owner's call, 2026-12-16
+     * (`ppr/progress/done/digibee-logs-personal-data.md`).
+     *
      * @param  list<string>  $omitXml
      * @param  list<string>  $dropXml
      */
@@ -95,11 +99,13 @@ final class ExecutionReading
             $data = SapRfcReading::trim($data, $omitXml, $dropXml);
         }
 
+        $redactor = new LogRedactor(maskPersonalData: $board->shareable());
+
         if (! is_array($data)) {
-            return $this->redactor->redact(is_string($data) ? $data : (string) json_encode($data));
+            return $redactor->redact(is_string($data) ? $data : (string) json_encode($data));
         }
 
-        $json = $this->redactor->json($data, 0);
+        $json = $redactor->json($data, 0);
         $redacted = json_decode($json, true);
 
         // A mask that broke the JSON keeps the redacted text rather than nothing.

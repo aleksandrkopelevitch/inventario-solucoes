@@ -10,7 +10,8 @@ use App\Support\SplitFiscal\SplitFiscalFlows;
 
 /**
  * One execution of a board with what was sent and what came back — the
- * payload dialog, as stored: already redacted, the address, headers, NF-e XML
+ * payload dialog, as stored: already redacted (credentials; personal data
+ * too on Split Fiscal, the shareable board), the address, headers, NF-e XML
  * and echoed tables never kept. Given compact (no re-indentation), since a
  * model reads it whole and every space is a token.
  *
@@ -40,8 +41,8 @@ class GetDigibeeBoardExecution extends BoardTool
         referência, destino) e o que foi enviado ("request") e o que voltou ("response"),
         como estão guardados.
 
-        Os payloads já estão mascarados (credenciais, CPF/CNPJ, e-mails, telefones) e não
-        trazem o que o painel nunca guarda: no SVL ⇄ ERP o endereço de entrega, os
+        As credenciais já estão mascaradas nos payloads; no Split Fiscal (que tem link
+        público) também CPF/CNPJ, e-mails e telefones. Os payloads não trazem o que o painel nunca guarda: no SVL ⇄ ERP o endereço de entrega, os
         cabeçalhos HTTP e as tabelas que a resposta repete; no vtex os cabeçalhos HTTP;
         no Split Fiscal o XML da nota.
         "[omitido]" marca o que foi retirado. Para o log completo da execução na

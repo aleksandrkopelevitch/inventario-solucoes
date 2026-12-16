@@ -78,7 +78,7 @@ it('speaks newline-delimited JSON-RPC on stdio and answers nothing to a notifica
 
     expect($responses)->toHaveCount(3)
         ->and($responses[0]['result']['protocolVersion'])->toBe('2025-06-18')
-        ->and($responses[0]['result']['instructions'])->toContain('mascarados')
+        ->and($responses[0]['result']['instructions'])->toContain('mascaradas')
         ->and($responses[1]['error']['code'])->toBe(JsonRpc::PARSE_ERROR)
         ->and(array_column($responses[2]['result']['tools'], 'name'))->toBe([
             'count_digibee_executions', 'search_digibee_logs', 'query_digibee_report', 'get_digibee_execution',

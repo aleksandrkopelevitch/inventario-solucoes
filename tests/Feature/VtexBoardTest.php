@@ -164,12 +164,13 @@ it('reads each pipeline\'s own answer: counters, updateCount, the error block, a
     expect(vtexRow('v-price-mute'))->outcome->toBe(SplitFiscalOutcome::Unknown);
 });
 
-it('never stores the headers, and masks the customer\'s document', function () {
+it('never stores the headers, and keeps the customer\'s document readable', function () {
     vtexSampleSync();
 
     expect(vtexRow('v-update')->request)->toContain('"headers":"[omitido]"')->not->toContain('52.67.245.111')->not->toContain('2A54482A');
-    expect(vtexRow('v-bq')->request)->not->toContain('36386664801');
-    expect(vtexRow('v-bq')->response)->not->toContain('36386664801');
+    // VTEX has no magic link, so only credentials are masked (2026-12-16).
+    expect(vtexRow('v-bq')->request)->toContain('36386664801');
+    expect(vtexRow('v-bq')->response)->toContain('36386664801');
 });
 
 it('keeps its own window: one hour on the first read', function () {

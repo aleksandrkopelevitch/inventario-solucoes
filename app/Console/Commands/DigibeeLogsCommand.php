@@ -20,8 +20,8 @@ use Symfony\Component\Console\Output\OutputInterface;
  * every log line of the one that matters.
  *
  * Everything printed passes through LogRedactor first. Production logs here
- * carry consumer credentials and customer data (see that class), and this
- * output is meant to be pasted into a chat or read by an agent.
+ * carry consumer credentials (see that class), and this output is meant to be
+ * pasted into a chat or read by an agent. Customer data is left readable.
  *
  * Workstation only: it replays a person's web session, captured by
  * `digibee:monitor:login`.
@@ -151,7 +151,8 @@ class DigibeeLogsCommand extends Command
      * It goes to a file, not the terminal, because a few hundred executions
      * are megabytes: the file is read with jq/grep, a terminal or a chat
      * would only be flooded. It stays on the workstation, under the
-     * git-ignored private disk, owner-only — redacted, but still production.
+     * git-ignored private disk, owner-only — credentials redacted, customer
+     * data not: production.
      */
     private function collect(DigibeeMonitorClient $client, LogRedactor $redactor, string $environment, bool $lines): int
     {

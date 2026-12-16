@@ -19,8 +19,9 @@ use Illuminate\Support\Str;
  * execution a search matched, opened and read top to bottom.
  *
  * The row is the question and its outcome; the executions are a JSON file on
- * the private disk (`file()`), REDACTED before it was written, since a report
- * is read on screen, downloaded and quoted into chats. Readable by every
+ * the private disk (`file()`), its credentials REDACTED before it was
+ * written, since a report is read on screen, downloaded and quoted into
+ * chats. Customer data stays readable (LogRedactor). Readable by every
  * account that reads the Integrations module, like the Especialista's
  * conversations; addressed by `uuid` everywhere outside the database.
  *

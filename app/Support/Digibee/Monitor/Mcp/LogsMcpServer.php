@@ -147,10 +147,10 @@ final class LogsMcpServer
     checagem). Sempre diga a cobertura: o que foi coletado contra o total da plataforma, e o que ficou
     de fora ou ilegível.
 
-    Dados mascarados ([redacted], [email], [cpf], [cnpj], [phone], [redacted-jwt]) continuam
-    mascarados: nunca tente recuperá-los e, se um dado pessoal ou credencial aparecer sem máscara,
-    aponte isso em vez de repeti-lo. A busca roda sobre o texto ORIGINAL, então uma execução pode bater
-    sem mostrar o termo: ele estava num campo mascarado — diga isso, nomeando o campo.
+    Credenciais mascaradas ([redacted], [redacted-jwt]) continuam mascaradas: nunca tente
+    recuperá-las e, se uma credencial aparecer sem máscara, aponte isso em vez de repeti-la.
+    CPF/CNPJ, e-mails e telefones vêm como estão: use-os na análise, mas não os espalhe pelo
+    relatório além do necessário.
 
     SEMPRE que uma ferramenta não conseguir falar com a Digibee — sessão ausente ou expirada, 401,
     403, erro de conexão ou timeout — pare e oriente o usuário a fazer o login: abrir o terminal do
