@@ -1,5 +1,5 @@
 {
-    "command": "npx --yes @alekop/ppr@0.5.0",
+    "command": "npx --yes @alekop/ppr@0.6.0",
     "rule_targets": [
         "antigravity"
     ],
