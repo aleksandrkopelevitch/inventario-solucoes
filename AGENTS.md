@@ -84,8 +84,8 @@ that code cannot say about itself (the why, the traps, the decisions), never a
 second description of it. Claude Code loads a rule by itself when a file it
 covers is read or edited (`.claude/rules` links to `ppr/rules`), and Antigravity
 from the copies in `.agents/rules/` — so in those, do not open rules ahead of
-time; creating a file loads none, so read one beside it first. Codex does not
-load rules: open one from the map below for a file you are about to change or
+time; creating a file loads none, so read one beside it first. Codex and Gemini do
+not load rules: open one from the map below for a file you are about to change or
 create. Read a process when you are about to do it. The map is generated from
 each file's own frontmatter.
 
