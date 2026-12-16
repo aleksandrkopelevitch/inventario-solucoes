@@ -58,7 +58,7 @@ From the repository root, run the sync:
     node ppr/processes/maintain-ppr/scripts/ppr.mjs sync
 
 The script travels inside this skill (Node, no dependencies, no network); its
-source is [AKOP Core](https://github.com/ale-kop/ppr). It rewrites the map in
+source is [AKOP Core](https://github.com/ale-kop/akop-core). It rewrites the map in
 `AGENTS.md`, the Antigravity copies in `.agents/rules/`, and repairs the links
 (`.claude/rules`, `.claude/skills`, `.agents/skills`). Then the same command
 with `check` must pass; `tests/Unit/PprStructureTest.php` runs it in the
