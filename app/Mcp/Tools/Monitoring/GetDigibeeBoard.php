@@ -60,10 +60,12 @@ class GetDigibeeBoard extends BoardTool
         loja ou trecho da mensagem de erro). "executions" vem da mais nova para a mais
         antiga, até {$max} por chamada; use offset para continuar.
 
-        A cópia guarda poucos dias (7 no SVL ⇄ ERP). Para algo mais antigo, para uma
-        pipeline fora dos painéis ou para o log completo de uma execução, use as
-        ferramentas de log da Digibee (search_digibee_logs, get_digibee_execution),
-        quando disponíveis.
+        A cópia guarda poucos dias (7 no SVL ⇄ ERP, 3 no VTEX). No VTEX, estoque e preço
+        (~4 milhões de execuções por dia) guardam as execuções uma a uma só por 24 horas:
+        os totais e os processos cobrem o período todo, "executions" só o último dia.
+        Para algo mais antigo, para uma pipeline fora dos painéis ou para o log completo
+        de uma execução, use as ferramentas de log da Digibee (search_digibee_logs,
+        get_digibee_execution), quando disponíveis.
         TXT;
     }
 

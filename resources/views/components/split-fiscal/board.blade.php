@@ -58,6 +58,18 @@
         </div>
     @endif
 
+    {{-- A read that ran out of pages: the next ones carry on from where it
+         stopped (SyncSplitFiscalExecutions), so this is a delay, not a hole. --}}
+    @if ($lastSucceeded?->truncated)
+        <div class="flex items-start gap-3 rounded-card border border-hot-line bg-hot-soft px-4 py-3 text-sm text-hot">
+            <x-heroicon-o-clock class="mt-0.5 size-5 shrink-0" />
+            <p>
+                <strong class="font-semibold">A leitura está atrasada.</strong>
+                A Digibee tinha mais execuções do que cabem numa leitura: o painel já tem tudo até {{ D::local($lastSucceeded->window_to, 'd/m H:i') }}, e as próximas leituras buscam o resto.
+            </p>
+        </div>
+    @endif
+
     {{-- The three systems, and how much went through each. --}}
     <div class="relative overflow-hidden rounded-card border border-line bg-surface px-4 py-6 shadow-card sm:px-6">
         <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-linear-to-r from-[#0a6ab6] via-[#6c1cf2] to-[#3d4146] opacity-80"></div>

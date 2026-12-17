@@ -32,7 +32,12 @@
                     <span class="font-semibold tabular-nums">{{ D::number($total) }}</span>
                     {{ $total === 1 ? 'execução' : 'execuções' }} de <span class="font-mono text-xs">{{ $table->pipeline }}</span> {{ $period }}
                 </p>
-                <p class="text-xs text-muted">Decimais com vírgula: o SAP envia “5.900” para 5,90.</p>
+                <p class="text-xs text-muted">
+                    Decimais com vírgula: o SAP envia “5.900” para 5,90.
+                    @if ($total > \App\Support\SplitFiscal\BoardTable::CSV_MAX_ROWS)
+                        O CSV traz as {{ D::number(\App\Support\SplitFiscal\BoardTable::CSV_MAX_ROWS) }} mais recentes, o limite do Excel: use os filtros para recortar.
+                    @endif
+                </p>
             </div>
 
             @if ($rows->isEmpty())
@@ -99,6 +104,13 @@
                         @endif
                     </nav>
                 @endif
+            @endif
+
+            @if ($note)
+                <p class="flex items-start gap-2 border-t border-line px-5 py-3 text-xs text-muted">
+                    <x-heroicon-o-information-circle class="mt-px size-4 shrink-0" />
+                    {{ $note }}
+                </p>
             @endif
         </section>
     </div>

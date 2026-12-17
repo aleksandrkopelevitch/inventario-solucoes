@@ -24,8 +24,10 @@
 | - a webhook's acknowledgement, which only says the message was taken
 |   (`accepted_when`, matched against its `message`/`mensagem`).
 |
-| Volume: stock and price run ~4 thousand times an hour EACH (~100 thousand a
-| day), which is why this board keeps three days and first looks back one hour.
+| Volume: stock runs ~1,200 times a MINUTE and price ~1,550 (~3.9 million a
+| day together, Digibee's own totals on 2026-12-17), which is why this board
+| reads with a short overlap and many pages, keeps their single executions 24
+| hours, and counts them in the five-minute rollup for its three days.
 |
 */
 
@@ -154,14 +156,28 @@ return [
     // noise to this reader, and most of a small call.
     'omit_payload_keys' => ['headers'],
 
-    // ~200 thousand executions a day between stock and price: a first read of
-    // one hour, enough pages for a five-minute run plus its overlap (~11 per
-    // busy pipeline), and three days kept.
+    // ~3.9 million executions a day between stock and price. A run reads
+    // five minutes plus a two-minute overlap: ~80 pages of stock and ~110 of
+    // price at ~0.6 s each. 150 a pipeline is twice that, so a backlog (the
+    // server without a session for a while) shrinks by about a run per run
+    // instead of being skipped. A first read looks back one hour.
     'first_lookback_hours' => 1,
-    'overlap_minutes'      => 10,
-    'max_pages'            => 60,
+    'overlap_minutes'      => 2,
+    'max_pages'            => 150,
 
     'refresh_cooldown_seconds' => 10,
 
+    // The counts (cards, chart) and every other pipeline's executions: three
+    // days. Stock's and price's single executions: 24 hours — three days of
+    // them would be ~12 million rows on a 4 GB server. Pruned hourly.
     'retention_days' => 3,
+
+    'detail_retention_hours' => [
+        'evt-send-estoque-vtex' => 24,
+        'evt-send-preco-vtex'   => 24,
+    ],
+
+    // Under the feed and the price table, when the period is longer than the
+    // shortest detail retention above.
+    'detail_note' => 'Estoque e preço: as execuções uma a uma ficam guardadas por 24 horas; os números e o gráfico cobrem o período todo.',
 ];

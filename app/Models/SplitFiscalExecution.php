@@ -64,8 +64,10 @@ class SplitFiscalExecution extends Model
     }
 
     /**
-     * Each board's executions past its own retention, and those of a pipeline
-     * no board lists any more past the longest one.
+     * Each board's executions past their pipeline's retention (`detail_retention_hours`,
+     * else the board's `retention_days`), and those of a pipeline no board
+     * lists any more past the longest one. Pruned hourly: VTEX's stock and
+     * price keep 24 hours, ~3.9 million rows a day.
      */
     public function prunable(): Builder
     {
@@ -75,8 +77,17 @@ class SplitFiscalExecution extends Model
 
         return static::query()->where(function (Builder $query) use ($boards, $longest, $listed) {
             foreach ($boards as $board) {
-                $query->orWhere(fn (Builder $q) => $q->forBoard($board)
-                    ->where('executed_at', '<', now()->subDays((int) $board->config('retention_days'))));
+                // One clause per distinct retention, not per pipeline.
+                $byHours = [];
+
+                foreach (SplitFiscalFlows::pipelines($board) as $pipeline) {
+                    $byHours[$board->detailRetentionHours($pipeline)][] = $pipeline;
+                }
+
+                foreach ($byHours as $hours => $pipelines) {
+                    $query->orWhere(fn (Builder $q) => $q->whereIn('pipeline', $pipelines)
+                        ->where('executed_at', '<', now()->subHours($hours)));
+                }
             }
 
             $query->orWhere(fn (Builder $q) => $q->whereNotIn('pipeline', $listed)->where('executed_at', '<', now()->subDays($longest)));

@@ -17,6 +17,7 @@ paths:
   - "app/Services/SplitFiscal/**"
   - "app/Console/Commands/SplitFiscalSyncCommand.php"
   - "app/Console/Commands/SplitFiscalRederiveCommand.php"
+  - "app/Console/Commands/SplitFiscalRollUpCommand.php"
   - "database/migrations/*split_fiscal*.php"
   - "app/Http/Controllers/SplitFiscalController.php"
   - "app/Http/Controllers/PublicSplitFiscalController.php"
@@ -32,6 +33,7 @@ paths:
   - "resources/js/modules/cooldown.js"
   - "resources/js/modules/slot-link.js"
   - "tests/Feature/SplitFiscalDashboardTest.php"
+  - "tests/Feature/DigibeeBoardCompleteSyncTest.php"
 ---
 
 ### "Monitoramento Digibee": one board, several processes
@@ -91,7 +93,7 @@ don't rename them for the sake of it (old migrations call
   (`SplitFiscalBoard::executions()`, every filter) narrowed to the pipeline: on
   the board the table's button submits the feed's form to the table
   (`formaction`), and the table page carries the same form. The CSV is every
-  row those filters select, walked by id (`lazyByIdDesc`, up to ~300 thousand),
+  row those filters select, walked by id (`lazyByIdDesc`, up to Excel's 1,048,575 rows),
   semicolon-separated with a BOM like the catalog's export; a `decimal` column
   turns the SAP's "5.900" into "5,900" on screen and in the file, since Excel in
   PT-BR reads the point as thousands. Decisions behind it (2026-12-11), each
@@ -121,9 +123,16 @@ don't rename them for the sake of it (old migrations call
   there. A lane joins its step's OWN two systems: the strip's left one on the
   left, and a step sending from the right (or to the left) runs backwards —
   VTEX → BigQuery is drawn BigQuery ← Digibee ← VTEX.
-- **VTEX volume:** stock and price run ~4 thousand times an hour each (~200
-  thousand a day together), so the board keeps 3 days, first looks back 1 h and
-  may page 60 times a run. Its "Últimos 7 dias" shows those 3 days.
+- **VTEX volume:** stock runs ~1,200 times a MINUTE and price ~1,550 (~3.9
+  million a day together; Digibee's own totals, 2026-12-17 — the "~200
+  thousand a day" this file said was what the truncated sync stored). So the
+  board reads with a two-minute overlap and 150 pages a pipeline (~190 pages,
+  ~2 min a run), keeps stock's and price's SINGLE executions 24 hours
+  (`detail_retention_hours`) and their counts, like everything else, 3 days;
+  first looks back 1 h. Its "Últimos 7 dias" shows those 3 days. Under the feed
+  and the price table, a period longer than 24 h says so (`detail_note`,
+  `SplitFiscalBoard::detailNote()`). The price table's CSV stops at Excel's
+  1,048,575 rows (`BoardTable::CSV_MAX_ROWS`) — a day of price is ~2 million.
 - **What SVL ⇄ ERP never stores:** the delivery address (`omit_xml_elements`,
   `I_ZFLTB010` → `[omitido]`), the HTTP `headers`, and the order tables the
   answer echoes (`drop_response_xml_elements`). XML is stored without the
@@ -172,6 +181,19 @@ assumes and is easy to undo.
   makes the overlap free. A failed run (no session, a 5xx) records its error and
   moves nothing, so the next one re-asks the same window. It never reaches back
   past `retention_days`, which is what Digibee itself keeps.
+- **A read never skips** (2026-12-17, `ppr/progress/done/digibee-board-complete-sync.md`).
+  Pages come OLDEST first (`order: ascending`, accepted by the route though the
+  web app never asks it), up to the board's `max_pages` a pipeline. A pipeline
+  with pages left stops at the last execution it read; the run's `window_to`
+  becomes the earliest such instant and `truncated` is set, so the next run
+  carries on from there, and the board shows "A leitura está atrasada" with
+  that instant. Until then pages came newest first and the sync went through
+  `ExecutionCollector::paged()`, which clamps every page count to 20 (it is the
+  LOG SEARCH's limit): VTEX's 60 and SVL's 40 were silently 20, and VTEX lost
+  two minutes in every five for weeks, with `truncated` written and never
+  shown. Don't route the sync back through `paged()`. Pages are stored as they
+  arrive (150 pages of payloads do not fit in memory together); the lock lasts
+  600 s.
 - **The ten-second cooldown is GLOBAL** (`RefreshSplitFiscalBoard`,
   `Cache::add`), not per person: it protects the one Digibee account every
   reader shares, and a magic-link press counts against the internal screen's
@@ -215,12 +237,39 @@ assumes and is easy to undo.
     "Página N" was, the bar prints the page's time span
     (`SplitFiscalDisplay::span()`), since a cursor has no page number; while a
     page loads the feed is `aria-busy` and dimmed;
-  - the "Atividade" chart is counted in SQL (`activity()`, one row per bucket
-    and outcome; the epoch expression is per driver, Postgres and SQLite), not
-    streamed into PHP row by row, and the cards and the chart read only the
-    index `(pipeline, executed_at, outcome, elapsed_ms, destination)` — never
-    the heap, which is mostly payload. A new aggregate over another column
-    belongs in that index, or it reads the payload pages again.
+  - the cards and the "Atividade" chart never read the executions: they sum
+    the five-minute ROLLUP (below), one row per bucket and outcome.
+- **The numbers come from a rollup** (2026-12-17): `split_fiscal_rollups`
+  (pipeline, five-minute bucket, outcome, destination; executions, elapsed sum
+  and count) and `split_fiscal_error_rollups` (the same errors by
+  `ExecutionOutcome::family()`; a row there is already counted in the first
+  table, which is why they are two). `RollUpSplitFiscalExecutions`, after every
+  read, DELETES the buckets the window touched and counts them again from the
+  executions — never increments: the overlap, a late execution and a re-read
+  all land in the same bucket. Things easy to break:
+  - **never below the oldest execution still stored** for a pipeline, and that
+    bucket itself only when it is inside the pipeline's retention: a bucket
+    whose executions were pruned is all count, and a recount would zero it.
+    Read from what is stored, not from the retention, so the first count (the
+    migration, `digibee-board:rollup`) took the days stored before stock and
+    price kept 24 hours;
+  - a period starts on a five-minute mark (`SplitFiscalBoard`'s constructor),
+    so the counts and the feed cover the same executions;
+  - the recount reads the executions through the index `(pipeline,
+    executed_at, outcome, elapsed_ms, destination)`, never the payload heap;
+    only errors with a message read the heap, for `detail`. A new aggregate
+    is a new rollup column, counted there;
+  - the epoch is `date_part` on Postgres (`SplitFiscalRollup::bucketIndex()`),
+    not `extract`, which is `numeric` since PG 14 and ~1.6× slower;
+  - `rederive` recounts the board after it changes rows; tests that seed
+    executions and assert numbers call `RollUpSplitFiscalExecutions` first;
+  - the price table's count is the rollup's (`countFromRollup()`, from where
+    the pipeline's executions are still kept) unless a search is set — counting
+    ~2 million rows on every page is what it replaced.
+- **Executions and counts are pruned HOURLY** (`routes/console.php`): at the
+  daily 04:30, "24 hours" held up to 48. Executions by
+  `DigibeeBoard::detailRetentionHours()` (a pipeline's
+  `detail_retention_hours`, else `retention_days`), counts by `retention_days`.
 - **Every way out of the filters lands back on them** (`#ultimas-execucoes`):
   the form's action (a GET form keeps its action's fragment), "Limpar filtros"
   and the feed's pages (`->fragment()`). Without it a filtered page reloads at

@@ -35,6 +35,7 @@ class Feed extends Component
             'domId'      => self::DOM_ID,
             'executions' => $this->board->feed($this->urls->page()),
             'filtered'   => $this->board->filters() !== [],
+            'note'       => $this->board->detailNote(),
         ]);
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\SplitFiscal\RollUpSplitFiscalExecutions;
 use App\Enums\AccessLevel;
 use App\Enums\AccessModule;
 use App\Enums\DigibeeBoard;
@@ -40,6 +41,10 @@ function boardMcpRows(): void
         'reference'                               => 'Ordem 1926223477 · status 50 · loja 1048', 'request' => '{}', 'response' => '{}']);
     // Another board's execution: never listed or opened from svl-erp.
     SplitFiscalExecution::create(['execution_key' => 'sf-1', 'pipeline' => 'promoberp-nota-entrada', 'executed_at' => now()->subMinutes(3), 'outcome' => 'success', 'reference' => 'NF 5600', 'request' => '{}', 'response' => '{}']);
+
+    // The totals count from the rollup, which the sync keeps.
+    app(RollUpSplitFiscalExecutions::class)->rebuild(DigibeeBoard::SvlErp);
+    app(RollUpSplitFiscalExecutions::class)->rebuild(DigibeeBoard::SplitFiscal);
 }
 
 it('reads a board as its screen shows it, from the local copy and never from Digibee', function () {

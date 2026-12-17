@@ -4,7 +4,9 @@ use App\Enums\DigibeeBoard;
 use App\Models\DigibeeLogLookup;
 use App\Models\DigibeeLogReport;
 use App\Models\McpWrite;
+use App\Models\SplitFiscalErrorRollup;
 use App\Models\SplitFiscalExecution;
+use App\Models\SplitFiscalRollup;
 use App\Models\SplitFiscalSync;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -106,12 +108,26 @@ Schedule::command('model:prune', ['--model' => [
     // The MCP write log keeps its own retention (McpWrite::RETENTION_DAYS,
     // 180 days) — long enough to notice and revert a wrong edit.
     McpWrite::class,
-    // The monitoring boards' local copy and their read log, each board's kept
-    // for its own `retention_days` (Digibee keeps ten).
-    SplitFiscalExecution::class,
+    // The monitoring boards' read log, each board's kept for its own
+    // `retention_days` (Digibee keeps ten). Their executions and counts are
+    // pruned hourly, below.
     SplitFiscalSync::class,
 ]])
     ->dailyAt('04:30')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+// The monitoring boards' executions, each pipeline's kept for its
+// `detail_retention_hours` (VTEX's stock and price: 24 hours, ~3.9 million
+// rows a day) or its board's `retention_days`, and their five-minute counts
+// for `retention_days`. Hourly: once a day, "24 hours" would hold up to 48.
+Schedule::command('model:prune', ['--model' => [
+    SplitFiscalExecution::class,
+    SplitFiscalRollup::class,
+    SplitFiscalErrorRollup::class,
+]])
+    ->hourlyAt(17)
     ->onOneServer()
     ->withoutOverlapping()
     ->runInBackground();

@@ -105,4 +105,13 @@
             </nav>
         @endif
     @endif
+
+    {{-- Some pipeline in scope keeps its single executions less than the
+         period (SplitFiscalBoard::detailNote()). --}}
+    @if ($note)
+        <p class="flex items-start gap-2 border-t border-line px-5 py-3 text-xs text-muted">
+            <x-heroicon-o-information-circle class="mt-px size-4 shrink-0" />
+            {{ $note }}
+        </p>
+    @endif
 </section>

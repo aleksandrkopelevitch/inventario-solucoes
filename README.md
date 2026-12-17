@@ -1466,8 +1466,13 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
 - **E-Commerce / VTEX** (`/vtex`, em "Monitoramento Digibee"): o mesmo painel
   para a loja virtual — pedidos, clientes, estoque e preço entre a VTEX e o SAP
   (todas as pipelines `vtex-2026` mais a `api-integra-estoque-preco`). Qualquer
-  conta da Leo; sem link mágico. Guarda só **3 dias** (estoque e preço rodam
-  ~4 mil vezes por hora cada), então "Últimos 7 dias" mostra esses 3. A consulta
+  conta da Leo; sem link mágico. Guarda só **3 dias**, então "Últimos 7 dias"
+  mostra esses 3. Estoque e preço rodam ~1.200 e ~1.550 vezes **por minuto**
+  (~3,9 milhões por dia): a leitura traz todas, da mais antiga para a mais nova,
+  e se uma leitura não dá conta a próxima continua de onde ela parou (o painel
+  avisa "A leitura está atrasada"). As execuções uma a uma de estoque e preço
+  ficam **24 horas**; os números e o gráfico vêm de um resumo de 5 em 5 minutos
+  que fica os 3 dias (`digibee-board:rollup` o recalcula). A consulta
   de cliente no BigQuery que responde 404 "Cliente não localizado" conta como
   sucesso: a consulta funcionou. Configuração em `config/vtex.php`.
 
@@ -1485,8 +1490,9 @@ API de `XMLHttpRequest` (`.onload`/`.send()`). Trate sempre como Promise
   - O filtro de **processo** vale aqui também: com "Pedidos" escolhido, a
     tabela fica vazia (a tela explica por quê).
   - **"Exportar CSV"** traz **todas** as linhas que os filtros selecionam, não só
-    a página na tela — 3 dias sem filtro passam de 200 mil linhas. Separado por
-    ponto e vírgula, com BOM, para o Excel em português abrir em colunas.
+    a página na tela, até 1.048.575 (o limite do Excel; um dia de preços sem
+    filtro passa de 2 milhões). Separado por ponto e vírgula, com BOM, para o
+    Excel em português abrir em colunas.
   - **Preços com vírgula, na tela e no CSV:** o SAP envia "5.900" (5,90), e o
     Excel em português leria o ponto como milhar (5.900). Para ver o valor
     exatamente como o SAP envia, tire `decimal` da coluna em `config/vtex.php`.
