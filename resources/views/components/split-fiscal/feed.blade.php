@@ -13,7 +13,7 @@
     ];
 @endphp
 
-<section id="{{ $domId }}" class="rounded-card border border-line bg-surface shadow-card">
+<section id="{{ $domId }}" class="rounded-card border border-line bg-surface shadow-card transition-opacity aria-busy:pointer-events-none aria-busy:opacity-60">
     @if ($executions->isEmpty())
         <div class="flex flex-col items-center gap-2 px-6 py-12 text-center">
             <x-heroicon-o-inbox class="size-10 text-faint" />
@@ -94,6 +94,7 @@
                 @else
                     <span></span>
                 @endif
+                <span class="text-xs tabular-nums text-muted" title="Intervalo das execuções desta página">{{ D::span($executions) }}</span>
                 @if ($executions->nextPageUrl())
                     <a href="{{ $executions->nextPageUrl() }}" data-ak-slot-link class="inline-flex items-center gap-1 font-medium text-accent hover:underline">
                         Mais antigas <x-heroicon-o-chevron-right class="size-4" />

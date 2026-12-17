@@ -206,7 +206,15 @@ assumes and is easy to undo.
     not shift the next page. `paged()` adds the cursor's `executed_at` as a
     plain bound, because Laravel's own `a < ? or (a = ? and id < ?)` is an OR
     no index starts from — without it a deep page walked every newer row.
-    There is no "Página N" any more: a cursor has no page number;
+    A cursor `paged()` did not write (anything but `executed_at` as a real
+    `Y-m-d H:i:s`, a positive integer `id` and a boolean direction) is
+    ignored and the first page shown: Laravel decodes any base64 JSON, and a
+    hand-made one was a 500 for anyone holding the magic link (fixed
+    2026-12-16, `ppr/progress/done/digibee-board-paging-hardening.md`). Rows
+    sharing a second are the common case on VTEX; `id` orders them. Where
+    "Página N" was, the bar prints the page's time span
+    (`SplitFiscalDisplay::span()`), since a cursor has no page number; while a
+    page loads the feed is `aria-busy` and dimmed;
   - the "Atividade" chart is counted in SQL (`activity()`, one row per bucket
     and outcome; the epoch expression is per driver, Postgres and SQLite), not
     streamed into PHP row by row, and the cards and the chart read only the

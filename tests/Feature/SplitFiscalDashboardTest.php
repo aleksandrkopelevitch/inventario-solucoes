@@ -15,6 +15,7 @@ use App\Models\SplitFiscalSync;
 use App\Models\User;
 use App\Services\SplitFiscal\SplitFiscalBoard;
 use App\Support\SplitFiscal\ExecutionOutcome;
+use App\Support\SplitFiscal\SplitFiscalDisplay;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
@@ -336,7 +337,9 @@ it('pages the feed by cursor, a page link swapping only the feed', function () {
 
     expect($first)->toContain('REF-01')->toContain('REF-25')->not->toContain('REF-26')
         ->toContain('data-ak-slot-link')
-        ->not->toContain('Página');
+        ->not->toContain('Página')
+        // Where "Página N" was, the span the page holds, oldest first.
+        ->toContain(SplitFiscalDisplay::local(now()->subMinutes(25), 'd/m H:i:s') . ' – ' . SplitFiscalDisplay::local(now()->subMinute(), 'H:i:s'));
 
     preg_match('/href="([^"]*cursor=[^"]*)"[^>]*data-ak-slot-link/', $first, $next);
     $next = html_entity_decode($next[1]);
@@ -361,6 +364,55 @@ it('pages the feed by cursor, a page link swapping only the feed', function () {
 
     // The same URL opened in a tab is the whole board.
     $this->actingAs($user)->get($next)->assertOk()->assertSee('REF-26')->assertSee('Atividade');
+});
+
+it('pages without a gap or a repeat through executions of the same second', function () {
+    // VTEX writes ~2 a second: ties on executed_at are the common case, and
+    // only the id orders them.
+    foreach (range(1, 60) as $i) {
+        SplitFiscalExecution::create(['execution_key' => "k-{$i}", 'pipeline' => 'promoberp-nota-entrada', 'executed_at' => $i <= 30 ? '2026-12-02 12:00:00' : '2026-12-02 11:59:59', 'outcome' => 'success', 'reference' => sprintf('TIE-%02d', $i)]);
+    }
+    $this->travelTo('2026-12-02 12:30:00');
+    $user = splitFiscalMember();
+
+    $seen = [];
+    $url = route('split-fiscal.index');
+
+    while ($url !== null) {
+        $content = $this->actingAs($user)->getJson($url)->assertOk()->json('updatableSlots.0.content');
+        preg_match_all('/TIE-\d\d/', $content, $references);
+        $seen = [...$seen, ...array_unique($references[0])];
+        $url = preg_match('/href="([^"]*cursor=[^"]*)"[^>]*data-ak-slot-link[^>]*>\s*Mais antigas/', $content, $next) ? html_entity_decode($next[1]) : null;
+    }
+
+    sort($seen);
+    expect($seen)->toBe(array_map(fn ($i) => sprintf('TIE-%02d', $i), range(1, 60)));
+});
+
+it('shows the first page for a cursor it did not write, never a 500', function () {
+    SplitFiscalExecution::create(['execution_key' => 'k-1', 'pipeline' => 'promoberp-nota-entrada', 'executed_at' => now()->subMinute(), 'outcome' => 'success', 'reference' => 'REF-ONLY']);
+    $user = splitFiscalMember();
+    $encode = fn (mixed $value) => rtrim(strtr(base64_encode(json_encode($value)), '+/', '-_'), '=');
+
+    foreach ([
+        'no id'          => $encode(['executed_at' => '2026-12-02 12:00:00', '_pointsToNextItems' => true]),
+        'not a date'     => $encode(['executed_at' => 'not-a-date', 'id' => 5, '_pointsToNextItems' => true]),
+        'rolled over'    => $encode(['executed_at' => '2026-02-30 12:00:00', 'id' => 5, '_pointsToNextItems' => true]),
+        'array'          => $encode(['executed_at' => ['x'], 'id' => 5, '_pointsToNextItems' => true]),
+        'id as text'     => $encode(['executed_at' => '2026-12-02 12:00:00', 'id' => '5 or 1=1', '_pointsToNextItems' => true]),
+        'direction text' => $encode(['executed_at' => '2026-12-02 12:00:00', 'id' => 5, '_pointsToNextItems' => 'yes']),
+        'extra column'   => $encode(['executed_at' => '2026-12-02 12:00:00', 'id' => 5, 'outcome' => 'x', '_pointsToNextItems' => true]),
+        'not json'       => 'abc',
+    ] as $label => $cursor) {
+        $this->actingAs($user)->get(route('split-fiscal.index', ['cursor' => $cursor]))
+            ->assertOk()->assertSee('REF-ONLY');
+    }
+
+    // The magic link, which anyone holding it can open.
+    PublicLink::generate(PublicLink::SPLIT_FISCAL, User::factory()->admin()->create());
+    auth()->logout();
+    $this->get(route('public.split-fiscal', ['token' => PublicLink::for(PublicLink::SPLIT_FISCAL)->token, 'cursor' => $encode(['executed_at' => 'x', '_pointsToNextItems' => true])]))
+        ->assertOk()->assertSee('REF-ONLY');
 });
 
 it('counts the activity chart per bucket, in the display timezone', function () {

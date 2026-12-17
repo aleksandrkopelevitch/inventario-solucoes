@@ -33,6 +33,33 @@ final class SplitFiscalDisplay
         return $at === null ? '—' : $at->copy()->setTimezone((string) config('app.display_timezone'))->format($format);
     }
 
+    /**
+     * The time span one page of executions holds, oldest first —
+     * "16/12 14:31:40 – 14:32:10", the date written once when both share it.
+     * Where "Página N" was: a cursor page has no number, and the times say
+     * more about where in the period the page is.
+     *
+     * @param  iterable<object{executed_at: CarbonInterface}>  $executions
+     */
+    public static function span(iterable $executions): ?string
+    {
+        $times = [];
+
+        foreach ($executions as $execution) {
+            $times[] = $execution->executed_at;
+        }
+
+        if ($times === []) {
+            return null;
+        }
+
+        $oldest = min($times);
+        $newest = max($times);
+        $sameDay = self::local($oldest, 'Y-m-d') === self::local($newest, 'Y-m-d');
+
+        return self::local($oldest, 'd/m H:i:s') . ' – ' . self::local($newest, $sameDay ? 'H:i:s' : 'd/m H:i:s');
+    }
+
     public static function number(int $n): string
     {
         return number_format($n, 0, ',', '.');
