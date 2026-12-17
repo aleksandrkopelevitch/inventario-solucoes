@@ -3,6 +3,7 @@
 namespace App\Enums;
 
 use App\Models\PublicLink;
+use App\Support\SplitFiscal\SplitFiscalFlows;
 
 /**
  * The "Monitoramento Digibee" dashboards: one business process each, read the
@@ -54,6 +55,30 @@ enum DigibeeBoard: string
     public function title(): string
     {
         return (string) $this->config('title');
+    }
+
+    /**
+     * Hours one pipeline's single executions are kept: its own
+     * `detail_retention_hours` (VTEX's stock and price, 24), else the board's
+     * `retention_days`. The rollup always keeps `retention_days`.
+     */
+    public function detailRetentionHours(string $pipeline): int
+    {
+        return (int) ($this->config('detail_retention_hours', [])[$pipeline] ?? (int) $this->config('retention_days') * 24);
+    }
+
+    /**
+     * The shortest detail retention among some pipelines (the board's, by
+     * default), in hours — what decides whether the feed warns that a
+     * period is longer than what it can list.
+     *
+     * @param  list<string>|null  $pipelines
+     */
+    public function shortestDetailRetentionHours(?array $pipelines = null): int
+    {
+        $pipelines ??= SplitFiscalFlows::pipelines($this);
+
+        return min(array_map($this->detailRetentionHours(...), $pipelines) ?: [(int) $this->config('retention_days') * 24]);
     }
 
     /** `{board}.{name}`, the board's own route names. */

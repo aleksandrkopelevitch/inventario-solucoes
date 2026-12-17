@@ -48,8 +48,13 @@ class DigibeeMonitorClient
     /** The most the route returns per page; asking for more is silently capped. */
     public const MAX_PAGE = 100;
 
+    /** The orders a page may be asked in; `ascending` answers oldest first (probed 2026-12-17). */
+    private const ORDERS = ['descending', 'ascending'];
+
     /**
-     * Completed executions in a window, newest first — the Executions tab.
+     * Completed executions in a window, newest first — the Executions tab —
+     * or oldest first (`$order` `ascending`), which the board sync asks so a
+     * read stopped by its page budget leaves no hole behind it.
      *
      * The filters are the tab's own, as captured on 2026-11-04: a pipeline
      * name (sent with `searchType: EXACT`, the only type seen) and a free-text
@@ -69,8 +74,9 @@ class DigibeeMonitorClient
         ?string $pipeline = null,
         ?string $payloadSearch = null,
         ?string $cursor = null,
+        string $order = 'descending',
     ): array {
-        return $this->windowed('/monitor/api/v1/executions', $environment, $from, $to, $limit, $pipeline, ['payloadSearch' => $payloadSearch], $cursor);
+        return $this->windowed('/monitor/api/v1/executions', $environment, $from, $to, $limit, $pipeline, ['payloadSearch' => $payloadSearch], $cursor, $order);
     }
 
     /**
@@ -109,7 +115,12 @@ class DigibeeMonitorClient
         ?string $pipeline,
         array $search,
         ?string $cursor,
+        string $order = 'descending',
     ): array {
+        if (! in_array($order, self::ORDERS, true)) {
+            throw new \InvalidArgumentException("Unknown page order \"{$order}\" — use descending or ascending.");
+        }
+
         $pipeline = trim((string) $pipeline);
 
         $filters = array_filter([
@@ -118,7 +129,7 @@ class DigibeeMonitorClient
             ...array_map(fn (?string $value) => trim((string) $value), $search),
         ], fn (string $value) => $value !== '');
 
-        $pagination = ['limit' => max(1, min($limit, self::MAX_PAGE)), 'order' => 'descending'];
+        $pagination = ['limit' => max(1, min($limit, self::MAX_PAGE)), 'order' => $order];
 
         if ($cursor !== null) {
             $pagination['cursor'] = $cursor;

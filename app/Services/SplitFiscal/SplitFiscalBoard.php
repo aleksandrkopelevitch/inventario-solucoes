@@ -4,9 +4,10 @@ namespace App\Services\SplitFiscal;
 
 use App\Enums\DigibeeBoard;
 use App\Enums\SplitFiscalOutcome;
+use App\Models\SplitFiscalErrorRollup;
 use App\Models\SplitFiscalExecution;
+use App\Models\SplitFiscalRollup;
 use App\Models\SplitFiscalSync;
-use App\Support\SplitFiscal\ExecutionOutcome;
 use App\Support\SplitFiscal\SplitFiscalFlows;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\CursorPaginator;
@@ -52,7 +53,11 @@ class SplitFiscalBoard
         public readonly ?string $reference = null,
     ) {
         $this->to = CarbonImmutable::now();
-        $this->from = $this->to->subHours(self::PERIODS[$period][1] ?? 24);
+
+        // On a five-minute mark: the rollup's buckets start there, so the
+        // counts and the feed cover the same executions.
+        $seconds = SplitFiscalRollup::BUCKET_SECONDS;
+        $this->from = CarbonImmutable::createFromTimestampUTC(intdiv($this->to->subHours(self::PERIODS[$period][1] ?? 24)->getTimestamp(), $seconds) * $seconds);
     }
 
     /** @return array<string, string> the filters as they go back into a URL, defaults left out */
@@ -138,9 +143,9 @@ class SplitFiscalBoard
 
     /**
      * Executions per bucket across the period, by outcome — the "Atividade"
-     * chart. Counted in SQL, one row per bucket and outcome: VTEX's three days
-     * are ~600 thousand executions, and streaming them into PHP to bucket each
-     * with Carbon took seconds on every render (2026-12-16).
+     * chart. Summed from the five-minute rollup (`split_fiscal_rollups`), one
+     * row per bucket and outcome: VTEX's stock and price are ~3.9 million
+     * executions a day, and their single executions are kept 24 hours only.
      *
      * @return array{buckets: list<array{at: CarbonImmutable, success: int, error: int, unknown: int, total: int}>, max: int, hours: int}
      */
@@ -157,11 +162,13 @@ class SplitFiscalBoard
             $buckets[] = ['at' => $at, 'success' => 0, 'error' => 0, 'unknown' => 0, 'total' => 0];
         }
 
-        $query = $this->scoped(SplitFiscalExecution::query())->toBase();
-        $bucket = $this->bucketExpression($query->getConnection()->getDriverName(), $start->getTimestamp(), $hours * 3600);
+        $query = $this->scopedRollups(SplitFiscalRollup::query())->toBase();
+        // The display timezone only places the first bucket; the rest is
+        // whole bucket lengths on the epoch.
+        $bucket = SplitFiscalRollup::bucketIndex($query->getConnection()->getDriverName(), 'bucket_at', $start->getTimestamp(), $hours * 3600);
 
         $rows = $query
-            ->selectRaw("{$bucket} as bucket, outcome, count(*) as total")
+            ->selectRaw("{$bucket} as bucket, outcome, sum(executions) as total")
             ->groupByRaw("{$bucket}, outcome")
             ->get();
 
@@ -179,21 +186,18 @@ class SplitFiscalBoard
         return ['buckets' => $buckets, 'max' => max(1, ...array_column($buckets, 'total')), 'hours' => $hours];
     }
 
-    /**
-     * Which bucket an execution falls in: whole bucket lengths since the first
-     * bucket's start — the arithmetic the chart always did, on the epoch, so
-     * the display timezone only places the first bucket. `executed_at` is
-     * stored in UTC without a zone, which both epoch readings assume. Both
-     * numbers are integers this class computed, written into the SQL so the
-     * select and the GROUP BY are the same expression.
-     */
-    private function bucketExpression(string $driver, int $start, int $seconds): string
+    /** `scoped()` for the rollup: the period, the process and the destination. */
+    private function scopedRollups(Builder $query): Builder
     {
-        return match ($driver) {
-            'pgsql'  => "floor((extract(epoch from executed_at) - {$start}) / {$seconds})",
-            'sqlite' => "((cast(strftime('%s', executed_at) as integer) - {$start}) / {$seconds})",
-            default  => throw new \LogicException("The activity chart has no epoch expression for the {$driver} driver."),
-        };
+        $query->where('bucket_at', '>=', $this->from)->where('bucket_at', '<=', $this->to);
+
+        if ($this->destination !== null) {
+            $query->where('destination', $this->destination);
+        }
+
+        return $query->whereIn('pipeline', $this->process !== null
+            ? SplitFiscalFlows::pipelinesOf($this->digibeeBoard, $this->process)
+            : SplitFiscalFlows::pipelines($this->digibeeBoard));
     }
 
     /**
@@ -292,6 +296,64 @@ class SplitFiscalBoard
         return $query->orderByDesc('executed_at')->orderByDesc('id');
     }
 
+    /**
+     * How many executions of one pipeline the filters select, from the
+     * rollup — what the price table says above its rows, without counting
+     * ~2 million of them on every page. From where the pipeline's executions
+     * are still kept, so it counts what the list can show. Null when a
+     * search is set: the rollup holds no text.
+     */
+    public function countFromRollup(string $pipeline): ?int
+    {
+        if ($this->reference !== null) {
+            return null;
+        }
+
+        if ($this->process !== null && ! in_array($pipeline, SplitFiscalFlows::pipelinesOf($this->digibeeBoard, $this->process), true)) {
+            return 0;
+        }
+
+        $seconds = SplitFiscalRollup::BUCKET_SECONDS;
+        $kept = CarbonImmutable::now()->subHours($this->digibeeBoard->detailRetentionHours($pipeline))->getTimestamp();
+        $from = max($this->from->getTimestamp(), intdiv($kept + $seconds - 1, $seconds) * $seconds);
+
+        $query = SplitFiscalRollup::query()
+            ->where('pipeline', $pipeline)
+            ->where('bucket_at', '>=', CarbonImmutable::createFromTimestampUTC($from))
+            ->where('bucket_at', '<=', $this->to);
+
+        if ($this->status !== 'all') {
+            $query->where('outcome', $this->status);
+        }
+
+        if ($this->destination !== null) {
+            $query->where('destination', $this->destination);
+        }
+
+        return (int) $query->sum('executions');
+    }
+
+    /**
+     * The board's `detail_note` when the period is longer than some
+     * pipeline in scope keeps its single executions (VTEX's stock and price,
+     * 24 hours): the feed lists less than the numbers count.
+     *
+     * @param  list<string>|null  $pipelines  the scope; the process filter's, or the board's, by default
+     */
+    public function detailNote(?array $pipelines = null): ?string
+    {
+        $note = $this->digibeeBoard->config('detail_note');
+        $pipelines ??= $this->process !== null
+            ? SplitFiscalFlows::pipelinesOf($this->digibeeBoard, $this->process)
+            : SplitFiscalFlows::pipelines($this->digibeeBoard);
+
+        if (! is_string($note) || $pipelines === []) {
+            return null;
+        }
+
+        return (self::PERIODS[$this->period][1] ?? 24) > $this->digibeeBoard->shortestDetailRetentionHours($pipelines) ? $note : null;
+    }
+
     public function lastSync(): ?SplitFiscalSync
     {
         return SplitFiscalSync::lastFinished($this->digibeeBoard);
@@ -348,12 +410,16 @@ class SplitFiscalBoard
         $stats = array_fill_keys($pipelines, ['total' => 0, 'success' => 0, 'error' => 0, 'unknown' => 0, 'avg_ms' => null, 'last_at' => null, 'last_outcome' => null, 'errors' => [], 'destinations' => []]);
         $elapsed = array_fill_keys($pipelines, [0, 0]);
 
-        $rows = SplitFiscalExecution::query()->toBase()
+        // Counted from the five-minute rollup, never from the executions
+        // (`RollUpSplitFiscalExecutions`).
+        $rollups = fn (string $model) => $model::query()->toBase()
             ->whereIn('pipeline', $pipelines)
-            ->where('executed_at', '>=', $this->from)
-            ->where('executed_at', '<=', $this->to)
+            ->where('bucket_at', '>=', $this->from)
+            ->where('bucket_at', '<=', $this->to);
+
+        $rows = $rollups(SplitFiscalRollup::class)
             ->groupBy('pipeline', 'outcome')
-            ->selectRaw('pipeline, outcome, count(*) as total, sum(elapsed_ms) as elapsed_sum, count(elapsed_ms) as elapsed_count')
+            ->selectRaw('pipeline, outcome, sum(executions) as total, sum(elapsed_sum) as elapsed_sum, sum(elapsed_count) as elapsed_count')
             ->get();
 
         foreach ($rows as $row) {
@@ -373,13 +439,10 @@ class SplitFiscalBoard
                 $stats[$pipeline]['destinations'] = array_fill_keys($destinations, 0);
             }
 
-            $routed = SplitFiscalExecution::query()->toBase()
-                ->whereIn('pipeline', $pipelines)
-                ->where('executed_at', '>=', $this->from)
-                ->where('executed_at', '<=', $this->to)
+            $routed = $rollups(SplitFiscalRollup::class)
                 ->whereIn('destination', $destinations)
                 ->groupBy('pipeline', 'destination')
-                ->selectRaw('pipeline, destination, count(*) as total')
+                ->selectRaw('pipeline, destination, sum(executions) as total')
                 ->get();
 
             foreach ($routed as $row) {
@@ -387,26 +450,18 @@ class SplitFiscalBoard
             }
         }
 
-        // What failed, grouped by the ERP's own message — the cards' "principais
-        // erros", which is the catalogue the integration team reads first.
-        $errors = SplitFiscalExecution::query()->toBase()
-            ->whereIn('pipeline', $pipelines)
-            ->where('executed_at', '>=', $this->from)
-            ->where('executed_at', '<=', $this->to)
-            ->where('outcome', SplitFiscalOutcome::Error->value)
-            ->whereNotNull('detail')
-            ->groupBy('pipeline', 'detail')
-            ->selectRaw('pipeline, detail, count(*) as total')
+        // What failed, by the ERP's own message folded into its family — the
+        // cards' "principais erros", which is the catalogue the integration
+        // team reads first.
+        $errors = $rollups(SplitFiscalErrorRollup::class)
+            ->groupBy('pipeline', 'family')
+            ->selectRaw('pipeline, family, sum(executions) as total')
             ->get();
 
-        // A message naming its note ("Error processing incoming invoice 3126…",
-        // "Nota: 5600-98") is one error per note in SQL; folded into its family
-        // here, it is the one error it really is.
         $families = [];
 
         foreach ($errors as $row) {
-            $family = ExecutionOutcome::family((string) $row->detail);
-            $families[$row->pipeline][$family] = ($families[$row->pipeline][$family] ?? 0) + (int) $row->total;
+            $families[$row->pipeline][(string) $row->family] = (int) $row->total;
         }
 
         foreach ($families as $pipeline => $counts) {

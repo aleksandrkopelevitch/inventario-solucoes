@@ -71,17 +71,20 @@ final class BoardTable
             ->where('pipeline', $this->pipeline);
     }
 
+    /** Excel's last row, less the header: past it a CSV opens cut, without a word. */
+    public const CSV_MAX_ROWS = 1_048_575;
+
     /**
-     * Every row for the CSV, in chunks by id (newest first): the export can
-     * reach ~300 thousand rows (three days of ~4 thousand an hour), and a
-     * keyset walk neither holds them all nor repeats a row the sync inserts
-     * meanwhile.
+     * Every row for the CSV, newest first, up to `CSV_MAX_ROWS`, in chunks by
+     * id: VTEX's price updates are ~2 million a day since every execution is
+     * read (2026-12-17), and a keyset walk neither holds them all nor repeats
+     * a row the sync inserts meanwhile.
      *
      * @return LazyCollection<int, SplitFiscalExecution>
      */
     public function each(SplitFiscalBoard $filters): LazyCollection
     {
-        return $this->query($filters)->reorder()->lazyByIdDesc(1000);
+        return $this->query($filters)->reorder()->lazyByIdDesc(1000)->take(self::CSV_MAX_ROWS);
     }
 
     /**

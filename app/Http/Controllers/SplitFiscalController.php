@@ -82,7 +82,10 @@ class SplitFiscalController extends Controller
             'rows'  => SplitFiscalBoard::paged($table->query($board), BoardTable::PER_PAGE)
                 ->appends($board->filters())
                 ->fragment('ultimas-execucoes'),
-            'total' => $table->query($board)->reorder()->count(),
+            // The rollup's count when it can answer (no search): counting the
+            // executions themselves is ~2 million rows on VTEX's price table.
+            'total' => $board->countFromRollup($table->pipeline) ?? $table->query($board)->reorder()->count(),
+            'note'  => $board->detailNote([$table->pipeline]),
         ]);
     }
 

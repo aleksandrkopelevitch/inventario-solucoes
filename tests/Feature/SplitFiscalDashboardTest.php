@@ -2,6 +2,7 @@
 
 use App\Actions\SplitFiscal\RederiveSplitFiscalExecutions;
 use App\Actions\SplitFiscal\RefreshSplitFiscalBoard;
+use App\Actions\SplitFiscal\RollUpSplitFiscalExecutions;
 use App\Actions\SplitFiscal\SyncSplitFiscalExecutions;
 use App\Enums\AccessLevel;
 use App\Enums\AccessModule;
@@ -284,6 +285,8 @@ it('shows the board to any account, with the systems, the processes and the feed
         'status_code'   => 500, 'outcome' => 'error', 'elapsed_ms' => 1200, 'reference' => 'NF-4242',
         'request'       => '{"invoiceNumber":"4242"}', 'response' => '{"code":500}', 'detail' => 'Geral: Nota fiscal já importada! Nota: 4242-1',
     ]);
+    // The cards count from the rollup, which the sync keeps.
+    app(RollUpSplitFiscalExecutions::class)->rebuild(DigibeeBoard::SplitFiscal);
 
     $this->actingAs(splitFiscalMember())->get(route('split-fiscal.index'))->assertOk()
         ->assertSee('Split Fiscal')
@@ -428,6 +431,8 @@ it('counts the activity chart per bucket, in the display timezone', function () 
     ] as [$key, $at, $outcome]) {
         SplitFiscalExecution::create(['execution_key' => $key, 'pipeline' => 'promoberp-nota-entrada', 'executed_at' => $at, 'outcome' => $outcome]);
     }
+
+    app(RollUpSplitFiscalExecutions::class)->rebuild(DigibeeBoard::SplitFiscal);
 
     $activity = (new SplitFiscalBoard(DigibeeBoard::SplitFiscal))->activity();
     $buckets = $activity['buckets'];

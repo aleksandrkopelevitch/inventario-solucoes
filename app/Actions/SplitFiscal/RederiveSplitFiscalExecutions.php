@@ -20,7 +20,10 @@ use App\Support\SplitFiscal\ExecutionReading;
  */
 class RederiveSplitFiscalExecutions
 {
-    public function __construct(private readonly ExecutionReading $reading) {}
+    public function __construct(
+        private readonly ExecutionReading $reading,
+        private readonly RollUpSplitFiscalExecutions $rollUp,
+    ) {}
 
     /** @return int how many of the board's rows changed */
     public function handle(DigibeeBoard $board): int
@@ -43,6 +46,13 @@ class RederiveSplitFiscalExecutions
                     $changed++;
                 }
             });
+
+        // A changed outcome or message moves counts between buckets' rows.
+        // Only what the executions still hold is recounted; older buckets of
+        // a pipeline kept less (`detail_retention_hours`) keep their counts.
+        if ($changed > 0) {
+            $this->rollUp->rebuild($board);
+        }
 
         return $changed;
     }

@@ -22,21 +22,34 @@ use Illuminate\Support\Facades\Cache;
  * `split_fiscal_executions`, for the dashboard to read — the work behind both
  * the five-minute schedule and the "Atualizar agora" button.
  *
- * One run asks the Executions route once per pipeline (pages of 100, up to
- * the board's `max_pages`) over the window since the board's last SUCCESSFUL run,
- * minus an overlap, so an execution recorded late still lands; the upsert on
- * the execution key makes the overlap free. A failed run moves nothing: the
- * next one asks the same window again.
+ * One run asks the Executions route once per pipeline over the window since
+ * the board's last SUCCESSFUL run, minus an overlap, so an execution recorded
+ * late still lands; the upsert on the execution key makes the overlap free. A
+ * failed run moves nothing: the next one asks the same window again.
+ *
+ * Pages come OLDEST first, up to the board's `max_pages` a pipeline. A
+ * pipeline that has more stops at the last execution it read, and the run's
+ * `window_to` becomes the earliest such instant (`truncated`): the next run
+ * starts there, so a backlog is caught up, never skipped. Until 2026-12-17
+ * pages came newest first and stopped at 20 (`ExecutionCollector::paged()`
+ * clamped every `max_pages`): VTEX's stock and price lost two minutes in every
+ * five, silently.
+ *
+ * After the executions, the buckets the window touched are counted again
+ * (`RollUpSplitFiscalExecutions`) — what the board's cards and chart read.
  *
  * The schedule and the button share one lock per board (`{board}:sync`), so a
  * click during a scheduled run does not start a second read of the same window.
  */
 class SyncSplitFiscalExecutions
 {
-    /** Seconds the lock outlives a run that died without releasing it. */
-    private const LOCK_SECONDS = 300;
+    /** Seconds the lock outlives a run that died without releasing it — a VTEX run reads ~190 pages. */
+    private const LOCK_SECONDS = 600;
 
-    public function __construct(private readonly ExecutionReading $reading) {}
+    public function __construct(
+        private readonly ExecutionReading $reading,
+        private readonly RollUpSplitFiscalExecutions $rollUp,
+    ) {}
 
     /**
      * @return SplitFiscalSync|null the run's record, or null when another run held the lock
@@ -86,18 +99,37 @@ class SyncSplitFiscalExecutions
 
         $client = new DigibeeMonitorClient($session);
         $environment = (string) $board->config('environment');
+        $maxPages = max(1, (int) $board->config('max_pages'));
         $fetched = 0;
-        $truncated = false;
+        // Where the earliest pipeline that still had pages stopped.
+        $reached = null;
 
         try {
             foreach (SplitFiscalFlows::pipelines($board) as $pipeline) {
-                [$records, , $hasNext] = ExecutionCollector::paged(
-                    fn (?string $cursor) => $client->executions($environment, $from, $to, DigibeeMonitorClient::MAX_PAGE, $pipeline, null, $cursor),
-                    (int) $board->config('max_pages'),
-                );
+                $cursor = null;
+                $last = null;
 
-                $fetched += $this->store($board, $records, $pipeline);
-                $truncated = $truncated || $hasNext;
+                for ($page = 0; $page < $maxPages; $page++) {
+                    $data = $client->executions($environment, $from, $to, DigibeeMonitorClient::MAX_PAGE, $pipeline, null, $cursor, 'ascending');
+                    $records = array_values(array_filter((array) ($data['data'] ?? []), 'is_array'));
+
+                    // Stored page by page: a run's pages of payloads would not
+                    // fit in memory together.
+                    $fetched += $this->store($board, $records, $pipeline);
+                    $last = $this->lastInstant($records) ?? $last;
+
+                    $cursor = $data['pagination']['nextCursor'] ?? null;
+                    $hasNext = ($data['pagination']['hasNext'] ?? false) === true && is_string($cursor) && $cursor !== '';
+
+                    if (! $hasNext) {
+                        continue 2;
+                    }
+                }
+
+                // Out of pages with more to read: this pipeline is complete up
+                // to its last execution read (or not at all past `from`).
+                $stopped = $last ?? $from;
+                $reached = $reached === null ? $stopped : $reached->min($stopped);
             }
         } catch (DigibeeApiException|ConnectionException $e) {
             report($e);
@@ -105,7 +137,35 @@ class SyncSplitFiscalExecutions
             return $this->finish($sync, fetched: $fetched, error: 'A Digibee não respondeu à leitura: ' . mb_substr($e->getMessage(), 0, 300));
         }
 
-        return $this->finish($sync, fetched: $fetched, truncated: $truncated);
+        $this->rollUp->handle($board, $from, $to);
+
+        if ($reached !== null) {
+            $sync->window_to = $reached;
+        }
+
+        return $this->finish($sync, fetched: $fetched, truncated: $reached !== null);
+    }
+
+    /**
+     * The newest timestamp on a page (pages come oldest first, but nothing
+     * here depends on it).
+     *
+     * @param  list<array<string, mixed>>  $records
+     */
+    private function lastInstant(array $records): ?CarbonImmutable
+    {
+        $last = null;
+
+        foreach ($records as $record) {
+            if (MonitorTime::iso($record['timestamp'] ?? null) === null) {
+                continue;
+            }
+
+            $at = CarbonImmutable::parse((string) $record['timestamp'])->utc();
+            $last = $last === null ? $at : $last->max($at);
+        }
+
+        return $last;
     }
 
     /**
