@@ -11,6 +11,7 @@ use App\Support\SplitFiscal\SplitFiscalFlows;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\Cursor;
 use Illuminate\Pagination\CursorPaginator as BaseCursorPaginator;
 
 /**
@@ -216,17 +217,57 @@ class SplitFiscalBoard
      * walked every newer row to reach a deep page (~270 ms on SVL's seven
      * days). The same bound alone, inclusive, is redundant for the result and
      * is where the index scan starts.
+     *
+     * A cursor that is not one this method wrote is ignored and the first page
+     * shown, as `?page=abc` used to be: Laravel accepts any base64 JSON, and a
+     * cursor without `id` threw, a non-date failed the query on Postgres — a
+     * 500 anyone could cause, on the magic link too (2026-12-16).
      */
     public static function paged(Builder $query, int $perPage): CursorPaginator
     {
-        $cursor = BaseCursorPaginator::resolveCurrentCursor();
-        $at = $cursor?->toArray()['executed_at'] ?? null;
+        $cursor = self::validCursor(BaseCursorPaginator::resolveCurrentCursor());
 
-        if (is_string($at)) {
-            $query->where('executed_at', $cursor->pointsToNextItems() ? '<=' : '>=', $at);
+        if ($cursor === null) {
+            // Not null: cursorPaginate() would read the request's cursor again.
+            // An empty string decodes to no cursor at all, the first page.
+            return $query->cursorPaginate($perPage, cursor: '');
         }
 
+        $query->where('executed_at', $cursor->pointsToNextItems() ? '<=' : '>=', $cursor->parameter('executed_at'));
+
         return $query->cursorPaginate($perPage, cursor: $cursor);
+    }
+
+    /** The cursor when it holds exactly what `executions()`' order writes, else null. */
+    private static function validCursor(?Cursor $cursor): ?Cursor
+    {
+        if ($cursor === null) {
+            return null;
+        }
+
+        $parameters = $cursor->toArray();
+        $at = $parameters['executed_at'] ?? null;
+        $id = $parameters['id'] ?? null;
+
+        $valid = count($parameters) === 3
+            && is_bool($parameters['_pointsToNextItems'])
+            && is_int($id) && $id > 0
+            && is_string($at)
+            && self::isTimestamp($at);
+
+        return $valid ? $cursor : null;
+    }
+
+    /**
+     * A real `Y-m-d H:i:s` the database will read: it survives a round trip
+     * (PHP rolls 30/02 over into March, Postgres refuses it) and has a year
+     * Postgres has (there is no year 0).
+     */
+    private static function isTimestamp(string $value): bool
+    {
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $value);
+
+        return $parsed !== false && $parsed->format('Y-m-d H:i:s') === $value && $value >= '1970-01-01 00:00:00';
     }
 
     /**

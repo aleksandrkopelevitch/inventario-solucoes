@@ -16,6 +16,11 @@
  *   screen was opened on is marked on the first swap, so Back to it redraws it
  *   too, instead of leaving the last page under the first page's URL.
  * - **A late answer is dropped**: only the newest click is drawn.
+ * - **The slot shows it is loading**: the closest element with an id — the
+ *   slot the link lives in, since a slot is swapped by its id — carries
+ *   `aria-busy="true"` until its page arrives; the view styles it
+ *   (`aria-busy:opacity-60` on the board's feed). A swap replaces the element,
+ *   mark and all; a failed fetch navigates away.
  * - **The fragment is where the screen goes** (`#ultimas-execucoes`), as the
  *   browser would on a navigation; fetch() never sends it.
  * - A modified click (new tab, new window) is left to the browser.
@@ -51,12 +56,18 @@ document.addEventListener('click', (event) => {
 
     event.preventDefault()
     const url = link.href
+    const slot = link.closest('[id]')
+    slot?.setAttribute('aria-busy', 'true')
 
     if (history.state?.akSlotLink !== true) history.replaceState({akSlotLink: true}, '', location.href)
 
     swap(url)
         .then((drawn) => {
-            if (drawn) history.pushState({akSlotLink: true}, '', url)
+            if (!drawn) return
+
+            history.pushState({akSlotLink: true}, '', url)
+            // An answer with nothing for this slot leaves it on screen: unmark it.
+            slot?.removeAttribute('aria-busy')
         })
         .catch(() => {
             location.href = url

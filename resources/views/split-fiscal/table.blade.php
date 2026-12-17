@@ -89,6 +89,7 @@
                         @else
                             <span></span>
                         @endif
+                        <span class="text-xs tabular-nums text-muted" title="Intervalo das execuções desta página">{{ D::span($rows) }}</span>
                         @if ($rows->nextPageUrl())
                             <a href="{{ $rows->nextPageUrl() }}" class="inline-flex items-center gap-1 font-medium text-accent hover:underline">
                                 Mais antigas <x-heroicon-o-chevron-right class="size-4" />
